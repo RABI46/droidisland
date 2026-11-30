@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -34,6 +37,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+
+private val AppShapes = Shapes(
+  extraSmall = RoundedCornerShape(8.dp),
+  small = RoundedCornerShape(12.dp),
+  medium = RoundedCornerShape(18.dp),
+  large = RoundedCornerShape(24.dp),
+  extraLarge = RoundedCornerShape(32.dp),
+)
 
 private val DarkColorScheme = darkColorScheme(primary = Purple80, secondary = PurpleGrey80, tertiary = Pink80)
 
@@ -66,7 +77,10 @@ fun DroidislandTheme(
   MaterialExpressiveTheme(
     colorScheme = colorScheme,
     typography = createTypography(fontFamily),
-    motionScheme = MotionScheme.expressive(),
+    shapes = AppShapes,
+    // Standard motion for the high-frequency settings surface: expressive springs on
+    // every toggle made routine interactions feel heavy.
+    motionScheme = MotionScheme.standard(),
     content = content
   )
 }
@@ -122,6 +136,8 @@ fun CleanSwitch(
 
   Box(
     modifier = modifier
+      // Visual size stays 38×28 dp; the touch target is expanded to the 48 dp minimum.
+      .minimumInteractiveComponentSize()
       .width(38.dp)
       .height(28.dp)
       .clip(CircleShape)

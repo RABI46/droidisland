@@ -2,11 +2,9 @@ package com.droidisland.app.theme
 
 import android.graphics.Typeface
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.LineBreak
 import com.droidisland.app.R
 
 val GoogleSansFlex = FontFamily(
@@ -36,22 +34,25 @@ fun getIslandFontFamily(key: String): FontFamily {
 
 fun createTypography(fontFamily: FontFamily): Typography {
     val defaultTypography = Typography()
+    // Balanced wrapping on headings avoids single dangling words in page titles.
+    val headingBreak = LineBreak.Heading
     return Typography(
-        displayLarge = defaultTypography.displayLarge.copy(fontFamily = fontFamily),
-        displayMedium = defaultTypography.displayMedium.copy(fontFamily = fontFamily),
-        displaySmall = defaultTypography.displaySmall.copy(fontFamily = fontFamily),
-        headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = fontFamily),
-        headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = fontFamily),
-        headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = fontFamily),
-        titleLarge = defaultTypography.titleLarge.copy(fontFamily = fontFamily),
-        titleMedium = defaultTypography.titleMedium.copy(fontFamily = fontFamily),
+        displayLarge = defaultTypography.displayLarge.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        displayMedium = defaultTypography.displayMedium.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        displaySmall = defaultTypography.displaySmall.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        titleLarge = defaultTypography.titleLarge.copy(fontFamily = fontFamily, lineBreak = headingBreak),
+        titleMedium = defaultTypography.titleMedium.copy(fontFamily = fontFamily, lineBreak = headingBreak),
         titleSmall = defaultTypography.titleSmall.copy(fontFamily = fontFamily),
         bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = fontFamily),
         bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = fontFamily),
         bodySmall = defaultTypography.bodySmall.copy(fontFamily = fontFamily),
         labelLarge = defaultTypography.labelLarge.copy(fontFamily = fontFamily),
-        labelMedium = defaultTypography.labelMedium.copy(fontFamily = fontFamily),
-        labelSmall = defaultTypography.labelSmall.copy(fontFamily = fontFamily)
+        // Numeric labels (sliders, battery, durations) keep a stable width while updating.
+        labelMedium = defaultTypography.labelMedium.copy(fontFamily = fontFamily, fontFeatureSettings = "tnum"),
+        labelSmall = defaultTypography.labelSmall.copy(fontFamily = fontFamily, fontFeatureSettings = "tnum")
     )
 }
 

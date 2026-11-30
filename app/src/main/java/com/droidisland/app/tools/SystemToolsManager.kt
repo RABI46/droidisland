@@ -383,6 +383,8 @@ class SystemToolsManager private constructor(private val context: Context) {
         val historyJson = prefs.getString(KEY_NOTIF_HISTORY_JSON, null)
         if (!historyJson.isNullOrBlank()) {
             _notificationHistory.value = deserializeNotificationHistory(historyJson)
+                .filter { it.timestampMs >= System.currentTimeMillis() - HISTORY_MAX_AGE_MS }
+                .take(HISTORY_MAX_ENTRIES)
         }
     }
 
@@ -1316,7 +1318,10 @@ class SystemToolsManager private constructor(private val context: Context) {
             timestampMs = now,
             autoDismissed = autoDismissed
         )
-        val updated = (listOf(entry) + current).take(100)
+        val cutoff = now - HISTORY_MAX_AGE_MS
+        val updated = (listOf(entry) + current)
+            .filter { it.timestampMs >= cutoff }
+            .take(HISTORY_MAX_ENTRIES)
         _notificationHistory.value = updated
         prefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
     }
@@ -1578,6 +1583,8 @@ class SystemToolsManager private constructor(private val context: Context) {
         private const val KEY_NOTIF_FILTER_ENABLED = "notif_filter_enabled"
         private const val KEY_NOTIF_FILTER_KEYWORDS = "notif_filter_keywords"
         private const val KEY_NOTIF_HISTORY_JSON = "notif_history_json"
+        private const val HISTORY_MAX_ENTRIES = 50
+        private const val HISTORY_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
         @Volatile
         private var instance: SystemToolsManager? = null

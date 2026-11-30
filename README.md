@@ -12,7 +12,7 @@ This is a rebranded copy of [Droidtools](https://github.com/Velocity081/droidtoo
 
 ## Requirements
 
-- Android 13 or newer
+- Android 10 (API 29) or newer — Android 13+ for the full feature set
 - **Display over other apps** (overlay)
 - **Accessibility service** (edge touches, global actions, drawing over the status bar)
 - **Notification access** (media session, heads-up alerts, replies)
@@ -31,10 +31,38 @@ No analytics, no crash reporting, no accounts. The app makes network requests on
 ```bash
 export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/Android/sdk   # platform 36 + build-tools 36.0.0
-./gradlew assembleRelease                   # signed with the debug key, installable
+./gradlew assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/Droidisland-release.apk`.
+Output: `app/build/outputs/apk/release/Droidisland-release.apk` (about 6.5 MB with R8 and resource shrinking enabled).
+
+### Release signing
+
+A release build reads `keystore.properties` from the repository root:
+
+```properties
+storeFile=release/droidisland-release.jks
+storePassword=…
+keyAlias=droidisland
+keyPassword=…
+```
+
+Both the keystore and the properties file are git-ignored. Without them the release build falls back to the debug key so a fresh clone still produces an installable APK — an APK built that way must never be published, because anyone can forge an update with the debug key.
+
+## Update integrity
+
+Before handing a downloaded APK to the installer, the updater checks that:
+
+- the package name is `com.droidisland.app`,
+- the `versionCode` is strictly greater than the installed one (no downgrades),
+- the signing certificate matches the installed app (no third-party update),
+- and, when GitHub publishes one for the asset, the SHA-256 digest matches.
+
+Update checks are cached for 24 hours (ETag + body), so the app neither hits the unauthenticated GitHub rate limit nor wakes the radio on every launch.
+
+## Support
+
+Droidisland is free and MIT licensed. Donations: [GitHub Sponsors](https://github.com/sponsors/RABI46).
 
 ## License
 

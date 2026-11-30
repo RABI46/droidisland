@@ -716,6 +716,16 @@ class IslandOverlayService : Service() {
             return START_NOT_STICKY
         }
 
+        if (!com.droidisland.app.util.StartupGuard.shouldStart(this)) {
+            android.util.Log.e(
+                "IslandOverlayService",
+                "Startup guard tripped: overlay stays off after repeated failed starts"
+            )
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        com.droidisland.app.util.StartupGuard.registerStart(this)
+
         startForegroundService()
 
         if (Settings.canDrawOverlays(this)) {
@@ -946,6 +956,7 @@ class IslandOverlayService : Service() {
 
         try {
             windowManager?.addView(view, layoutParams)
+            com.droidisland.app.util.StartupGuard.markHealthy(this)
         } catch (e: Exception) {
             e.printStackTrace()
         }

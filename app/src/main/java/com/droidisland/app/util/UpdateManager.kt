@@ -2,6 +2,7 @@ package com.droidisland.app.util
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -21,7 +22,9 @@ data class AppReleaseInfo(
     val changelog: String,
     val isBeta: Boolean,
     val downloadUrl: String,
-    val apkSize: Long
+    val apkSize: Long,
+    /** `sha256:<hex>` as published by the GitHub releases API, when available. */
+    val apkDigest: String? = null
 )
 
 sealed interface UpdateCheckResult {
@@ -36,33 +39,60 @@ object UpdateManager {
     private const val GITHUB_RELEASES_ATOM = "https://github.com/RABI46/droidisland/releases.atom"
     private const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Droidisland) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
+    private const val CACHE_PREFS = "update_check_cache"
+    private const val KEY_ETAG = "etag"
+    private const val KEY_BODY = "body"
+    private const val KEY_CHECKED_AT = "checked_at"
+    private const val CACHE_TTL_MS = 24 * 60 * 60 * 1000L
+
+    /** Last human-readable reason an update APK was rejected, for the UI. */
+    @Volatile
+    var lastDownloadError: String? = null
+        private set
+
     fun getCurrentVersion(context: Context): String {
         return try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "2.3"
+            pInfo.versionName ?: "0.0"
         } catch (_: Exception) {
-            "2.3"
+            "0.0"
         }
     }
 
-    suspend fun checkGithubUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
-        // Try the GitHub REST API first
-        val apiResult = runCatching { fetchFromApi(context) }.getOrNull()
-        if (apiResult != null && apiResult !is UpdateCheckResult.Error) {
-            return@withContext apiResult
+    /**
+     * @param force when true, ignores the 24 h cache (manual "check now").
+     */
+    suspend fun checkGithubUpdates(context: Context, force: Boolean = false): UpdateCheckResult =
+        withContext(Dispatchers.IO) {
+            val cache = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+
+            if (!force) {
+                cachedResult(context, cache)?.let { return@withContext it }
+            }
+
+            val apiResult = runCatching { fetchFromApi(context, cache) }.getOrNull()
+            if (apiResult != null && apiResult !is UpdateCheckResult.Error) {
+                return@withContext apiResult
+            }
+
+            // If the API returned 403 (unauthenticated rate limit), non-200, or failed,
+            // fall back to the public Atom feed (no rate limits, no asset digests).
+            val atomResult = runCatching { fetchFromAtom(context) }.getOrNull()
+            if (atomResult != null) {
+                return@withContext atomResult
+            }
+
+            apiResult ?: UpdateCheckResult.Error("Unable to reach GitHub. Please check connection.")
         }
 
-        // If API returned 403 (unauthenticated rate limit), non-200, or failed, fallback to public Atom feed (no rate limits!)
-        val atomResult = runCatching { fetchFromAtom(context) }.getOrNull()
-        if (atomResult != null) {
-            return@withContext atomResult
-        }
-
-        // Fallback error
-        apiResult ?: UpdateCheckResult.Error("Unable to reach GitHub. Please check connection.")
+    private fun cachedResult(context: Context, cache: SharedPreferences): UpdateCheckResult? {
+        val body = cache.getString(KEY_BODY, null) ?: return null
+        val checkedAt = cache.getLong(KEY_CHECKED_AT, 0L)
+        if (System.currentTimeMillis() - checkedAt > CACHE_TTL_MS) return null
+        return runCatching { parseReleases(context, JSONArray(body)) }.getOrNull()
     }
 
-    private fun fetchFromApi(context: Context): UpdateCheckResult {
+    private fun fetchFromApi(context: Context, cache: SharedPreferences): UpdateCheckResult {
         val url = URL(GITHUB_RELEASES_API)
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -72,17 +102,41 @@ object UpdateManager {
             readTimeout = 8000
         }
 
-        if (connection.responseCode !in 200..299) {
-            return UpdateCheckResult.Error("HTTP Error: ${connection.responseCode}")
+        val cachedEtag = cache.getString(KEY_ETAG, null)
+        if (!cachedEtag.isNullOrBlank()) {
+            connection.setRequestProperty("If-None-Match", cachedEtag)
         }
 
-        val responseText = connection.inputStream.bufferedReader().use { it.readText() }
+        val responseCode = connection.responseCode
+        val responseText = when {
+            responseCode == HttpURLConnection.HTTP_NOT_MODIFIED -> {
+                cache.getString(KEY_BODY, null)
+                    ?: return UpdateCheckResult.Error("HTTP Error: $responseCode")
+            }
+            responseCode in 200..299 -> {
+                connection.inputStream.bufferedReader().use { it.readText() }.also { text ->
+                    cache.edit()
+                        .putString(KEY_BODY, text)
+                        .putString(KEY_ETAG, connection.getHeaderField("ETag"))
+                        .putLong(KEY_CHECKED_AT, System.currentTimeMillis())
+                        .apply()
+                }
+            }
+            else -> return UpdateCheckResult.Error("HTTP Error: $responseCode")
+        }
+
+        cache.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
+
         val releasesArray = JSONArray(responseText)
         if (releasesArray.length() == 0) {
             return UpdateCheckResult.UpToDate
         }
+        return parseReleases(context, releasesArray)
+    }
 
+    private fun parseReleases(context: Context, releasesArray: JSONArray): UpdateCheckResult {
         var targetRelease: AppReleaseInfo? = null
+
         for (i in 0 until releasesArray.length()) {
             val relObj = releasesArray.getJSONObject(i)
             val tagName = relObj.optString("tag_name", "").trim()
@@ -93,6 +147,7 @@ object UpdateManager {
 
             var apkUrl: String? = null
             var apkSize: Long = 0L
+            var apkDigest: String? = null
             val assets = relObj.optJSONArray("assets")
             if (assets != null) {
                 for (j in 0 until assets.length()) {
@@ -101,6 +156,7 @@ object UpdateManager {
                     if (aName.endsWith(".apk")) {
                         apkUrl = asset.optString("browser_download_url")
                         apkSize = asset.optLong("size", 0L)
+                        apkDigest = asset.optString("digest", "").takeIf { it.isNotBlank() }
                         break
                     }
                 }
@@ -117,7 +173,8 @@ object UpdateManager {
                 changelog = body,
                 isBeta = isBeta,
                 downloadUrl = finalUrl,
-                apkSize = apkSize
+                apkSize = apkSize,
+                apkDigest = apkDigest
             )
             break
         }
@@ -205,53 +262,17 @@ object UpdateManager {
         return releases
     }
 
-    fun isNewerVersion(newVer: String, currentVer: String): Boolean {
-        val newClean = newVer.trim().removePrefix("v").removePrefix("V")
-        val curClean = currentVer.trim().removePrefix("v").removePrefix("V")
-
-        if (newClean.equals(curClean, ignoreCase = true)) return false
-
-        val newBase = newClean.substringBefore("-").substringBefore("_").substringBefore(" ").trim()
-        val curBase = curClean.substringBefore("-").substringBefore("_").substringBefore(" ").trim()
-
-        val newParts = newBase.split(".").mapNotNull { it.toIntOrNull() }
-        val curParts = curBase.split(".").mapNotNull { it.toIntOrNull() }
-
-        val maxLen = maxOf(newParts.size, curParts.size)
-        for (i in 0 until maxLen) {
-            val n = newParts.getOrElse(i) { 0 }
-            val c = curParts.getOrElse(i) { 0 }
-            if (n > c) return true
-            if (n < c) return false
-        }
-
-        // Base numeric versions are identical (e.g., 1.1.7 vs 1.1.7-beta.1)
-        val newHasPre = newClean.contains("-") || newClean.contains("beta", ignoreCase = true) || newClean.contains("rc", ignoreCase = true)
-        val curHasPre = curClean.contains("-") || curClean.contains("beta", ignoreCase = true) || curClean.contains("rc", ignoreCase = true)
-
-        // If current installed is stable and remote is pre-release of the same version, current is newer/equal
-        if (!curHasPre && newHasPre) return false
-
-        // If current installed is pre-release and remote is stable of the same version, remote is an upgrade
-        if (curHasPre && !newHasPre) return true
-
-        // If both are pre-releases of the same base, compare build/beta numbers
-        if (curHasPre && newHasPre) {
-            val newPreNum = Regex("""\d+""").findAll(newClean.substringAfter("-", "")).mapNotNull { it.value.toIntOrNull() }.lastOrNull() ?: 0
-            val curPreNum = Regex("""\d+""").findAll(curClean.substringAfter("-", "")).mapNotNull { it.value.toIntOrNull() }.lastOrNull() ?: 0
-            return newPreNum > curPreNum
-        }
-
-        return false
-    }
+    fun isNewerVersion(newVer: String, currentVer: String): Boolean =
+        UpdateVerifier.isNewerVersion(newVer, currentVer)
 
     suspend fun downloadApk(
         context: Context,
-        downloadUrl: String,
+        release: AppReleaseInfo,
         onProgress: (Float) -> Unit
     ): File? = withContext(Dispatchers.IO) {
+        lastDownloadError = null
         try {
-            var targetUrl = downloadUrl
+            var targetUrl = release.downloadUrl
             var connection: HttpURLConnection? = null
             var redirectCount = 0
 
@@ -298,8 +319,16 @@ object UpdateManager {
                 }
             }
 
-            outputFile
+            when (val check = UpdateVerifier.verify(context, outputFile, release.apkDigest)) {
+                is ApkCheck.Valid -> outputFile
+                is ApkCheck.Invalid -> {
+                    lastDownloadError = check.reason
+                    outputFile.delete()
+                    null
+                }
+            }
         } catch (e: Exception) {
+            lastDownloadError = e.message
             e.printStackTrace()
             null
         }
@@ -318,12 +347,22 @@ object UpdateManager {
             return false
         }
         pendingSelfUpdateApkFile = null
-        installApk(context, pending)
-        return true
+        return installApk(context, pending)
     }
 
     fun installApk(context: Context, apkFile: File): Boolean {
         return try {
+            // Re-check the cached file right before installing: the signature, package
+            // and versionCode checks are the last line of defence against a tampered file.
+            when (val check = UpdateVerifier.verify(context, apkFile, null)) {
+                is ApkCheck.Invalid -> {
+                    lastDownloadError = check.reason
+                    apkFile.delete()
+                    return false
+                }
+                is ApkCheck.Valid -> Unit
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (!context.packageManager.canRequestPackageInstalls()) {
                     pendingSelfUpdateApkFile = apkFile
@@ -352,6 +391,7 @@ object UpdateManager {
             context.startActivity(installIntent)
             true
         } catch (e: Exception) {
+            lastDownloadError = e.message
             e.printStackTrace()
             false
         }

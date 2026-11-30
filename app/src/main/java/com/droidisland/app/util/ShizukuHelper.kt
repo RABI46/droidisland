@@ -89,15 +89,11 @@ object ShizukuHelper {
     }
 
     fun executeSync(command: String): Boolean {
-        if (isShizukuAvailable() && hasShizukuPermission()) {
-            if (runShellCommand(command)) return true
+        if (!isShizukuAvailable() || !hasShizukuPermission()) {
+            Log.w(TAG, "Shell command refused: Shizuku is not available or not authorised")
+            return false
         }
-        return try {
-            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
-            p.waitFor() == 0
-        } catch (_: Throwable) {
-            false
-        }
+        return runShellCommand(command)
     }
 
     fun executeWithOutputSync(command: String): String? {
@@ -118,14 +114,7 @@ object ShizukuHelper {
                 Log.e(TAG, "Error reading shell output via Shizuku: $command", e)
             }
         }
-        return try {
-            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
-            val output = BufferedReader(InputStreamReader(p.inputStream)).readText()
-            p.waitFor()
-            output.trim()
-        } catch (_: Throwable) {
-            null
-        }
+        return null
     }
 
     private const val PREFS_NAME = "shizuku_statusbar_backup_prefs"
@@ -319,13 +308,6 @@ object ShizukuHelper {
                 }
                 success = true
             }
-
-            try {
-                for (cmd in commands) {
-                    val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
-                    p.waitFor()
-                }
-            } catch (_: Throwable) {}
 
             mainHandler.post { onResult?.invoke(success) }
         }

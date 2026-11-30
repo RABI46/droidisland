@@ -15,3 +15,13 @@
 .cxx
 local.properties
 *.apk
+
+# Release signing material must never be committed
+keystore.properties
+release/
+*.jks
+*.keystore
+
+# Local build logs
+build.log
+test.log

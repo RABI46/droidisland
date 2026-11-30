@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Droidisland</string>
+    <string name="accessibility_service_description">Permet à Droidisland de recevoir les interactions tactiles directement sur l\'encoche et la barre d\'état, dans toutes les applications.</string>
+    <string name="accessibility_service_title">Service d\'îlot Droidisland</string>
+
+    <string name="about_section_title">À propos</string>
+    <string name="about_source_title">Code source</string>
+    <string name="about_version_title">Version</string>
+    <string name="about_version_subtitle">Droidisland %1$s</string>
+    <string name="about_support_title">Soutenir le projet</string>
+    <string name="about_support_body">Droidisland est gratuit et sous licence MIT. Un don aide à financer les builds et les releases.</string>
+    <string name="about_support_button">Faire un don</string>
+    <string name="about_open_repository">Ouvrir le dépôt</string>
+</resources>

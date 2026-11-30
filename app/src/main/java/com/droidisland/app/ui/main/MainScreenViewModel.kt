@@ -72,7 +72,7 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
     fun checkForUpdates(context: Context) {
         viewModelScope.launch {
             _updateState.value = UpdateState.Checking
-            when (val result = com.droidisland.app.util.UpdateManager.checkGithubUpdates(context)) {
+            when (val result = com.droidisland.app.util.UpdateManager.checkGithubUpdates(context, force = true)) {
                 is com.droidisland.app.util.UpdateCheckResult.UpdateAvailable -> {
                     _updateState.value = UpdateState.Available(result.release)
                     _showUpdateSheet.value = true
@@ -90,7 +90,7 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
     fun downloadAndInstallUpdate(context: Context, release: com.droidisland.app.util.AppReleaseInfo) {
         viewModelScope.launch {
             _updateState.value = UpdateState.Downloading(release, 0.01f)
-            val apkFile = com.droidisland.app.util.UpdateManager.downloadApk(context, release.downloadUrl) { p ->
+            val apkFile = com.droidisland.app.util.UpdateManager.downloadApk(context, release) { p ->
                 _updateState.value = UpdateState.Downloading(release, p)
             }
             if (apkFile != null) {
@@ -98,7 +98,10 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
                 _showUpdateSheet.value = false
                 _updateState.value = UpdateState.Available(release)
             } else {
-                _updateState.value = UpdateState.Error("Failed to download update APK")
+                _updateState.value = UpdateState.Error(
+                    com.droidisland.app.util.UpdateManager.lastDownloadError
+                        ?: "Failed to download update APK"
+                )
             }
         }
     }
@@ -129,6 +132,7 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
         viewModelScope.launch {
             repository.updateSettings { it.copy(isEnabled = enabled) }
             if (enabled && PermissionHelper.isOverlayGranted(context)) {
+                com.droidisland.app.util.StartupGuard.reset(context)
                 IslandOverlayService.start(context)
             } else {
                 IslandOverlayService.stop(context)
