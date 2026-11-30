@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Droidisland</string>
+    <string name="accessibility_service_description">Enables Droidisland to receive touch interactions directly on the camera cutout and status bar across all applications.</string>
+    <string name="accessibility_service_title">Droidisland Island Service</string>
+</resources>
