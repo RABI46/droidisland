@@ -36,6 +36,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.droidisland.app.droidbar.BarAppInfo
+import com.droidisland.app.R
 import com.droidisland.app.theme.CleanSwitch
 import com.droidisland.app.droidbar.MostUsedAppsHelper
 import com.droidisland.app.service.BatteryUtils
@@ -117,7 +119,7 @@ fun BatteryAndPowerSavingPage(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Battery and power saving",
+                        text = stringResource(R.string.nav_battery_power),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -125,7 +127,7 @@ fun BatteryAndPowerSavingPage(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 }
@@ -146,7 +148,7 @@ fun BatteryAndPowerSavingPage(
             ) {
                 // 1. Minimalist Battery Info Grouped List
                 item {
-                    SectionHeader("Battery Status")
+                    SectionHeader(stringResource(R.string.section_battery_status))
                 }
 
                 item {
@@ -158,7 +160,7 @@ fun BatteryAndPowerSavingPage(
                             "${batteryInfo.chargeCounterMah} / ${batteryInfo.designCapacityMah} mAh"
                         batteryInfo.designCapacityMah != null -> "${batteryInfo.designCapacityMah} mAh"
                         batteryInfo.chargeCounterMah != null -> "${batteryInfo.chargeCounterMah} mAh"
-                        batteryInfo.cycleCount != null -> "${batteryInfo.cycleCount} cycles"
+                        batteryInfo.cycleCount != null -> stringResource(R.string.battery_cycles, batteryInfo.cycleCount!!)
                         else -> batteryInfo.technology
                     }
 
@@ -171,7 +173,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryInfo.isCharging
                         ) {
                             MinimalistBatteryInfoRow(
-                                label = "Level & State",
+                                label = stringResource(R.string.battery_level_state),
                                 subtitle = "${batteryInfo.statusText} (${batteryInfo.pluggedSource})$wattageSuffix",
                                 value = "${batteryInfo.levelPercent}%",
                                 icon = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
@@ -181,7 +183,7 @@ fun BatteryAndPowerSavingPage(
 
                         SettingsCardItem(position = GroupPosition.MIDDLE) {
                             MinimalistBatteryInfoRow(
-                                label = "Temperature",
+                                label = stringResource(R.string.battery_temperature),
                                 value = String.format(Locale.US, "%.1f°C  •  %.1f°F", batteryInfo.temperatureC, tempFahrenheit),
                                 icon = Icons.Default.Thermostat
                             )
@@ -189,7 +191,7 @@ fun BatteryAndPowerSavingPage(
 
                         SettingsCardItem(position = GroupPosition.MIDDLE) {
                             MinimalistBatteryInfoRow(
-                                label = "Voltage & Current",
+                                label = stringResource(R.string.battery_voltage_current),
                                 value = "$voltageStr  •  $currentStr",
                                 icon = Icons.Default.ElectricalServices
                             )
@@ -197,7 +199,7 @@ fun BatteryAndPowerSavingPage(
 
                         SettingsCardItem(position = GroupPosition.MIDDLE) {
                             MinimalistBatteryInfoRow(
-                                label = "Health & Chemistry",
+                                label = stringResource(R.string.battery_health_chemistry),
                                 value = "${batteryInfo.healthText}  •  ${batteryInfo.technology}",
                                 icon = Icons.Default.Favorite
                             )
@@ -205,8 +207,8 @@ fun BatteryAndPowerSavingPage(
 
                         SettingsCardItem(position = GroupPosition.BOTTOM) {
                             MinimalistBatteryInfoRow(
-                                label = if (batteryInfo.cycleCount != null && batteryInfo.chargeCounterMah == null && batteryInfo.designCapacityMah == null) "Charge Cycles" else "Capacity",
-                                subtitle = if (batteryInfo.cycleCount != null && (batteryInfo.chargeCounterMah != null || batteryInfo.designCapacityMah != null)) "${batteryInfo.cycleCount} cycles" else null,
+                                label = if (batteryInfo.cycleCount != null && batteryInfo.chargeCounterMah == null && batteryInfo.designCapacityMah == null) stringResource(R.string.battery_charge_cycles) else stringResource(R.string.battery_capacity),
+                                subtitle = if (batteryInfo.cycleCount != null && (batteryInfo.chargeCounterMah != null || batteryInfo.designCapacityMah != null)) stringResource(R.string.battery_cycles, batteryInfo.cycleCount!!) else null,
                                 value = capValue,
                                 icon = Icons.Default.BatteryStd
                             )
@@ -216,7 +218,7 @@ fun BatteryAndPowerSavingPage(
 
                 // 1B. Charge Limit Alert
                 item {
-                    SectionHeader("Charge Limit Alert")
+                    SectionHeader(stringResource(R.string.section_charge_limit))
                 }
 
                 item {
@@ -229,7 +231,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.chargeLimitAlertEnabled
                         ) {
                             NoSubtitleToggleRow(
-                                title = "Battery Charge Limit Alert",
+                                title = stringResource(R.string.battery_charge_limit_alert),
                                 icon = Icons.Default.NotificationsActive,
                                 checked = batteryConfig.chargeLimitAlertEnabled,
                                 onCheckedChange = { enabled ->
@@ -244,7 +246,7 @@ fun BatteryAndPowerSavingPage(
                             SettingsCardItem(position = GroupPosition.MIDDLE) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     SliderSettingItem(
-                                        label = "Target Charge Level",
+                                        label = stringResource(R.string.battery_target_level),
                                         value = batteryConfig.chargeLimitPercent.toFloat(),
                                         unit = "%",
                                         valueRange = 50f..100f,
@@ -295,7 +297,7 @@ fun BatteryAndPowerSavingPage(
                                 isActive = batteryConfig.chargeLimitSoundEnabled
                             ) {
                                 NoSubtitleToggleRow(
-                                    title = "Play Alert Chime",
+                                    title = stringResource(R.string.battery_play_chime),
                                     icon = Icons.Default.VolumeUp,
                                     checked = batteryConfig.chargeLimitSoundEnabled,
                                     onCheckedChange = { enabled ->
@@ -310,7 +312,7 @@ fun BatteryAndPowerSavingPage(
 
                 // 2. Power Saving Controls (No descriptions per user request)
                 item {
-                    SectionHeader("Power Saving")
+                    SectionHeader(stringResource(R.string.section_power_saving))
                 }
 
                 item {
@@ -324,7 +326,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.lowPowerModeEnabled
                         ) {
                             NoSubtitleToggleRow(
-                                title = "Low Power Mode",
+                                title = stringResource(R.string.battery_low_power),
                                 icon = Icons.Default.BatterySaver,
                                 checked = batteryConfig.lowPowerModeEnabled,
                                 onCheckedChange = { enabled ->
@@ -341,7 +343,7 @@ fun BatteryAndPowerSavingPage(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 NoSubtitleToggleRow(
-                                    title = "Automatic Low Power Mode",
+                                    title = stringResource(R.string.battery_auto_low_power),
                                     icon = Icons.Default.AutoMode,
                                     checked = batteryConfig.autoLowPowerEnabled,
                                     onCheckedChange = { enabled ->
@@ -350,7 +352,7 @@ fun BatteryAndPowerSavingPage(
                                     }
                                 )
                                 SliderSettingItem(
-                                    label = "Automatic Low Power Threshold",
+                                    label = stringResource(R.string.battery_auto_low_threshold),
                                     value = batteryConfig.autoLowPowerThreshold.toFloat(),
                                     unit = "%",
                                     valueRange = 5f..50f,
@@ -370,7 +372,7 @@ fun BatteryAndPowerSavingPage(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 NoSubtitleToggleRow(
-                                    title = "Automatic Brightness Reduction",
+                                    title = stringResource(R.string.battery_auto_brightness),
                                     icon = Icons.Default.BrightnessLow,
                                     checked = batteryConfig.brightnessReductionEnabled,
                                     onCheckedChange = { enabled ->
@@ -392,7 +394,7 @@ fun BatteryAndPowerSavingPage(
                                     }
                                 )
                                 SliderSettingItem(
-                                    label = "Battery Percentage Threshold",
+                                    label = stringResource(R.string.battery_percent_threshold),
                                     value = batteryConfig.brightnessReductionThreshold.toFloat(),
                                     unit = "%",
                                     valueRange = 5f..50f,
@@ -403,7 +405,7 @@ fun BatteryAndPowerSavingPage(
                                     }
                                 )
                                 SliderSettingItem(
-                                    label = "Brightness Reduction Level",
+                                    label = stringResource(R.string.battery_brightness_reduction),
                                     value = batteryConfig.brightnessReductionPercent.toFloat(),
                                     unit = "%",
                                     valueRange = 5f..60f,
@@ -420,7 +422,7 @@ fun BatteryAndPowerSavingPage(
 
                 // 3. 1-Pixel Black Grid Overlay Section
                 item {
-                    SectionHeader("OLED Pixel Dimming")
+                    SectionHeader(stringResource(R.string.section_oled_dimming))
                 }
 
                 item {
@@ -433,7 +435,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.pixelGridOverlayEnabled
                         ) {
                             NoSubtitleToggleRow(
-                                title = "1-Pixel Black Grid Overlay",
+                                title = stringResource(R.string.battery_grid_overlay),
                                 icon = Icons.Default.GridOn,
                                 checked = batteryConfig.pixelGridOverlayEnabled,
                                 onCheckedChange = { enabled ->
@@ -464,14 +466,14 @@ fun BatteryAndPowerSavingPage(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "1px Grid Pattern",
+                                        text = stringResource(R.string.battery_grid_pattern),
                                         fontWeight = FontWeight.SemiBold,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                     val modes = listOf(
-                                        3 to "Sparse (1px / 3×3)",
-                                        2 to "Standard (1px / 2×2)",
-                                        4 to "Dense (1px Checker)"
+                                        3 to stringResource(R.string.battery_grid_sparse),
+                                        2 to stringResource(R.string.battery_grid_standard),
+                                        4 to stringResource(R.string.battery_grid_dense)
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -514,7 +516,7 @@ fun BatteryAndPowerSavingPage(
 
                 // 4. Additional Functional Power-Saving Toggles (No descriptions)
                 item {
-                    SectionHeader("System Power Optimizations")
+                    SectionHeader(stringResource(R.string.section_power_optimizations))
                 }
 
                 item {
@@ -527,7 +529,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.shortScreenTimeoutEnabled
                         ) {
                             NoSubtitleToggleRow(
-                                title = "15-Second Screen Timeout",
+                                title = stringResource(R.string.battery_screen_timeout_15),
                                 icon = Icons.Default.Timer,
                                 checked = batteryConfig.shortScreenTimeoutEnabled,
                                 onCheckedChange = { enabled ->
@@ -555,7 +557,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.darkModeOnPowerSave
                         ) {
                             NoSubtitleToggleRow(
-                                title = "Dark Mode",
+                                title = stringResource(R.string.battery_dark_mode),
                                 icon = Icons.Default.DarkMode,
                                 checked = batteryConfig.darkModeOnPowerSave,
                                 onCheckedChange = { enabled ->
@@ -570,7 +572,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.disableAodOnPowerSave
                         ) {
                             NoSubtitleToggleRow(
-                                title = "Disable Always-On Display",
+                                title = stringResource(R.string.battery_disable_aod),
                                 icon = Icons.Default.ScreenLockPortrait,
                                 checked = batteryConfig.disableAodOnPowerSave,
                                 onCheckedChange = { enabled ->
@@ -585,7 +587,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.disableAnimationsOnPowerSave
                         ) {
                             NoSubtitleToggleRow(
-                                title = "Disable System Animations",
+                                title = stringResource(R.string.battery_disable_animations),
                                 icon = Icons.Default.Animation,
                                 checked = batteryConfig.disableAnimationsOnPowerSave,
                                 onCheckedChange = { enabled ->
@@ -600,7 +602,7 @@ fun BatteryAndPowerSavingPage(
                             isActive = batteryConfig.restrictAutoSyncOnPowerSave
                         ) {
                             NoSubtitleToggleRow(
-                                title = "Pause Background Auto-Sync",
+                                title = stringResource(R.string.battery_pause_sync),
                                 icon = Icons.Default.SyncDisabled,
                                 checked = batteryConfig.restrictAutoSyncOnPowerSave,
                                 onCheckedChange = { enabled ->
@@ -744,7 +746,7 @@ fun NotificationsSettingsPage(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Notifications",
+                        text = stringResource(R.string.nav_notifications),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -752,7 +754,7 @@ fun NotificationsSettingsPage(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -784,7 +786,7 @@ fun NotificationsSettingsPage(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Test Fullscreen", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.notifications_test_fullscreen), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             )
@@ -883,7 +885,7 @@ fun NotificationsSettingsPage(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "Radius ${lightingConfig.cornerRadiusDp}dp • ${lightingConfig.durationSeconds}s",
+                                            text = stringResource(R.string.notifications_radius_duration, lightingConfig.cornerRadiusDp, lightingConfig.durationSeconds),
                                             color = Color.White.copy(alpha = 0.7f),
                                             fontSize = 10.5.sp,
                                             maxLines = 1
@@ -907,7 +909,7 @@ fun NotificationsSettingsPage(
                         isActive = lightingConfig.enabled
                     ) {
                         NoSubtitleToggleRow(
-                            title = "Notification Lighting",
+                            title = stringResource(R.string.notifications_lighting),
                             icon = Icons.Default.Flare,
                             checked = lightingConfig.enabled,
                             onCheckedChange = { enabled ->
@@ -936,7 +938,7 @@ fun NotificationsSettingsPage(
                         isActive = lightingConfig.showWhenScreenOn
                     ) {
                         NoSubtitleToggleRow(
-                            title = "Show While Screen is On",
+                            title = stringResource(R.string.notifications_show_screen_on),
                             icon = Icons.Default.Smartphone,
                             checked = lightingConfig.showWhenScreenOn,
                             onCheckedChange = { v ->
@@ -951,7 +953,7 @@ fun NotificationsSettingsPage(
                         isActive = lightingConfig.showOnLockScreen
                     ) {
                         NoSubtitleToggleRow(
-                            title = "Show on Lock Screen",
+                            title = stringResource(R.string.notifications_show_lock_screen),
                             icon = Icons.Default.Lock,
                             checked = lightingConfig.showOnLockScreen,
                             onCheckedChange = { v ->
@@ -965,7 +967,7 @@ fun NotificationsSettingsPage(
 
             // 3. Lighting Styles (10 Functional Styles!)
             item {
-                SectionHeader("Lighting Style (${NotificationLightingStyle.entries.size} Styles)")
+                SectionHeader(stringResource(R.string.notifications_lighting_styles, NotificationLightingStyle.entries.size))
             }
 
             item {
@@ -1022,7 +1024,7 @@ fun NotificationsSettingsPage(
 
             // 4. Color Mode & Palette
             item {
-                SectionHeader("Color & Appearance")
+                SectionHeader(stringResource(R.string.section_color_appearance))
             }
 
             item {
@@ -1038,7 +1040,7 @@ fun NotificationsSettingsPage(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "Color Mode",
+                                text = stringResource(R.string.notifications_color_mode),
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -1123,7 +1125,7 @@ fun NotificationsSettingsPage(
                     // Corner Radius Slider
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Screen Corner Radius",
+                            label = stringResource(R.string.notifications_corner_radius),
                             value = lightingConfig.cornerRadiusDp.toFloat(),
                             unit = "dp",
                             valueRange = 0f..60f,
@@ -1138,7 +1140,7 @@ fun NotificationsSettingsPage(
                     // Thickness Slider
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Glow / Stroke Thickness",
+                            label = stringResource(R.string.notifications_glow_thickness),
                             value = lightingConfig.thicknessDp,
                             unit = "dp",
                             valueRange = 2f..24f,
@@ -1153,7 +1155,7 @@ fun NotificationsSettingsPage(
                     // Duration Slider
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Duration",
+                            label = stringResource(R.string.notifications_duration),
                             value = lightingConfig.durationSeconds.toFloat(),
                             unit = "s",
                             valueRange = 2f..12f,
@@ -1168,7 +1170,7 @@ fun NotificationsSettingsPage(
                     // Speed Slider
                     SettingsCardItem(position = GroupPosition.BOTTOM) {
                         SliderSettingItem(
-                            label = "Animation Speed",
+                            label = stringResource(R.string.anim_speed),
                             value = lightingConfig.animationSpeed,
                             unit = "x",
                             valueRange = 0.5f..2.0f,
@@ -1185,7 +1187,7 @@ fun NotificationsSettingsPage(
 
             // 5. Per-App Color & Style Overrides
             item {
-                SectionHeader("Per-App Color & Style (${lightingConfig.perAppConfigs.size})")
+                SectionHeader(stringResource(R.string.notifications_per_app_header, lightingConfig.perAppConfigs.size))
             }
 
             item {
@@ -1217,7 +1219,7 @@ fun NotificationsSettingsPage(
                                 },
                                 supportingContent = {
                                     Text(
-                                        text = appConfig.style?.displayName ?: "Default Style (${lightingConfig.style.displayName})",
+                                        text = appConfig.style?.displayName ?: stringResource(R.string.notifications_default_style, lightingConfig.style.displayName),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1258,7 +1260,7 @@ fun NotificationsSettingsPage(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Close,
-                                                contentDescription = "Remove",
+                                                contentDescription = stringResource(R.string.cd_remove),
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -1283,7 +1285,7 @@ fun NotificationsSettingsPage(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = {
                                 Text(
-                                    text = "Add App Override",
+                                    text = stringResource(R.string.notifications_add_override),
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -1318,7 +1320,7 @@ fun NotificationsSettingsPage(
 
             // 7. Spam Keyword Filter
             item {
-                SectionHeader("Spam Keyword Filter")
+                SectionHeader(stringResource(R.string.section_spam_filter))
             }
 
             item {
@@ -1331,7 +1333,7 @@ fun NotificationsSettingsPage(
                         isActive = filterConfig.keywordFilterEnabled
                     ) {
                         NoSubtitleToggleRow(
-                            title = "Auto-Dismiss Spam by Keyword",
+                            title = stringResource(R.string.notifications_spam_autodismiss),
                             icon = Icons.Default.FilterAlt,
                             checked = filterConfig.keywordFilterEnabled,
                             onCheckedChange = { enabled ->
@@ -1357,7 +1359,7 @@ fun NotificationsSettingsPage(
                                     OutlinedTextField(
                                         value = newKeywordInput,
                                         onValueChange = { newKeywordInput = it },
-                                        placeholder = { Text("Add keyword (e.g. promo, sale)") },
+                                        placeholder = { Text(stringResource(R.string.notifications_keyword_hint)) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.weight(1f)
@@ -1372,13 +1374,13 @@ fun NotificationsSettingsPage(
                                         },
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
-                                        Text("Add", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.action_add), fontWeight = FontWeight.SemiBold)
                                     }
                                 }
 
                                 if (filterConfig.keywords.isEmpty()) {
                                     Text(
-                                        text = "No keywords added yet.",
+                                        text = stringResource(R.string.notifications_no_keywords),
                                         fontSize = 12.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1411,7 +1413,7 @@ fun NotificationsSettingsPage(
                                                     )
                                                     Icon(
                                                         imageVector = Icons.Default.Close,
-                                                        contentDescription = "Remove $kw",
+                                                        contentDescription = stringResource(R.string.cd_remove_keyword, kw),
                                                         modifier = Modifier.size(14.dp),
                                                         tint = MaterialTheme.colorScheme.onSecondaryContainer
                                                     )
@@ -1429,8 +1431,8 @@ fun NotificationsSettingsPage(
             // 8. Notification History
             item {
                 SectionHeader(
-                    title = "Notification History",
-                    actionLabel = if (notificationHistory.isNotEmpty()) "Clear" else null,
+                    title = stringResource(R.string.notifications_history),
+                    actionLabel = if (notificationHistory.isNotEmpty()) stringResource(R.string.action_clear) else null,
                     actionIcon = if (notificationHistory.isNotEmpty()) Icons.Default.DeleteOutline else null,
                     onActionClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -1449,7 +1451,7 @@ fun NotificationsSettingsPage(
                         isActive = filterConfig.historyEnabled
                     ) {
                         NoSubtitleToggleRow(
-                            title = "Record Notification History",
+                            title = stringResource(R.string.notifications_record_history),
                             icon = Icons.Default.History,
                             checked = filterConfig.historyEnabled,
                             onCheckedChange = { enabled ->
@@ -1467,7 +1469,7 @@ fun NotificationsSettingsPage(
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = {
                                         Text(
-                                            text = "No recorded notifications yet",
+                                            text = stringResource(R.string.notifications_no_history),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 13.5.sp
                                         )
@@ -1492,7 +1494,7 @@ fun NotificationsSettingsPage(
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = {
                                         Text(
-                                            text = "Search & View All (${notificationHistory.size})",
+                                            text = stringResource(R.string.notifications_search_view_all, notificationHistory.size),
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -1550,13 +1552,13 @@ fun NotificationsSettingsPage(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Notification History",
+                        text = stringResource(R.string.notifications_history),
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp
                     )
                     if (notificationHistory.isNotEmpty()) {
                         TextButton(onClick = { toolsManager.clearNotificationHistory() }) {
-                            Text("Clear All")
+                            Text(stringResource(R.string.action_clear_all))
                         }
                     }
                 }
@@ -1564,7 +1566,7 @@ fun NotificationsSettingsPage(
                 OutlinedTextField(
                     value = historySearchQuery,
                     onValueChange = { historySearchQuery = it },
-                    placeholder = { Text("Search app, title, or message...") },
+                    placeholder = { Text(stringResource(R.string.notifications_search_hint)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -1641,7 +1643,7 @@ fun NotificationsSettingsPage(
                 )
 
                 Text(
-                    text = "App Lighting Color",
+                    text = stringResource(R.string.notifications_app_color),
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -1680,7 +1682,7 @@ fun NotificationsSettingsPage(
                 }
 
                 Text(
-                    text = "App Lighting Style",
+                    text = stringResource(R.string.notifications_app_style),
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -1728,7 +1730,7 @@ fun NotificationsSettingsPage(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = {
                                     Text(
-                                        text = st?.displayName ?: "Use Default Style",
+                                        text = st?.displayName ?: stringResource(R.string.notifications_use_default_style),
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                     )
                                 },
@@ -1752,7 +1754,7 @@ fun NotificationsSettingsPage(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                     Button(
                         onClick = {
@@ -1768,7 +1770,7 @@ fun NotificationsSettingsPage(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Save", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1820,7 +1822,7 @@ private fun NotificationHistoryRow(
                         color = MaterialTheme.colorScheme.errorContainer
                     ) {
                         Text(
-                            text = "Filtered",
+                            text = stringResource(R.string.notifications_filtered),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -1854,7 +1856,7 @@ private fun NotificationHistoryRow(
                     IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Delete entry",
+                            contentDescription = stringResource(R.string.cd_delete_entry),
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

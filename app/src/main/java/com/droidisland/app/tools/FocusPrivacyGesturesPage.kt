@@ -32,10 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.service.IslandOverlayService
+import com.droidisland.app.R
 import com.droidisland.app.theme.CleanSwitch
 import com.droidisland.app.ui.main.CookieIconBox
 import com.droidisland.app.ui.main.GroupPosition
@@ -72,7 +74,7 @@ fun FocusPrivacyGesturesPage(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Gestures",
+                        text = stringResource(R.string.nav_gestures),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -80,7 +82,7 @@ fun FocusPrivacyGesturesPage(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 }
@@ -100,7 +102,7 @@ fun FocusPrivacyGesturesPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    SectionHeader("Gestures")
+                    SectionHeader(stringResource(R.string.nav_gestures))
                 }
 
                 item {
@@ -120,10 +122,10 @@ fun FocusPrivacyGesturesPage(
                                     if (next) IslandOverlayService.start(context)
                                 },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = { Text("Shake / Chop for Flashlight", fontWeight = FontWeight.SemiBold) },
+                                headlineContent = { Text(stringResource(R.string.gestures_shake_flashlight), fontWeight = FontWeight.SemiBold) },
                                 supportingContent = {
                                     Text(
-                                        text = "Double-chop wrist motion toggles the torch",
+                                        text = stringResource(R.string.gestures_shake_desc),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -150,7 +152,7 @@ fun FocusPrivacyGesturesPage(
                         if (shakeConfig.enabled) {
                             SettingsCardItem(position = GroupPosition.MIDDLE) {
                                 SliderSettingItem(
-                                    label = "Shake Sensitivity",
+                                    label = stringResource(R.string.gestures_shake_sensitivity),
                                     value = shakeConfig.sensitivity.toFloat(),
                                     unit = "%",
                                     valueRange = 10f..100f,
@@ -174,7 +176,7 @@ fun FocusPrivacyGesturesPage(
                                         }
                                     },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = { Text("Only When Screen Is On", fontWeight = FontWeight.SemiBold) },
+                                    headlineContent = { Text(stringResource(R.string.gestures_only_screen_on), fontWeight = FontWeight.SemiBold) },
                                     leadingContent = {
                                         CookieIconBox(
                                             icon = Icons.Default.PhoneAndroid,

@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.droidisland.app.R
 
 data class PermissionItem(
     val id: String,
@@ -70,8 +71,8 @@ object PermissionHelper {
             list.add(
                 PermissionItem(
                     id = "overlay",
-                    title = "Display over other apps",
-                    description = "Required to render the Dynamic Island over all applications",
+                    title = context.getString(R.string.permission_overlay_title),
+                    description = context.getString(R.string.permission_overlay_desc),
                     isGranted = false,
                     createIntent = { ctx ->
                         Intent(
@@ -87,8 +88,8 @@ object PermissionHelper {
             list.add(
                 PermissionItem(
                     id = "notification_listener",
-                    title = "Notification & Media Access",
-                    description = "Required to display active media playback and incoming notification alerts",
+                    title = context.getString(R.string.permission_media_title),
+                    description = context.getString(R.string.permission_media_desc),
                     isGranted = false,
                     createIntent = {
                         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -101,8 +102,8 @@ object PermissionHelper {
             list.add(
                 PermissionItem(
                     id = "post_notifications",
-                    title = "Post Notifications",
-                    description = "Required for foreground service indicators on Android 13+",
+                    title = context.getString(R.string.permission_post_title),
+                    description = context.getString(R.string.permission_post_desc),
                     isGranted = false,
                     createIntent = { ctx ->
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -124,8 +125,8 @@ object PermissionHelper {
             list.add(
                 PermissionItem(
                     id = "battery_optimization",
-                    title = "Battery Unrestricted",
-                    description = "Prevents Android from killing the Island service during background standby",
+                    title = context.getString(R.string.permission_battery_title),
+                    description = context.getString(R.string.permission_battery_desc),
                     isGranted = false,
                     createIntent = { ctx ->
                         Intent(
@@ -141,8 +142,8 @@ object PermissionHelper {
             list.add(
                 PermissionItem(
                     id = "accessibility",
-                    title = "Status Bar Touch Override",
-                    description = "Required to elevate the Island above the status bar so taps are never blocked when using other apps",
+                    title = context.getString(R.string.permission_accessibility_title),
+                    description = context.getString(R.string.permission_accessibility_desc),
                     isGranted = false,
                     createIntent = {
                         Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)

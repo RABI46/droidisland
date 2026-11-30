@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.droidisland.app.droidbar.BarAppInfo
+import com.droidisland.app.R
 import com.droidisland.app.theme.CleanSwitch
 import com.droidisland.app.droidbar.MostUsedAppsHelper
 import com.droidisland.app.ui.main.CookieIconBox
@@ -91,7 +93,7 @@ private fun WriteSettingsPermissionBanner(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = {
                         Text(
-                            "Modify System Settings",
+                            stringResource(R.string.permission_modify_settings),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -114,7 +116,7 @@ private fun WriteSettingsPermissionBanner(
                             },
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Grant", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.action_grant), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 )
@@ -132,7 +134,7 @@ private fun WriteSettingsPermissionBanner(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = {
                         Text(
-                            if (isShizukuRunning) "Authorize Shizuku" else "Shizuku Recommended",
+                            if (isShizukuRunning) stringResource(R.string.shizuku_authorize) else stringResource(R.string.shizuku_recommended),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -151,7 +153,7 @@ private fun WriteSettingsPermissionBanner(
                                             onRefresh()
                                             Toast.makeText(
                                                 context,
-                                                if (ok) "Privileged access granted!" else "Shizuku active",
+                                                if (ok) context.getString(R.string.shizuku_granted) else context.getString(R.string.shizuku_active),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -163,7 +165,7 @@ private fun WriteSettingsPermissionBanner(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                if (isShizukuRunning) "Connect" else "Shizuku",
+                                if (isShizukuRunning) stringResource(R.string.action_connect) else stringResource(R.string.shizuku_name),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -242,12 +244,12 @@ fun DisplaySettingsPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Display Settings", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.page_display_settings), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -288,7 +290,7 @@ fun DisplaySettingsPage(
 
             // SECTION 0: STATUS BAR
             item {
-                SectionHeader(title = "Status Bar")
+                SectionHeader(title = stringResource(R.string.section_status_bar))
             }
 
             item {
@@ -302,7 +304,7 @@ fun DisplaySettingsPage(
                     ) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Hide Status Bar", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.display_hide_status_bar), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.VisibilityOff,
@@ -333,7 +335,7 @@ fun DisplaySettingsPage(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("Duo status", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.display_duo_status), fontWeight = FontWeight.SemiBold)
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
@@ -341,7 +343,7 @@ fun DisplaySettingsPage(
                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = "BETA",
+                                                text = stringResource(R.string.badge_beta),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -352,7 +354,7 @@ fun DisplaySettingsPage(
                                 },
                                 supportingContent = {
                                     Text(
-                                        text = "Show compact battery, Wi-Fi and signal ring on the right",
+                                        text = stringResource(R.string.display_duo_status_desc),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -382,7 +384,7 @@ fun DisplaySettingsPage(
                                         manager.updateDuoStatusConfig(duoStatusConfig.copy(showBatteryNumber = !duoStatusConfig.showBatteryNumber))
                                     },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = { Text("Battery number", fontWeight = FontWeight.SemiBold) },
+                                    headlineContent = { Text(stringResource(R.string.display_battery_number), fontWeight = FontWeight.SemiBold) },
                                     trailingContent = {
                                         CleanSwitch(
                                             checked = duoStatusConfig.showBatteryNumber,
@@ -401,7 +403,7 @@ fun DisplaySettingsPage(
                                         manager.updateDuoStatusConfig(duoStatusConfig.copy(showNetworkIcon = !duoStatusConfig.showNetworkIcon))
                                     },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = { Text("Wi-Fi / cellular icon", fontWeight = FontWeight.SemiBold) },
+                                    headlineContent = { Text(stringResource(R.string.display_wifi_icon), fontWeight = FontWeight.SemiBold) },
                                     trailingContent = {
                                         CleanSwitch(
                                             checked = duoStatusConfig.showNetworkIcon,
@@ -420,7 +422,7 @@ fun DisplaySettingsPage(
                                         manager.updateDuoStatusConfig(duoStatusConfig.copy(showSignalDots = !duoStatusConfig.showSignalDots))
                                     },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = { Text("Signal dots", fontWeight = FontWeight.SemiBold) },
+                                    headlineContent = { Text(stringResource(R.string.display_signal_dots), fontWeight = FontWeight.SemiBold) },
                                     trailingContent = {
                                         CleanSwitch(
                                             checked = duoStatusConfig.showSignalDots,
@@ -434,7 +436,7 @@ fun DisplaySettingsPage(
 
                             SettingsCardItem(position = GroupPosition.MIDDLE) {
                                 SliderSettingItem(
-                                    label = "Duo status size",
+                                    label = stringResource(R.string.display_duo_size),
                                     value = duoStatusConfig.sizeDp.toFloat(),
                                     unit = "dp",
                                     valueRange = 22f..56f,
@@ -446,7 +448,7 @@ fun DisplaySettingsPage(
 
                             SettingsCardItem(position = GroupPosition.MIDDLE) {
                                 SliderSettingItem(
-                                    label = "Duo status X offset",
+                                    label = stringResource(R.string.display_duo_x),
                                     value = duoStatusConfig.xOffsetDp.toFloat(),
                                     unit = "dp",
                                     valueRange = 0f..64f,
@@ -458,7 +460,7 @@ fun DisplaySettingsPage(
 
                             SettingsCardItem(position = GroupPosition.BOTTOM) {
                                 SliderSettingItem(
-                                    label = "Duo status Y offset",
+                                    label = stringResource(R.string.display_duo_y),
                                     value = duoStatusConfig.yOffsetDp.toFloat(),
                                     unit = "dp",
                                     valueRange = 0f..48f,
@@ -474,7 +476,7 @@ fun DisplaySettingsPage(
 
             // SECTION 0B: SCREEN TINT / READING MODE
             item {
-                SectionHeader(title = "Screen Tint / Reading Mode")
+                SectionHeader(title = stringResource(R.string.section_screen_tint))
             }
 
             item {
@@ -505,10 +507,10 @@ fun DisplaySettingsPage(
                                 }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Screen Tint Filter", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.display_screen_tint), fontWeight = FontWeight.SemiBold) },
                             supportingContent = {
                                 Text(
-                                    text = "Warmth, sepia, or red night vision overlay",
+                                    text = stringResource(R.string.display_screen_tint_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -552,7 +554,7 @@ fun DisplaySettingsPage(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "Tint Preset",
+                                    text = stringResource(R.string.display_tint_preset),
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -593,7 +595,7 @@ fun DisplaySettingsPage(
 
                         SettingsCardItem(position = GroupPosition.BOTTOM) {
                             SliderSettingItem(
-                                label = "Tint Intensity",
+                                label = stringResource(R.string.display_tint_intensity),
                                 value = screenTintConfig.intensityPercent.toFloat(),
                                 unit = "%",
                                 valueRange = 5f..75f,
@@ -610,13 +612,13 @@ fun DisplaySettingsPage(
 
             // SECTION 1: BRIGHTNESS
             item {
-                SectionHeader(title = "Brightness")
+                SectionHeader(title = stringResource(R.string.brightness))
             }
 
             item {
                 SettingsCardItem(position = GroupPosition.SINGLE) {
                     SliderSettingItem(
-                        label = "Brightness",
+                        label = stringResource(R.string.brightness),
                         value = brightnessPercent,
                         unit = "%",
                         valueRange = 0f..100f,
@@ -631,8 +633,8 @@ fun DisplaySettingsPage(
             // SECTION 2: BRIGHTNESS ROUTINES
             item {
                 SectionHeader(
-                    title = "Brightness Routines",
-                    actionLabel = "Add Routine",
+                    title = stringResource(R.string.display_brightness_routines),
+                    actionLabel = stringResource(R.string.action_add_routine),
                     actionIcon = Icons.Default.Add,
                     onActionClick = {
                         editingRoutine = null
@@ -646,7 +648,7 @@ fun DisplaySettingsPage(
                     SettingsCardItem(position = GroupPosition.SINGLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("No routines configured", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.display_no_routines), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Schedule)
                             },
@@ -658,7 +660,7 @@ fun DisplaySettingsPage(
                                     },
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Create")
+                                    Text(stringResource(R.string.action_create))
                                 }
                             }
                         )
@@ -697,12 +699,12 @@ fun DisplaySettingsPage(
                                                 onClick = {
                                                     manager.runBrightnessRoutineNow(routine)
                                                     brightnessPercent = routine.brightnessPercent.toFloat()
-                                                    Toast.makeText(context, "Applied ${routine.name}", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.toast_routine_applied, routine.name), Toast.LENGTH_SHORT).show()
                                                 }
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.PlayArrow,
-                                                    contentDescription = "Apply now",
+                                                    contentDescription = stringResource(R.string.cd_apply_now),
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
@@ -724,7 +726,7 @@ fun DisplaySettingsPage(
 
             // SECTION 3: NIGHT LIGHT (SCHEDULE + APP TRIGGER)
             item {
-                SectionHeader(title = "Night Light")
+                SectionHeader(title = stringResource(R.string.display_night_light))
             }
 
             item {
@@ -735,7 +737,7 @@ fun DisplaySettingsPage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = nightLightConfig.isCurrentlyOn) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Night Light", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.display_night_light), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.NightlightRound,
@@ -756,7 +758,7 @@ fun DisplaySettingsPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Night Light Warmth",
+                            label = stringResource(R.string.display_night_light_warmth),
                             value = nightLightConfig.intensityPercent.toFloat(),
                             unit = "%",
                             valueRange = 0f..100f,
@@ -770,7 +772,7 @@ fun DisplaySettingsPage(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             ListItem(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = { Text("Custom Routined Night Light", fontWeight = FontWeight.SemiBold) },
+                                headlineContent = { Text(stringResource(R.string.display_custom_routine), fontWeight = FontWeight.SemiBold) },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = Icons.Default.Alarm,
@@ -810,7 +812,7 @@ fun DisplaySettingsPage(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Start: ${formatTime24(nightLightConfig.startHour, nightLightConfig.startMinute)}")
+                                        Text(stringResource(R.string.display_start_time, formatTime24(nightLightConfig.startHour, nightLightConfig.startMinute)))
                                     }
 
                                     OutlinedButton(
@@ -828,7 +830,7 @@ fun DisplaySettingsPage(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("End: ${formatTime24(nightLightConfig.endHour, nightLightConfig.endMinute)}")
+                                        Text(stringResource(R.string.display_end_time, formatTime24(nightLightConfig.endHour, nightLightConfig.endMinute)))
                                     }
                                 }
                             }
@@ -842,7 +844,7 @@ fun DisplaySettingsPage(
                     ) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Turn On When Entering Apps", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.display_turn_on_apps), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Apps,
@@ -866,14 +868,14 @@ fun DisplaySettingsPage(
                             ListItem(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 modifier = Modifier.clickable { showNightLightAppsSheet = true },
-                                headlineContent = { Text("Select Trigger Apps", fontWeight = FontWeight.SemiBold) },
+                                headlineContent = { Text(stringResource(R.string.display_select_trigger_apps), fontWeight = FontWeight.SemiBold) },
                                 leadingContent = {
                                     CookieIconBox(icon = Icons.Default.Tune)
                                 },
                                 trailingContent = {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                        contentDescription = "Select Apps",
+                                        contentDescription = stringResource(R.string.cd_select_apps),
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     )
@@ -886,7 +888,7 @@ fun DisplaySettingsPage(
 
             // SECTION 4: SCREEN & LOCK DISPLAY (AOD + HIDE STATUS BAR + TIMEOUT)
             item {
-                SectionHeader(title = "Screen & Lock Display")
+                SectionHeader(title = stringResource(R.string.section_screen_lock_display))
             }
 
             item {
@@ -897,10 +899,10 @@ fun DisplaySettingsPage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = aodEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Always-On Display", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.display_aod), fontWeight = FontWeight.SemiBold) },
                             supportingContent = {
                                 Text(
-                                    text = "Only available if your device supports AOD",
+                                    text = stringResource(R.string.display_aod_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -938,7 +940,7 @@ fun DisplaySettingsPage(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Screen Timeout",
+                                    stringResource(R.string.display_screen_timeout),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -979,8 +981,8 @@ fun DisplaySettingsPage(
             // SECTION 5: SYSTEM ANIMATION SCALES
             item {
                 SectionHeader(
-                    title = "Animation Scales",
-                    actionLabel = "Reset 1x",
+                    title = stringResource(R.string.display_animation_scales),
+                    actionLabel = stringResource(R.string.action_reset_1x),
                     actionIcon = Icons.Default.Refresh,
                     onActionClick = {
                         windowScale = 1.0f
@@ -1000,7 +1002,7 @@ fun DisplaySettingsPage(
                 ) {
                     SettingsCardItem(position = GroupPosition.TOP) {
                         SliderSettingItem(
-                            label = "Window Animation Scale",
+                            label = stringResource(R.string.display_window_anim),
                             value = windowScale,
                             unit = "x",
                             valueRange = 0f..2.0f,
@@ -1015,7 +1017,7 @@ fun DisplaySettingsPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Transition Animation Scale",
+                            label = stringResource(R.string.display_transition_anim),
                             value = transitionScale,
                             unit = "x",
                             valueRange = 0f..2.0f,
@@ -1030,7 +1032,7 @@ fun DisplaySettingsPage(
 
                     SettingsCardItem(position = GroupPosition.BOTTOM) {
                         SliderSettingItem(
-                            label = "Animator Duration Scale",
+                            label = stringResource(R.string.display_animator_anim),
                             value = animatorScale,
                             unit = "x",
                             valueRange = 0f..2.0f,
@@ -1072,7 +1074,7 @@ fun DisplaySettingsPage(
 
     if (showNightLightAppsSheet) {
         MultiAppSelectorDialog(
-            title = "Night Light Trigger Apps",
+            title = stringResource(R.string.display_night_light_trigger_apps),
             selectedPackages = nightLightConfig.triggerApps,
             onToggleApp = { app ->
                 val current = nightLightConfig.triggerApps.toMutableSet()
@@ -1093,7 +1095,7 @@ private fun BrightnessRoutineEditorDialog(
     onDelete: (() -> Unit)?
 ) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(initialRoutine?.name ?: "Night Routine") }
+    var name by remember { mutableStateOf(initialRoutine?.name ?: context.getString(R.string.display_night_routine_default)) }
     var startHour by remember { mutableIntStateOf(initialRoutine?.startHour ?: 22) }
     var startMinute by remember { mutableIntStateOf(initialRoutine?.startMinute ?: 0) }
     var endHour by remember { mutableIntStateOf(initialRoutine?.endHour ?: 7) }
@@ -1115,7 +1117,7 @@ private fun BrightnessRoutineEditorDialog(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                if (initialRoutine == null) "New Brightness Routine" else "Edit Routine",
+                if (initialRoutine == null) stringResource(R.string.display_new_routine) else stringResource(R.string.display_edit_routine),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -1123,7 +1125,7 @@ private fun BrightnessRoutineEditorDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Routine Name") },
+                label = { Text(stringResource(R.string.display_routine_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -1143,7 +1145,7 @@ private fun BrightnessRoutineEditorDialog(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Start: ${formatTime24(startHour, startMinute)}")
+                    Text(stringResource(R.string.display_start_time, formatTime24(startHour, startMinute)))
                 }
                 OutlinedButton(
                     onClick = {
@@ -1155,7 +1157,7 @@ private fun BrightnessRoutineEditorDialog(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("End: ${formatTime24(endHour, endMinute)}")
+                    Text(stringResource(R.string.display_end_time, formatTime24(endHour, endMinute)))
                 }
             }
 
@@ -1169,7 +1171,7 @@ private fun BrightnessRoutineEditorDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Routine Brightness", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.display_routine_brightness), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         Text("${brightnessPct.roundToInt()}%", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                     Slider(
@@ -1190,7 +1192,7 @@ private fun BrightnessRoutineEditorDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Restore Brightness After End", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.display_restore_brightness), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                         Text("${restoreBrightnessPct.roundToInt()}%", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                     }
                     Slider(
@@ -1212,7 +1214,7 @@ private fun BrightnessRoutineEditorDialog(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Delete", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.action_delete), fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     OutlinedButton(
@@ -1220,7 +1222,7 @@ private fun BrightnessRoutineEditorDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.action_cancel), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Button(
@@ -1228,7 +1230,7 @@ private fun BrightnessRoutineEditorDialog(
                         onSave(
                             BrightnessThemeRoutine(
                                 id = initialRoutine?.id ?: java.util.UUID.randomUUID().toString(),
-                                name = name.ifBlank { "Routine" },
+                                name = name.ifBlank { context.getString(R.string.display_routine_default) },
                                 enabled = initialRoutine?.enabled ?: true,
                                 startHour = startHour,
                                 startMinute = startMinute,
@@ -1244,7 +1246,7 @@ private fun BrightnessRoutineEditorDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1308,14 +1310,14 @@ private fun MultiAppSelectorDialog(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Done", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_done), fontWeight = FontWeight.Bold)
                 }
             }
 
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search apps...") },
+                placeholder = { Text(stringResource(R.string.search_apps)) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -1445,12 +1447,12 @@ fun SoundAndVibrationsPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Sound & Vibrations", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.page_sound_vibrations), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -1491,7 +1493,7 @@ fun SoundAndVibrationsPage(
 
             // SECTION 1: VOLUME ENHANCEMENTS
             item {
-                SectionHeader(title = "Volume Controls")
+                SectionHeader(title = stringResource(R.string.section_volume_controls))
             }
 
             item {
@@ -1506,7 +1508,7 @@ fun SoundAndVibrationsPage(
                     ) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Faster Volume Switching", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.sound_faster_volume), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Speed,
@@ -1534,7 +1536,7 @@ fun SoundAndVibrationsPage(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    "Volume Step Multiplier",
+                                    stringResource(R.string.sound_step_multiplier),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1542,7 +1544,7 @@ fun SoundAndVibrationsPage(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    val steps = listOf(2 to "2x Fast", 3 to "3x Turbo")
+                                    val steps = listOf(2 to stringResource(R.string.sound_step_2x), 3 to stringResource(R.string.sound_step_3x))
                                     steps.forEachIndexed { idx, (mult, label) ->
                                         val isSelected = soundConfig.fasterVolumeStepSize == mult
                                         val shape = getHorizontalSegmentShape(idx, steps.size, isSelected)
@@ -1592,7 +1594,7 @@ fun SoundAndVibrationsPage(
                     ) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Disable Safe Volume Warning", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.sound_disable_safe_volume), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.AutoMirrored.Filled.VolumeUp,
@@ -1616,8 +1618,8 @@ fun SoundAndVibrationsPage(
             // SECTION 2: PER-APP VOLUME USING SHIZUKU
             item {
                 SectionHeader(
-                    title = "Per-App Volume (Shizuku)",
-                    actionLabel = "Add Apps",
+                    title = stringResource(R.string.sound_per_app_volume),
+                    actionLabel = stringResource(R.string.action_add_apps),
                     actionIcon = Icons.Default.Add,
                     onActionClick = { showAddAppPicker = true }
                 )
@@ -1627,7 +1629,7 @@ fun SoundAndVibrationsPage(
                 SettingsCardItem(position = GroupPosition.SINGLE, isActive = soundConfig.perAppVolumeEnabled) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Enable Per-App Volume", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.sound_enable_per_app), fontWeight = FontWeight.SemiBold) },
                         leadingContent = {
                             CookieIconBox(
                                 icon = Icons.Default.Tune,
@@ -1652,7 +1654,7 @@ fun SoundAndVibrationsPage(
                     SettingsCardItem(position = GroupPosition.SINGLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("No per-app volume rules yet", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.sound_no_per_app_rules), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Apps)
                             },
@@ -1661,7 +1663,7 @@ fun SoundAndVibrationsPage(
                                     onClick = { showAddAppPicker = true },
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Add Apps")
+                                    Text(stringResource(R.string.action_add_apps))
                                 }
                             }
                         )
@@ -1721,7 +1723,7 @@ fun SoundAndVibrationsPage(
                                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                                         ) {
                                             Text(
-                                                text = if (rule.volumePercent == 0) "Muted" else "${rule.volumePercent}%",
+                                                text = if (rule.volumePercent == 0) stringResource(R.string.sound_muted) else "${rule.volumePercent}%",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary
@@ -1736,7 +1738,7 @@ fun SoundAndVibrationsPage(
                                         ) {
                                             Icon(
                                                 imageVector = if (rule.volumePercent == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                                contentDescription = "Toggle Mute",
+                                                contentDescription = stringResource(R.string.cd_toggle_mute),
                                                 tint = if (rule.volumePercent == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                             )
                                         }
@@ -1746,7 +1748,7 @@ fun SoundAndVibrationsPage(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
-                                                contentDescription = "Delete Rule",
+                                                contentDescription = stringResource(R.string.cd_delete_rule),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -1775,7 +1777,7 @@ fun SoundAndVibrationsPage(
             perAppRules.map { it.packageName }.toSet()
         }
         MultiAppSelectorDialog(
-            title = "Select Apps for Per-App Volume",
+            title = stringResource(R.string.sound_select_apps_title),
             selectedPackages = selectedPkgs,
             onToggleApp = { app ->
                 if (selectedPkgs.contains(app.packageName)) {
@@ -1924,7 +1926,7 @@ fun DeviceInfoTabContent(
         runCatching {
             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cb?.setPrimaryClip(ClipData.newPlainText(label, value))
-            Toast.makeText(context, "Copied $label", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.toast_copied, label), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1968,7 +1970,7 @@ fun DeviceInfoTabContent(
 
         // SECTION 1: STORAGE & MEMORY
         item {
-            SectionHeader(title = "Storage & Memory")
+            SectionHeader(title = stringResource(R.string.section_storage_memory))
         }
 
         item {
@@ -1981,7 +1983,7 @@ fun DeviceInfoTabContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                copyInfo("Memory (RAM)", "${formatBytesToGb(usedRam)} / ${formatBytesToGb(totalRam)}")
+                                copyInfo(context.getString(R.string.info_memory), "${formatBytesToGb(usedRam)} / ${formatBytesToGb(totalRam)}")
                             }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1993,9 +1995,9 @@ fun DeviceInfoTabContent(
                         ) {
                             CookieIconBox(icon = Icons.Default.Memory)
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Memory (RAM)", fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.info_memory), fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${formatBytesToGb(usedRam)} used of ${formatBytesToGb(totalRam)} (${formatBytesToGb(availRam)} free)",
+                                    stringResource(R.string.info_ram_usage, formatBytesToGb(usedRam), formatBytesToGb(totalRam), formatBytesToGb(availRam)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2029,7 +2031,7 @@ fun DeviceInfoTabContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                copyInfo("Internal Storage", "${formatBytesToGb(usedStorage)} / ${formatBytesToGb(totalStorage)}")
+                                copyInfo(context.getString(R.string.info_internal_storage), "${formatBytesToGb(usedStorage)} / ${formatBytesToGb(totalStorage)}")
                             }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -2041,9 +2043,9 @@ fun DeviceInfoTabContent(
                         ) {
                             CookieIconBox(icon = Icons.Default.Storage)
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Internal Storage", fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.info_internal_storage), fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${formatBytesToGb(usedStorage)} used of ${formatBytesToGb(totalStorage)} (${formatBytesToGb(freeStorage)} free)",
+                                    stringResource(R.string.info_storage_usage, formatBytesToGb(usedStorage), formatBytesToGb(totalStorage), formatBytesToGb(freeStorage)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2076,7 +2078,7 @@ fun DeviceInfoTabContent(
 
         // SECTION 2: DEVICE IDENTITY
         item {
-            SectionHeader(title = "Device")
+            SectionHeader(title = stringResource(R.string.section_device))
         }
 
         item {
@@ -2087,44 +2089,44 @@ fun DeviceInfoTabContent(
                 DeviceInfoRowCard(
                     position = GroupPosition.TOP,
                     icon = Icons.Default.Business,
-                    label = "Manufacturer",
+                    label = stringResource(R.string.info_manufacturer),
                     value = "$manufacturer ($brand)",
-                    onClick = { copyInfo("Manufacturer", "$manufacturer ($brand)") }
+                    onClick = { copyInfo(context.getString(R.string.info_manufacturer), "$manufacturer ($brand)") }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Smartphone,
-                    label = "Model",
+                    label = stringResource(R.string.info_model),
                     value = "$model ($deviceCodename / $product)",
-                    onClick = { copyInfo("Model", "$model ($deviceCodename)") }
+                    onClick = { copyInfo(context.getString(R.string.info_model), "$model ($deviceCodename)") }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.DeveloperBoard,
-                    label = "Hardware & Board",
+                    label = stringResource(R.string.info_hardware),
                     value = hardware,
-                    onClick = { copyInfo("Hardware", hardware) }
+                    onClick = { copyInfo(context.getString(R.string.info_hardware), hardware) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.FitScreen,
-                    label = "Display",
+                    label = stringResource(R.string.info_display),
                     value = displaySummary,
-                    onClick = { copyInfo("Display", displaySummary) }
+                    onClick = { copyInfo(context.getString(R.string.info_display), displaySummary) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.BOTTOM,
                     icon = Icons.Default.BatteryStd,
-                    label = "Battery",
+                    label = stringResource(R.string.info_battery),
                     value = batterySummary,
-                    onClick = { copyInfo("Battery", batterySummary) }
+                    onClick = { copyInfo(context.getString(R.string.info_battery), batterySummary) }
                 )
             }
         }
 
         // SECTION 3: ANDROID & SYSTEM
         item {
-            SectionHeader(title = "Android & System")
+            SectionHeader(title = stringResource(R.string.section_android_system))
         }
 
         item {
@@ -2135,37 +2137,37 @@ fun DeviceInfoTabContent(
                 DeviceInfoRowCard(
                     position = GroupPosition.TOP,
                     icon = Icons.Default.Android,
-                    label = "Android Version",
+                    label = stringResource(R.string.info_android_version),
                     value = androidVersion,
-                    onClick = { copyInfo("Android Version", androidVersion) }
+                    onClick = { copyInfo(context.getString(R.string.info_android_version), androidVersion) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Security,
-                    label = "Security Patch",
+                    label = stringResource(R.string.info_security_patch),
                     value = securityPatch,
-                    onClick = { copyInfo("Security Patch", securityPatch) }
+                    onClick = { copyInfo(context.getString(R.string.info_security_patch), securityPatch) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Build,
-                    label = "Build Number",
+                    label = stringResource(R.string.info_build_number),
                     value = buildDisplay,
-                    onClick = { copyInfo("Build Number", buildDisplay) }
+                    onClick = { copyInfo(context.getString(R.string.info_build_number), buildDisplay) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Code,
-                    label = "CPU Architecture & Kernel",
+                    label = stringResource(R.string.info_cpu_kernel),
                     value = "$abiList • Linux $kernelVersion",
-                    onClick = { copyInfo("Architecture & Kernel", "$abiList • Linux $kernelVersion") }
+                    onClick = { copyInfo(context.getString(R.string.info_arch_kernel), "$abiList • Linux $kernelVersion") }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.BOTTOM,
                     icon = Icons.Default.Schedule,
-                    label = "System Uptime",
+                    label = stringResource(R.string.info_uptime),
                     value = uptimeText,
-                    onClick = { copyInfo("System Uptime", uptimeText) }
+                    onClick = { copyInfo(context.getString(R.string.info_uptime), uptimeText) }
                 )
             }
         }

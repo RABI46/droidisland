@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.droidisland.app.R
 
 
@@ -326,18 +327,18 @@ fun UpdateCardItem(
             headlineContent = {
                 Text(
                     text = when (updateState) {
-                        is MainScreenViewModel.UpdateState.Checking -> "Checking for updates..."
-                        is MainScreenViewModel.UpdateState.UpToDate -> "Up to date"
+                        is MainScreenViewModel.UpdateState.Checking -> stringResource(R.string.update_checking)
+                        is MainScreenViewModel.UpdateState.UpToDate -> stringResource(R.string.update_up_to_date)
                         is MainScreenViewModel.UpdateState.Available -> {
                             val rel = updateState.release
-                            "Update available (${rel.version})"
+                            stringResource(R.string.update_available_version, rel.version)
                         }
                         is MainScreenViewModel.UpdateState.Downloading -> {
                             val p = (updateState.progress * 100).roundToInt()
-                            "Downloading update ($p%)..."
+                            stringResource(R.string.update_downloading_percent, p)
                         }
-                        is MainScreenViewModel.UpdateState.Error -> "Check for Updates"
-                        else -> "Check for Updates"
+                        is MainScreenViewModel.UpdateState.Error -> stringResource(R.string.update_check)
+                        else -> stringResource(R.string.update_check)
                     },
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
@@ -355,21 +356,21 @@ fun UpdateCardItem(
                     is MainScreenViewModel.UpdateState.UpToDate -> {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Up to date",
+                            contentDescription = stringResource(R.string.update_up_to_date),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     is MainScreenViewModel.UpdateState.Available -> {
                         Icon(
                             imageVector = Icons.Default.SystemUpdate,
-                            contentDescription = "Update Available",
+                            contentDescription = stringResource(R.string.update_available),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     else -> {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Check for Updates",
+                            contentDescription = stringResource(R.string.update_check),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -384,7 +385,7 @@ fun UpdateCardItem(
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
                         ) {
                             Text(
-                                text = "BETA",
+                                text = stringResource(R.string.badge_beta),
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -725,7 +726,7 @@ fun MainScreen(
                                         if (appLogo != null && smoothProgress > 0.01f) {
                                             Image(
                                                 bitmap = appLogo,
-                                                contentDescription = "Droidisland Logo",
+                                                contentDescription = stringResource(R.string.cd_app_logo),
                                                 modifier = Modifier
                                                     .size((smoothProgress * 32f).dp)
                                                     .clip(RoundedCornerShape(8.dp))
@@ -738,7 +739,7 @@ fun MainScreen(
                                             Spacer(modifier = Modifier.width((smoothProgress * 10f).dp))
                                         }
                                         Text(
-                                            text = "Droidisland",
+                                            text = stringResource(R.string.app_name),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = titleSize,
                                             color = MaterialTheme.colorScheme.onBackground,
@@ -760,12 +761,12 @@ fun MainScreen(
                                         verticalArrangement = Arrangement.Center
                                     ) {
                                         Text(
-                                            text = "By Velcon",
+                                            text = stringResource(R.string.app_by_author),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                                         )
                                         Text(
-                                            text = "v$appVersion",
+                                            text = stringResource(R.string.app_version_short, appVersion),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -891,7 +892,7 @@ fun MainScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Feedback,
-                                                            contentDescription = "Send Feedback",
+                                                            contentDescription = stringResource(R.string.feedback_title),
                                                             tint = MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.size(22.dp)
                                                         )
@@ -902,7 +903,7 @@ fun MainScreen(
 
                                         item {
                                             SectionHeader(
-                                                title = "Utilities",
+                                                title = stringResource(R.string.nav_utilities),
                                                 icon = Icons.Default.Widgets
                                             )
                                         }
@@ -915,14 +916,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.TOP) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Droidisland", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.Widgets)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Droidisland",
+                                                                contentDescription = stringResource(R.string.cd_open_app),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -934,14 +935,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.MIDDLE) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Droidbar", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_droidbar), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.VerticalSplit)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Droidbar",
+                                                                contentDescription = stringResource(R.string.cd_open_droidbar),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -953,14 +954,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.BOTTOM) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Tasks", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_tasks), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.Bolt)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Tasks",
+                                                                contentDescription = stringResource(R.string.cd_open_tasks),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -973,7 +974,7 @@ fun MainScreen(
 
                                         item {
                                             SectionHeader(
-                                                title = "System",
+                                                title = stringResource(R.string.nav_system),
                                                 icon = Icons.Default.Settings
                                             )
                                         }
@@ -986,14 +987,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.TOP) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Display settings", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_display_settings), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.WbSunny)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Display settings",
+                                                                contentDescription = stringResource(R.string.cd_open_display),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -1005,14 +1006,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.MIDDLE) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Sound and vibrations", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_sound_vibrations), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.VolumeUp)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Sound and vibrations",
+                                                                contentDescription = stringResource(R.string.cd_open_sound),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -1024,14 +1025,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.MIDDLE) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Battery and power saving", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_battery_power), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.BatteryChargingFull)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Battery and power saving",
+                                                                contentDescription = stringResource(R.string.cd_open_battery),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -1043,14 +1044,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.MIDDLE) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Notifications", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_notifications), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.Notifications)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Notifications",
+                                                                contentDescription = stringResource(R.string.cd_open_notifications),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -1062,14 +1063,14 @@ fun MainScreen(
                                                 SettingsCardItem(position = GroupPosition.BOTTOM) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text("Gestures", fontWeight = FontWeight.SemiBold) },
+                                                        headlineContent = { Text(stringResource(R.string.nav_gestures), fontWeight = FontWeight.SemiBold) },
                                                         leadingContent = {
                                                             CookieIconBox(icon = Icons.Default.TouchApp)
                                                         },
                                                         trailingContent = {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = "Open Gestures",
+                                                                contentDescription = stringResource(R.string.cd_open_gestures),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
@@ -1139,7 +1140,7 @@ fun MainScreen(
                         TopAppBar(
                             title = {
                                 Text(
-                                    text = "Droidisland",
+                                    text = stringResource(R.string.app_name),
                                     fontWeight = FontWeight.Bold
                                 )
                             },
@@ -1147,7 +1148,7 @@ fun MainScreen(
                                 IconButton(onClick = { showDroidislandPage = false }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back to Droidisland"
+                                        contentDescription = stringResource(R.string.cd_back_home)
                                     )
                                 }
                             },
@@ -1155,7 +1156,7 @@ fun MainScreen(
                                 IconButton(onClick = { showFeedbackSheet = true }) {
                                     Icon(
                                         imageVector = Icons.Default.Feedback,
-                                        contentDescription = "Send Feedback",
+                                        contentDescription = stringResource(R.string.feedback_title),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -1189,9 +1190,9 @@ fun MainScreen(
             if (pendingPermissions.isNotEmpty()) {
                 item {
                     SectionHeader(
-                        title = "Required Setup",
+                        title = stringResource(R.string.setup_title),
                         icon = Icons.Default.Security,
-                        badge = "${pendingPermissions.size} Pending",
+                        badge = stringResource(R.string.setup_pending_count, pendingPermissions.size),
                         badgeColor = MaterialTheme.colorScheme.error
                     )
                 }
@@ -1241,7 +1242,7 @@ fun MainScreen(
                                             },
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text("Grant", fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.action_grant), fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 )
@@ -1256,7 +1257,7 @@ fun MainScreen(
                 SettingsCardItem(position = GroupPosition.SINGLE, isActive = settings.isEnabled) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Enable Island", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.island_enable), fontWeight = FontWeight.SemiBold) },
                         leadingContent = {
                             Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
@@ -1284,14 +1285,14 @@ fun MainScreen(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { showDimensionsPage = true },
-                            headlineContent = { Text("Island Dimensions", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.island_dimensions), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Straighten)
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open Island Dimensions",
+                                    contentDescription = stringResource(R.string.cd_open_dimensions),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1303,14 +1304,14 @@ fun MainScreen(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { showAppearancePage = true },
-                            headlineContent = { Text("Visuals", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.island_visuals), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Palette)
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open Visuals",
+                                    contentDescription = stringResource(R.string.cd_open_visuals),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1322,14 +1323,14 @@ fun MainScreen(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { showMediaPlayerPage = true },
-                            headlineContent = { Text("Media Player Customisation", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.media_player_customisation), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.MusicNote)
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open Media Player Customisation",
+                                    contentDescription = stringResource(R.string.cd_open_media_customisation),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1341,14 +1342,14 @@ fun MainScreen(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { showGeneralPage = true },
-                            headlineContent = { Text("Behaviour", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.page_behaviour), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Tune)
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open Behaviour",
+                                    contentDescription = stringResource(R.string.cd_open_behaviour),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1361,7 +1362,7 @@ fun MainScreen(
             // SECTION 5A: ISLAND ACTIVITIES (DRAG TO REORDER PRIORITY)
             item {
                 SectionHeader(
-                    title = "Island Activities",
+                    title = stringResource(R.string.island_activities),
                     icon = Icons.Default.Apps
                 )
             }
@@ -1431,19 +1432,19 @@ fun MainScreen(
                             }
 
                             val featureTitle = when (currentKey) {
-                                "CALL" -> "Phone Calls"
-                                "MEDIA" -> "Media Player"
-                                "NOTIFICATION" -> "Incoming Notifications"
-                                "PROGRESS" -> "Live Progress & Activities"
-                                "RECORDING" -> "Screen Recording Indicator"
-                                "FLASHLIGHT" -> "Flashlight Indicator"
-                                "PERSISTENT_CHARGING" -> "Persistent Charging"
-                                "ALARM" -> "Upcoming Alarms"
-                                "TIMER" -> "Timers"
-                                "FPS" -> "FPS Counter"
-                                "RAM" -> "RAM Usage"
-                                "WEATHER" -> "Weather & Temperature"
-                                "NETWORK_SPEED" -> "Wi-Fi & Network Speed"
+                                "CALL" -> stringResource(R.string.activity_calls)
+                                "MEDIA" -> stringResource(R.string.activity_media)
+                                "NOTIFICATION" -> stringResource(R.string.activity_notifications)
+                                "PROGRESS" -> stringResource(R.string.activity_progress)
+                                "RECORDING" -> stringResource(R.string.activity_recording)
+                                "FLASHLIGHT" -> stringResource(R.string.activity_flashlight)
+                                "PERSISTENT_CHARGING" -> stringResource(R.string.activity_persistent_charging)
+                                "ALARM" -> stringResource(R.string.activity_alarms)
+                                "TIMER" -> stringResource(R.string.activity_timers)
+                                "FPS" -> stringResource(R.string.activity_fps)
+                                "RAM" -> stringResource(R.string.activity_ram)
+                                "WEATHER" -> stringResource(R.string.activity_weather)
+                                "NETWORK_SPEED" -> stringResource(R.string.activity_network)
                                 else -> currentKey
                             }
 
@@ -1546,7 +1547,7 @@ fun MainScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Menu,
-                                                    contentDescription = "Drag to reorder",
+                                                    contentDescription = stringResource(R.string.cd_drag_reorder),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                                     modifier = Modifier.size(20.dp)
                                                 )
@@ -1593,7 +1594,7 @@ fun MainScreen(
             // SECTION 5B: SYSTEM ALERTS & INDICATORS (ALWAYS TOP PRIORITY)
             item {
                 SectionHeader(
-                    title = "System Alerts",
+                    title = stringResource(R.string.island_system_alerts),
                     icon = Icons.Default.NotificationsActive
                 )
             }
@@ -1606,7 +1607,7 @@ fun MainScreen(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = settings.showBluetooth) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Bluetooth Connecting", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.alert_bluetooth), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -1624,7 +1625,7 @@ fun MainScreen(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showCharging) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Charging Indicator", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.alert_charging), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -1642,7 +1643,7 @@ fun MainScreen(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showRingerMode) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Ring Modes", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.alert_ring_modes), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -1660,7 +1661,7 @@ fun MainScreen(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showAirplaneMode) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Airplane Mode", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.alert_airplane), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.AirplanemodeActive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -1678,7 +1679,7 @@ fun MainScreen(
                     SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.showClipboard) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Clipboard", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.alert_clipboard), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -1720,7 +1721,7 @@ fun MainScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Per-App Notification Filter",
+                    text = stringResource(R.string.notifications_filter_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -1730,7 +1731,7 @@ fun MainScreen(
                 OutlinedTextField(
                     value = appFilterQuery,
                     onValueChange = { appFilterQuery = it },
-                    placeholder = { Text("Search installed apps...") },
+                    placeholder = { Text(stringResource(R.string.search_installed_apps)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true
@@ -1819,7 +1820,7 @@ fun MainScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Version ${currentUpdate.version}",
+                                    text = stringResource(R.string.update_version_label, currentUpdate.version),
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1829,7 +1830,7 @@ fun MainScreen(
                                         color = MaterialTheme.colorScheme.tertiaryContainer
                                     ) {
                                         Text(
-                                            text = "BETA",
+                                            text = stringResource(R.string.badge_beta),
                                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -1839,7 +1840,7 @@ fun MainScreen(
                                 }
                             }
                             Text(
-                                text = currentUpdate.name.takeIf { it != currentUpdate.version && it != currentUpdate.tagName } ?: "New GitHub Release",
+                                text = currentUpdate.name.takeIf { it != currentUpdate.version && it != currentUpdate.tagName } ?: stringResource(R.string.update_new_release),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1859,7 +1860,7 @@ fun MainScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "What's New",
+                                    text = stringResource(R.string.update_whats_new),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.primary
@@ -1882,7 +1883,7 @@ fun MainScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Downloading APK...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.update_downloading_apk), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${(downloadingProgress * 100).roundToInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                             LinearProgressIndicator(
@@ -1904,7 +1905,7 @@ fun MainScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Later")
+                            Text(stringResource(R.string.action_later))
                         }
 
                         Button(
@@ -1922,11 +1923,11 @@ fun MainScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Downloading...")
+                                Text(stringResource(R.string.update_downloading))
                             } else {
                                 Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Install Update")
+                                Text(stringResource(R.string.action_install_update))
                             }
                         }
                     }
@@ -1951,12 +1952,12 @@ fun MainScreen(
                 // Header
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Send Feedback",
+                        text = stringResource(R.string.feedback_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Report a bug or share your feature ideas for Droidisland.",
+                        text = stringResource(R.string.feedback_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1968,8 +1969,8 @@ fun MainScreen(
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     val feedbackOptions = listOf(
-                        FeedbackType.BUG to "Bug Report",
-                        FeedbackType.FEATURE to "Feature Idea"
+                        FeedbackType.BUG to stringResource(R.string.feedback_type_bug),
+                        FeedbackType.FEATURE to stringResource(R.string.feedback_type_feature)
                     )
                     feedbackOptions.forEachIndexed { index, (type, label) ->
                         val isSelected = feedbackType == type
@@ -2026,11 +2027,11 @@ fun MainScreen(
                 OutlinedTextField(
                     value = feedbackTitle,
                     onValueChange = { feedbackTitle = it },
-                    label = { Text("Subject") },
+                    label = { Text(stringResource(R.string.feedback_subject)) },
                     placeholder = {
                         Text(
-                            if (feedbackType == FeedbackType.BUG) "e.g. Media progress slider glitch"
-                            else "e.g. Add lock screen island support"
+                            if (feedbackType == FeedbackType.BUG) stringResource(R.string.feedback_hint_bug_subject)
+                            else stringResource(R.string.feedback_hint_feature_subject)
                         )
                     },
                     singleLine = true,
@@ -2043,11 +2044,11 @@ fun MainScreen(
                 OutlinedTextField(
                     value = feedbackDescription,
                     onValueChange = { feedbackDescription = it },
-                    label = { Text("Description *") },
+                    label = { Text(stringResource(R.string.feedback_description)) },
                     placeholder = {
                         Text(
-                            if (feedbackType == FeedbackType.BUG) "Describe what happened and how to reproduce it..."
-                            else "Describe your idea and how it should work..."
+                            if (feedbackType == FeedbackType.BUG) stringResource(R.string.feedback_hint_bug_body)
+                            else stringResource(R.string.feedback_hint_feature_body)
                         )
                     },
                     minLines = 4,
@@ -2070,7 +2071,7 @@ fun MainScreen(
                     ) {
                         Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Add Attachment (Screenshot / Log)", fontSize = 13.sp)
+                        Text(stringResource(R.string.feedback_add_attachment), fontSize = 13.sp)
                     }
                 } else {
                     Surface(
@@ -2090,7 +2091,7 @@ fun MainScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = attachmentName ?: "Attached file",
+                                text = attachmentName ?: stringResource(R.string.feedback_attached_file),
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -2105,7 +2106,7 @@ fun MainScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Close,
-                                    contentDescription = "Remove attachment",
+                                    contentDescription = stringResource(R.string.cd_remove_attachment),
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -2125,7 +2126,7 @@ fun MainScreen(
                             .height(48.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
 
                     Button(
@@ -2170,7 +2171,7 @@ fun MainScreen(
                             // Copy details to clipboard as backup in case user wants to paste elsewhere
                             try {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("Droidisland Feedback", body))
+                                clipboard?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.feedback_title), body))
                             } catch (_: Exception) {}
 
                             val gmailIntent = Intent(emailIntent).setPackage("com.google.android.gm").apply {
@@ -2183,16 +2184,16 @@ fun MainScreen(
                             try {
                                 if (context.packageManager.resolveActivity(gmailIntent, 0) != null) {
                                     context.startActivity(gmailIntent)
-                                    Toast.makeText(context, "Opening Gmail to send to velocityniele@gmail.com", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.toast_opening_gmail, "velocityniele@gmail.com"), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    val chooser = Intent.createChooser(emailIntent, "Send Feedback via Email").apply {
+                                    val chooser = Intent.createChooser(emailIntent, context.getString(R.string.feedback_email_chooser)).apply {
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                         if (hasAttachment) {
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                     }
                                     context.startActivity(chooser)
-                                    Toast.makeText(context, "Choose email client to send to velocityniele@gmail.com", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.toast_choose_email, "velocityniele@gmail.com"), Toast.LENGTH_SHORT).show()
                                 }
                             } catch (_: Exception) {
                                 val fallback = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:velocityniele@gmail.com?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(body))).apply {
@@ -2200,7 +2201,7 @@ fun MainScreen(
                                 }
                                 runCatching {
                                     context.startActivity(fallback)
-                                    Toast.makeText(context, "Opening mail client...", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.toast_opening_mail), Toast.LENGTH_SHORT).show()
                                 }
                             }
 
@@ -2218,7 +2219,7 @@ fun MainScreen(
                     ) {
                         Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Send")
+                        Text(stringResource(R.string.feedback_send_action))
                     }
                 }
             }
@@ -2438,9 +2439,9 @@ fun ShortFloatingBottomNav(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val tabs = listOf(
-                Triple(0, Icons.Default.Settings, "Droidisland"),
-                Triple(1, Icons.Default.Smartphone, "Device Info"),
-                Triple(2, Icons.Default.CloudDownload, "Updates")
+                Triple(0, Icons.Default.Settings, stringResource(R.string.app_name)),
+                Triple(1, Icons.Default.Smartphone, stringResource(R.string.nav_device_info)),
+                Triple(2, Icons.Default.CloudDownload, stringResource(R.string.nav_updates))
             )
             tabs.forEach { (idx, icon, label) ->
                 val isSelected = selectedTab == idx
@@ -2749,12 +2750,12 @@ fun DimensionsPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Island Dimensions", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.island_dimensions), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -2811,7 +2812,7 @@ fun DimensionsPage(
                 ) {
                     SettingsCardItem(position = GroupPosition.TOP) {
                         SliderSettingItem(
-                            label = "Width",
+                            label = stringResource(R.string.dim_width),
                             value = settings.widthDp.toFloat(),
                             unit = "dp",
                             valueRange = 50f..260f,
@@ -2821,7 +2822,7 @@ fun DimensionsPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Height",
+                            label = stringResource(R.string.dim_height),
                             value = settings.heightDp.toFloat(),
                             unit = "dp",
                             valueRange = 12f..56f,
@@ -2831,7 +2832,7 @@ fun DimensionsPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Corner Radius",
+                            label = stringResource(R.string.dim_corner_radius),
                             value = settings.cornerRadiusDp.toFloat(),
                             unit = "dp",
                             valueRange = 10f..28f,
@@ -2841,7 +2842,7 @@ fun DimensionsPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Top Offset (Notch Line-up)",
+                            label = stringResource(R.string.dim_top_offset),
                             value = settings.topOffsetDp.toFloat(),
                             unit = "dp",
                             valueRange = 0f..60f,
@@ -2851,7 +2852,7 @@ fun DimensionsPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Horizontal Offset",
+                            label = stringResource(R.string.dim_horizontal_offset),
                             value = settings.horizontalOffsetDp.toFloat(),
                             unit = "dp",
                             valueRange = -50f..50f,
@@ -2861,7 +2862,7 @@ fun DimensionsPage(
 
                     SettingsCardItem(position = GroupPosition.BOTTOM) {
                         SliderSettingItem(
-                            label = "Expanded Card Scale",
+                            label = stringResource(R.string.dim_expanded_scale),
                             value = settings.expandedScale,
                             unit = "x",
                             valueRange = 0.8f..1.3f,
@@ -2896,7 +2897,7 @@ fun CutoutPositionSelectorCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Camera Cut-out Position",
+                text = stringResource(R.string.cutout_position),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -2907,10 +2908,10 @@ fun CutoutPositionSelectorCard(
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 val modes = listOf(
-                    CutoutModeOption.CENTER to "Center",
-                    CutoutModeOption.LEFT to "Left",
-                    CutoutModeOption.RIGHT to "Right",
-                    CutoutModeOption.TEARDROP to "Tear-drop"
+                    CutoutModeOption.CENTER to stringResource(R.string.option_center),
+                    CutoutModeOption.LEFT to stringResource(R.string.option_left),
+                    CutoutModeOption.RIGHT to stringResource(R.string.option_right),
+                    CutoutModeOption.TEARDROP to stringResource(R.string.cutout_teardrop)
                 )
                 modes.forEachIndexed { index, (mode, label) ->
                     val isSelected = selectedMode == mode
@@ -3105,7 +3106,7 @@ fun AppearancePage(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "Select Font",
+                    text = stringResource(R.string.select_font),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -3155,12 +3156,12 @@ fun AppearancePage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Visuals", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.island_visuals), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -3210,7 +3211,7 @@ fun AppearancePage(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("Design Language", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.design_language), fontWeight = FontWeight.SemiBold)
                                         if (settings.designLanguage == DesignLanguage.GLASS) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
@@ -3218,7 +3219,7 @@ fun AppearancePage(
                                                 contentColor = MaterialTheme.colorScheme.primary
                                             ) {
                                                 Text(
-                                                    text = "Experimental",
+                                                    text = stringResource(R.string.badge_experimental),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -3288,9 +3289,9 @@ fun AppearancePage(
                                         ) {
                                             Text(
                                                 text = when (lang) {
-                                                    DesignLanguage.DROIDBUBBLE -> "Droidisland"
-                                                    DesignLanguage.GLASS -> "Glass"
-                                                    DesignLanguage.MATERIAL3 -> "Material 3"
+                                                    DesignLanguage.DROIDBUBBLE -> stringResource(R.string.app_name)
+                                                    DesignLanguage.GLASS -> stringResource(R.string.design_language_glass)
+                                                    DesignLanguage.MATERIAL3 -> stringResource(R.string.design_language_material3)
                                                 },
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -3307,7 +3308,7 @@ fun AppearancePage(
                     if (isGlass) {
                         SettingsCardItem(position = GroupPosition.BOTTOM, isActive = false) {
                             SliderSettingItem(
-                                label = "Opacity",
+                                label = stringResource(R.string.opacity),
                                 value = settings.glassOpacity.toFloat(),
                                 unit = "%",
                                 valueRange = 0f..100f,
@@ -3324,10 +3325,11 @@ fun AppearancePage(
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable { showFontDialog = true },
-                        headlineContent = { Text("Change Font", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.change_font), fontWeight = FontWeight.SemiBold) },
                         supportingContent = {
-                            val currentFontName = remember(settings.fontKey) {
-                                ISLAND_FONTS.firstOrNull { it.key == settings.fontKey }?.name ?: "System Default"
+                            val systemDefaultFont = stringResource(R.string.font_system_default)
+                            val currentFontName = remember(settings.fontKey, systemDefaultFont) {
+                                ISLAND_FONTS.firstOrNull { it.key == settings.fontKey }?.name ?: systemDefaultFont
                             }
                             Text(currentFontName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
@@ -3337,7 +3339,7 @@ fun AppearancePage(
                         trailingContent = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                contentDescription = "Change Font",
+                                contentDescription = stringResource(R.string.change_font),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -3361,7 +3363,7 @@ fun AppearancePage(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = {
                                     Text(
-                                        "Island Outline",
+                                        stringResource(R.string.island_outline),
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 },
@@ -3386,7 +3388,7 @@ fun AppearancePage(
                         if (outlineActive) {
                             SettingsCardItem(position = GroupPosition.BOTTOM) {
                                 SliderSettingItem(
-                                    label = "Outline Thickness",
+                                    label = stringResource(R.string.outline_thickness),
                                     value = settings.outlineThicknessDp,
                                     unit = "dp",
                                     valueRange = 0.5f..4.0f,
@@ -3406,7 +3408,7 @@ fun AppearancePage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = settings.bubbleEffectEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Bubble Effect", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.bubble_effect), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.RoundedCorner, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3424,7 +3426,7 @@ fun AppearancePage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.liquidTouchEffect) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Liquid Touch Effect", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.liquid_touch_effect), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.RoundedCorner, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3442,7 +3444,7 @@ fun AppearancePage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showDualActivityInCompact) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Dual Activity on Minimised Island", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.dual_activity), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Widgets, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3460,7 +3462,7 @@ fun AppearancePage(
                     SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.alwaysShowPill) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Always Show Pill", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.always_show_pill), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.FitScreen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3482,15 +3484,15 @@ fun AppearancePage(
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable { onNavigateToMediaPlayer() },
-                        headlineContent = { Text("Media Player Customisation", fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text("Preview, controls alignment, layer order & animations", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        headlineContent = { Text(stringResource(R.string.media_player_customisation), fontWeight = FontWeight.SemiBold) },
+                        supportingContent = { Text(stringResource(R.string.media_customisation_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         leadingContent = {
                             CookieIconBox(icon = Icons.Default.MusicNote)
                         },
                         trailingContent = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                contentDescription = "Open Media Player Customisation",
+                                contentDescription = stringResource(R.string.cd_open_media_customisation),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -3538,19 +3540,19 @@ fun GeneralPage(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Weather Location",
+                    text = stringResource(R.string.weather_location),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Enter a city or location name to show weather for (e.g. London, Paris, New York, Thessaloniki). Leave blank for automatic time-zone approximation.",
+                    text = stringResource(R.string.weather_location_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = weatherCityInput,
                     onValueChange = { weatherCityInput = it },
-                    label = { Text("City or Town") },
+                    label = { Text(stringResource(R.string.weather_city_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -3564,7 +3566,7 @@ fun GeneralPage(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                     Button(
                         onClick = {
@@ -3574,7 +3576,7 @@ fun GeneralPage(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Save", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -3585,12 +3587,12 @@ fun GeneralPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Behaviour", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.page_behaviour), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -3620,7 +3622,7 @@ fun GeneralPage(
         ) {
             // SECTION: DISPLAY & BEHAVIOR
             item {
-                SectionHeader(title = "Display & Behavior")
+                SectionHeader(title = stringResource(R.string.section_display_behaviour))
             }
 
             item {
@@ -3631,7 +3633,7 @@ fun GeneralPage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = settings.hideOnLockScreen) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Hide on Lock Screen", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.behaviour_hide_lock_screen), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3649,7 +3651,7 @@ fun GeneralPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showInLandscape) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Show in Landscape", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.behaviour_show_landscape), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.ScreenRotation, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3667,7 +3669,7 @@ fun GeneralPage(
                     SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.swapActivitiesOnSwipe) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Swipe to Swap Activities", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.behaviour_swipe_swap), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.TouchApp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3686,14 +3688,14 @@ fun GeneralPage(
 
             // SECTION: INTERACTION & FEEDBACK
             item {
-                SectionHeader(title = "Interaction & Feedback")
+                SectionHeader(title = stringResource(R.string.section_interaction_feedback))
             }
 
             item {
                 SettingsCardItem(position = GroupPosition.SINGLE, isActive = settings.hapticsEnabled) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Haptic Feedback", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.behaviour_haptic), fontWeight = FontWeight.SemiBold) },
                         leadingContent = {
                             Icon(Icons.Default.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
@@ -3711,7 +3713,7 @@ fun GeneralPage(
 
             // SECTION: NOTIFICATIONS
             item {
-                SectionHeader(title = "Notifications")
+                SectionHeader(title = stringResource(R.string.nav_notifications))
             }
 
             item {
@@ -3722,7 +3724,7 @@ fun GeneralPage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = settings.autoDismissNotifications) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Auto-Dismiss Notifications", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.behaviour_auto_dismiss), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3740,7 +3742,7 @@ fun GeneralPage(
                     if (settings.autoDismissNotifications) {
                         SettingsCardItem(position = GroupPosition.MIDDLE) {
                             SliderSettingItem(
-                                label = "Auto-Dismiss Duration",
+                                label = stringResource(R.string.behaviour_auto_dismiss_duration),
                                 value = settings.notificationAutoDismissSeconds.toFloat(),
                                 unit = "s",
                                 valueRange = 1f..10f,
@@ -3754,7 +3756,7 @@ fun GeneralPage(
 
                     SettingsCardItem(position = GroupPosition.BOTTOM) {
                         SliderSettingItem(
-                            label = "Notification Max Lines",
+                            label = stringResource(R.string.behaviour_max_lines),
                             value = settings.notificationMaxLines.toFloat(),
                             unit = "lines",
                             valueRange = 1f..6f,
@@ -3769,7 +3771,7 @@ fun GeneralPage(
 
             // SECTION: SERVICES & FEATURES
             item {
-                SectionHeader(title = "Services & Features")
+                SectionHeader(title = stringResource(R.string.section_services_features))
             }
 
             item {
@@ -3780,7 +3782,7 @@ fun GeneralPage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = settings.dismissMediaOnPause) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Dismiss Media on Pause", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.behaviour_dismiss_media), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -3804,7 +3806,7 @@ fun GeneralPage(
                             },
                             headlineContent = {
                                 Text(
-                                    if (settings.weatherCity.isBlank()) "Weather Location" else "Weather Location (${settings.weatherCity})",
+                                    if (settings.weatherCity.isBlank()) stringResource(R.string.weather_location) else stringResource(R.string.weather_location_with_city, settings.weatherCity),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             },
@@ -3814,7 +3816,7 @@ fun GeneralPage(
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Set Location",
+                                    contentDescription = stringResource(R.string.cd_set_location),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -3850,7 +3852,7 @@ fun AnimationCurveEditor(
     settings: IslandSettings,
     onUpdateSettings: ((IslandSettings) -> IslandSettings) -> Unit
 ) {
-    val targets = listOf("Expand", "Appear", "Split")
+    val targets = listOf(stringResource(R.string.anim_target_expand), stringResource(R.string.anim_target_appear), stringResource(R.string.anim_target_split))
     var selected by remember { mutableStateOf(0) }
     val defaults = listOf(0.74f to 380f, 0.60f to 280f, 0.63f to 320f)
     val damping = when (selected) { 0 -> settings.expandDamping; 1 -> settings.appearDamping; else -> settings.splitDamping }
@@ -3875,11 +3877,11 @@ fun AnimationCurveEditor(
             ) {
                 Icon(Icons.Default.Animation, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(16.dp))
-                Text("Animation Curves", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.animation_curves), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { setCurve(defaults[selected].first, defaults[selected].second) }, enabled = !isDefault) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Reset")
+                    Text(stringResource(R.string.action_reset))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -3977,21 +3979,21 @@ fun AnimationCurveEditor(
 
             val bounce = ((1f - damping) / 0.7f).coerceIn(0f, 1f)
             SliderSettingItemPct(
-                label = "Bounce",
+                label = stringResource(R.string.anim_bounce),
                 valueText = "${(bounce * 100).toInt()}%",
                 value = bounce,
                 valueRange = 0f..1f,
                 onValueChange = { b -> setCurve((1f - 0.7f * b), stiffness) }
             )
             SliderSettingItemPct(
-                label = "Snap",
+                label = stringResource(R.string.anim_snap),
                 valueText = "${stiffness.toInt()}",
                 value = stiffness,
                 valueRange = 150f..700f,
                 onValueChange = { k -> setCurve(damping, k.roundToInt().toFloat()) }
             )
             SliderSettingItemPct(
-                label = "Animation Speed",
+                label = stringResource(R.string.anim_speed),
                 valueText = "${((settings.animationSpeed * 10).roundToInt() / 10f)}x",
                 value = settings.animationSpeed,
                 valueRange = 0.5f..2.0f,
@@ -4082,7 +4084,7 @@ fun MediaPlayerCustomizationPage(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Media Player",
+                        text = stringResource(R.string.activity_media),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -4090,7 +4092,7 @@ fun MediaPlayerCustomizationPage(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -4120,7 +4122,7 @@ fun MediaPlayerCustomizationPage(
         ) {
             // SECTION 1: PREVIEW
             item {
-                SectionHeader(title = "Preview")
+                SectionHeader(title = stringResource(R.string.section_preview))
             }
 
             item {
@@ -4216,7 +4218,7 @@ fun MediaPlayerCustomizationPage(
 
             // SECTION 2: CONTROLS ALIGNMENT
             item {
-                SectionHeader(title = "Controls Alignment")
+                SectionHeader(title = stringResource(R.string.section_controls_alignment))
             }
 
             item {
@@ -4227,9 +4229,9 @@ fun MediaPlayerCustomizationPage(
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     val alignments = listOf(
-                        "LEFT" to "Left",
-                        "CENTER" to "Center",
-                        "RIGHT" to "Right"
+                        "LEFT" to stringResource(R.string.option_left),
+                        "CENTER" to stringResource(R.string.option_center),
+                        "RIGHT" to stringResource(R.string.option_right)
                     )
                     alignments.forEachIndexed { index, (key, label) ->
                         val isSelected = settings.mediaControlAlignment == key
@@ -4282,7 +4284,7 @@ fun MediaPlayerCustomizationPage(
 
             // SECTION 3: LAYER ORDER
             item {
-                SectionHeader(title = "Layer Order")
+                SectionHeader(title = stringResource(R.string.section_layer_order))
             }
 
             item {
@@ -4300,9 +4302,9 @@ fun MediaPlayerCustomizationPage(
                         }
 
                         val (title, icon) = when (layerKey) {
-                            "COVER_AND_TITLE" -> "Album cover and title" to Icons.Default.Album
-                            "SLIDER" -> "Media slider" to Icons.Default.LinearScale
-                            "CONTROLS" -> "Control buttons" to Icons.Default.PlayCircleOutline
+                            "COVER_AND_TITLE" -> stringResource(R.string.layer_cover_title) to Icons.Default.Album
+                            "SLIDER" -> stringResource(R.string.layer_slider) to Icons.Default.LinearScale
+                            "CONTROLS" -> stringResource(R.string.layer_controls) to Icons.Default.PlayCircleOutline
                             else -> layerKey to Icons.Default.Layers
                         }
 
@@ -4329,7 +4331,7 @@ fun MediaPlayerCustomizationPage(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.KeyboardArrowUp,
-                                                contentDescription = "Move Up",
+                                                contentDescription = stringResource(R.string.cd_move_up),
                                                 tint = if (index > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                                             )
                                         }
@@ -4348,7 +4350,7 @@ fun MediaPlayerCustomizationPage(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                                contentDescription = "Move Down",
+                                                contentDescription = stringResource(R.string.cd_move_down),
                                                 tint = if (index < currentOrder.size - 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                                             )
                                         }
@@ -4362,7 +4364,7 @@ fun MediaPlayerCustomizationPage(
 
             // SECTION 4: OPTIONS & ANIMATIONS
             item {
-                SectionHeader(title = "Options & Animations")
+                SectionHeader(title = stringResource(R.string.section_options_animations))
             }
 
             item {
@@ -4373,7 +4375,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.TOP, isActive = settings.mediaWaveAnimation) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Ambient Album Wave", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_ambient_wave), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4391,7 +4393,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.wavyProgressBar) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Wavy Progress Scrubber", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_wavy_scrubber), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.LinearScale, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4409,7 +4411,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.spinningAlbumArt) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Spinning Vinyl Cover", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_spinning_vinyl), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Album, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4427,7 +4429,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showMediaLyrics) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("1-Line Karaoke Lyrics", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_karaoke_lyrics), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4445,7 +4447,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.blurredAlbumArtBackground) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Blurred Album Art Background", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_blurred_background), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4468,7 +4470,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.fullCoverAlbumArtBackground) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Full Cover Background", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_full_cover), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.Image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4491,7 +4493,7 @@ fun MediaPlayerCustomizationPage(
                     SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.mediaBlurEqualizer) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Album Blur Equalizer", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.option_album_equalizer), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -4510,7 +4512,7 @@ fun MediaPlayerCustomizationPage(
 
             // SECTION 5: SIZING
             item {
-                SectionHeader(title = "Sizing")
+                SectionHeader(title = stringResource(R.string.section_sizing))
             }
 
             item {
@@ -4520,7 +4522,7 @@ fun MediaPlayerCustomizationPage(
                 ) {
                     SettingsCardItem(position = GroupPosition.TOP) {
                         SliderSettingItem(
-                            label = "Control Buttons Size",
+                            label = stringResource(R.string.sizing_controls),
                             value = settings.mediaControlsScale,
                             unit = "x",
                             valueRange = 0.7f..1.4f,
@@ -4533,7 +4535,7 @@ fun MediaPlayerCustomizationPage(
 
                     SettingsCardItem(position = GroupPosition.BOTTOM) {
                         SliderSettingItem(
-                            label = "Lyrics Size",
+                            label = stringResource(R.string.sizing_lyrics),
                             value = settings.mediaLyricsScale,
                             unit = "x",
                             valueRange = 0.7f..1.4f,
@@ -4569,12 +4571,12 @@ fun DroidbarPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Droidbar", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.nav_droidbar), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -4607,7 +4609,7 @@ fun DroidbarPage(
                 SettingsCardItem(position = GroupPosition.SINGLE, isActive = settings.droidbarEnabled) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Enable Droidbar", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.droidbar_enable), fontWeight = FontWeight.SemiBold) },
                         leadingContent = {
                             CookieIconBox(
                                 icon = Icons.Default.VerticalSplit,
@@ -4634,10 +4636,10 @@ fun DroidbarPage(
                 SettingsCardItem(position = GroupPosition.SINGLE) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Configure displayed apps", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.droidbar_configure_apps), fontWeight = FontWeight.SemiBold) },
                         supportingContent = {
                             Text(
-                                if (settings.droidbarUseMostUsedApps) "6 most used apps (auto)" else "Custom app selection",
+                                if (settings.droidbarUseMostUsedApps) stringResource(R.string.droidbar_most_used_auto) else stringResource(R.string.droidbar_custom_selection),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -4648,7 +4650,7 @@ fun DroidbarPage(
                         trailingContent = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                contentDescription = "Configure",
+                                contentDescription = stringResource(R.string.cd_configure),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -4668,8 +4670,8 @@ fun DroidbarPage(
                     ) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Overlay Permission Required", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
-                            supportingContent = { Text("Required to display the edge bar over other apps", style = MaterialTheme.typography.bodySmall) },
+                            headlineContent = { Text(stringResource(R.string.droidbar_overlay_permission), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
+                            supportingContent = { Text(stringResource(R.string.droidbar_overlay_permission_body), style = MaterialTheme.typography.bodySmall) },
                             trailingContent = {
                                 Button(
                                     onClick = {
@@ -4684,7 +4686,7 @@ fun DroidbarPage(
                                     },
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Grant", fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.action_grant), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         )
@@ -4694,7 +4696,7 @@ fun DroidbarPage(
 
             // CONTROLS SECTION (NO DESCRIPTIONS)
             item {
-                SectionHeader(title = "Controls")
+                SectionHeader(title = stringResource(R.string.section_controls))
             }
 
             item {
@@ -4705,7 +4707,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.TOP) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Flashlight", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_flashlight), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.FlashlightOn,
@@ -4726,7 +4728,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Ring mode", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_ring_mode), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.NotificationsActive,
@@ -4747,7 +4749,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Screenshot", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_screenshot), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Screenshot,
@@ -4768,7 +4770,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Wi-Fi", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_wifi), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Wifi,
@@ -4789,7 +4791,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Mobile data", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_mobile_data), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.SignalCellularAlt,
@@ -4810,7 +4812,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Assistant", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_assistant), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     painter = painterResource(R.drawable.ic_assistant_mic),
@@ -4831,7 +4833,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Media playback", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_media_playback), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.PlayArrow,
@@ -4852,7 +4854,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Screen lock", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_screen_lock), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Lock,
@@ -4873,7 +4875,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Power menu", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_power_menu), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.PowerSettingsNew,
@@ -4894,7 +4896,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Auto-rotate", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_auto_rotate), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.ScreenRotation,
@@ -4915,7 +4917,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Do Not Disturb", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_dnd), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.DoNotDisturbOn,
@@ -4936,7 +4938,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Aeroplane mode", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_aeroplane), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.AirplanemodeActive,
@@ -4957,7 +4959,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.BOTTOM) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Bluetooth", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.control_bluetooth), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Bluetooth,
@@ -4980,7 +4982,7 @@ fun DroidbarPage(
             // TASK SHORTCUTS IN DROIDBAR SECTION
             if (allShortcuts.isNotEmpty()) {
                 item {
-                    SectionHeader(title = "Task Shortcuts", icon = Icons.Default.Bolt)
+                    SectionHeader(title = stringResource(R.string.section_task_shortcuts), icon = Icons.Default.Bolt)
                 }
 
                 item {
@@ -5032,7 +5034,7 @@ fun DroidbarPage(
 
             // APPEARANCE & FEEDBACK SECTION (NO DESCRIPTIONS)
             item {
-                SectionHeader(title = "Visuals", icon = Icons.Default.Palette)
+                SectionHeader(title = stringResource(R.string.island_visuals), icon = Icons.Default.Palette)
             }
 
             item {
@@ -5047,7 +5049,7 @@ fun DroidbarPage(
                                 .padding(vertical = 10.dp)
                         ) {
                             Text(
-                                text = "Element shape",
+                                text = stringResource(R.string.droidbar_element_shape),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
@@ -5117,7 +5119,7 @@ fun DroidbarPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Background opacity",
+                            label = stringResource(R.string.droidbar_bg_opacity),
                             value = (settings.droidbarBackgroundOpacity * 100f).roundToInt().toFloat(),
                             unit = "%",
                             valueRange = 0f..100f,
@@ -5129,7 +5131,7 @@ fun DroidbarPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Corner radius",
+                            label = stringResource(R.string.droidbar_corner_radius),
                             value = settings.droidbarCornerRadiusDp.toFloat(),
                             unit = "dp",
                             valueRange = 0f..36f,
@@ -5141,7 +5143,7 @@ fun DroidbarPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Max height",
+                            label = stringResource(R.string.droidbar_max_height),
                             value = settings.droidbarMaxHeightDp.toFloat(),
                             unit = "dp",
                             valueRange = 160f..600f,
@@ -5153,7 +5155,7 @@ fun DroidbarPage(
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
-                            label = "Y position",
+                            label = stringResource(R.string.droidbar_y_position),
                             value = settings.droidbarYOffsetDp.toFloat(),
                             unit = "dp",
                             valueRange = -250f..250f,
@@ -5171,7 +5173,7 @@ fun DroidbarPage(
                                 .padding(vertical = 10.dp)
                         ) {
                             Text(
-                                text = "Screen edge",
+                                text = stringResource(R.string.droidbar_screen_edge),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
@@ -5182,7 +5184,7 @@ fun DroidbarPage(
                                     .padding(horizontal = 16.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                val edges = listOf("LEFT" to "Left", "RIGHT" to "Right")
+                                val edges = listOf("LEFT" to stringResource(R.string.option_left), "RIGHT" to stringResource(R.string.option_right))
                                 edges.forEachIndexed { index, (key, label) ->
                                     val isSelected = settings.droidbarEdgeSide == key
                                     val segShape = getHorizontalSegmentShape(index, edges.size, isSelected)
@@ -5229,7 +5231,7 @@ fun DroidbarPage(
                                 .padding(vertical = 10.dp)
                         ) {
                             Text(
-                                text = "Expanded layout",
+                                text = stringResource(R.string.droidbar_expanded_layout),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
@@ -5241,12 +5243,12 @@ fun DroidbarPage(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 val layouts = buildList {
-                                    add("LIST" to "List")
-                                    add("GRID_2" to "2-Col")
+                                    add("LIST" to stringResource(R.string.layout_list))
+                                    add("GRID_2" to stringResource(R.string.layout_two_col))
                                     if (settings.droidbarThreeColumnGridEnabled) {
-                                        add("GRID_3" to "3-Col")
+                                        add("GRID_3" to stringResource(R.string.layout_three_col))
                                     }
-                                    add("HORIZONTAL" to "Row")
+                                    add("HORIZONTAL" to stringResource(R.string.layout_row))
                                 }
                                 layouts.forEachIndexed { index, (key, label) ->
                                     val isSelected = settings.droidbarLayoutMode == key
@@ -5290,7 +5292,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarThreeColumnGridEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("3-column grid", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.droidbar_three_column_grid), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.GridView,
@@ -5316,7 +5318,7 @@ fun DroidbarPage(
                     SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.droidbarHapticsEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Haptic feedback", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(stringResource(R.string.droidbar_haptic_feedback), fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Vibration,
@@ -5360,12 +5362,12 @@ fun DroidbarAppsConfigPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Configure Apps", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.droidbar_configure_apps_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -5398,7 +5400,7 @@ fun DroidbarAppsConfigPage(
                 SettingsCardItem(position = GroupPosition.SINGLE) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Use most used apps", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.droidbar_use_most_used), fontWeight = FontWeight.SemiBold) },
                         trailingContent = {
                             CleanSwitch(
                                 checked = settings.droidbarUseMostUsedApps,
@@ -5414,7 +5416,7 @@ fun DroidbarAppsConfigPage(
             // WHEN OFF: MANUALLY CHANGE EACH APP
             if (!settings.droidbarUseMostUsedApps) {
                 item {
-                    SectionHeader(title = "App Slots (1 - 6)")
+                    SectionHeader(title = stringResource(R.string.droidbar_app_slots))
                 }
 
                 item {
@@ -5449,7 +5451,7 @@ fun DroidbarAppsConfigPage(
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = {
                                         Text(
-                                            text = appInfo?.label ?: "Slot ${slotIndex + 1}: Select App",
+                                            text = appInfo?.label ?: stringResource(R.string.droidbar_slot_select, slotIndex + 1),
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -5457,7 +5459,7 @@ fun DroidbarAppsConfigPage(
                                     },
                                     supportingContent = {
                                         Text(
-                                            text = if (appInfo != null) "Slot ${slotIndex + 1} β€Ά Tap to change" else "Slot ${slotIndex + 1} (Empty)",
+                                            text = if (appInfo != null) stringResource(R.string.droidbar_slot_tap_change, slotIndex + 1) else stringResource(R.string.droidbar_slot_empty, slotIndex + 1),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -5478,7 +5480,7 @@ fun DroidbarAppsConfigPage(
                                                 } else {
                                                     Icon(
                                                         imageVector = Icons.Default.Add,
-                                                        contentDescription = "Add",
+                                                        contentDescription = stringResource(R.string.cd_add),
                                                         tint = MaterialTheme.colorScheme.primary,
                                                         modifier = Modifier.size(20.dp)
                                                     )
@@ -5489,7 +5491,7 @@ fun DroidbarAppsConfigPage(
                                     trailingContent = {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                            contentDescription = "Select",
+                                            contentDescription = stringResource(R.string.cd_select),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -5571,7 +5573,7 @@ fun AppPickerDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Select an App",
+                text = stringResource(R.string.picker_select_app),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -5579,7 +5581,7 @@ fun AppPickerDialog(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search apps...") },
+                placeholder = { Text(stringResource(R.string.search_apps)) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
