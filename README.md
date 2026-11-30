@@ -38,4 +38,4 @@ Output: `app/build/outputs/apk/release/Droidisland-release.apk`.
 
 ## License
 
-MIT, as stated by the upstream project (no LICENSE file was present upstream at the time of this copy).
+MIT — see [LICENSE](LICENSE). The file carries the copyright of the original [Droidtools](https://github.com/Velocity081/droidtools) project, which advertised MIT but shipped no license file.
