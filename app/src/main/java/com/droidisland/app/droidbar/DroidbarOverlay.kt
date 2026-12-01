@@ -110,6 +110,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
 
 private const val DROIDBAR_PROGRESSIVE_BLUR_AGSL = """
     uniform shader content;
@@ -528,7 +529,7 @@ fun DroidbarOverlay(
                         controlTiles.add {
                             DroidbarControlTile(
                                 icon = if (isFlashlightOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-                                contentDescription = "Flashlight",
+                                contentDescription = stringResource(R.string.control_flashlight),
                                 isActive = isFlashlightOn,
                                 shape = elementShape,
                                 bounceScale = flashlightBounceScale,
@@ -545,7 +546,7 @@ fun DroidbarOverlay(
                         controlTiles.add {
                             DroidbarControlTile(
                                 icon = if (isVibrate) Icons.Default.Vibration else Icons.Default.NotificationsActive,
-                                contentDescription = if (isVibrate) "Vibrate" else "Ring",
+                                contentDescription = if (isVibrate) stringResource(R.string.action_vibrate) else stringResource(R.string.droidbar_ringer_ring),
                                 isActive = isVibrate,
                                 shape = elementShape,
                                 bounceScale = ringerBounceScale,
@@ -561,7 +562,7 @@ fun DroidbarOverlay(
                         controlTiles.add {
                             DroidbarControlTile(
                                 icon = Icons.Default.Screenshot,
-                                contentDescription = "Screenshot",
+                                contentDescription = stringResource(R.string.control_screenshot),
                                 isActive = false,
                                 shape = elementShape,
                                 bounceScale = screenshotBounceScale,
@@ -583,7 +584,7 @@ fun DroidbarOverlay(
                         controlTiles.add {
                             DroidbarControlTile(
                                 icon = Icons.Default.Wifi,
-                                contentDescription = "Wi-Fi",
+                                contentDescription = stringResource(R.string.control_wifi),
                                 isActive = isWifiEnabled,
                                 shape = elementShape,
                                 bounceScale = wifiBounceScale,
@@ -600,7 +601,7 @@ fun DroidbarOverlay(
                         controlTiles.add {
                             DroidbarControlTile(
                                 icon = Icons.Default.SignalCellularAlt,
-                                contentDescription = "Mobile Data",
+                                contentDescription = stringResource(R.string.control_mobile_data),
                                 isActive = isMobileDataActive,
                                 shape = elementShape,
                                 bounceScale = mobileDataBounceScale,
@@ -636,7 +637,7 @@ fun DroidbarOverlay(
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_assistant_mic),
-                                        contentDescription = "Assistant",
+                                        contentDescription = stringResource(R.string.control_assistant),
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -648,7 +649,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = if (isMediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = "Play/Pause",
+                                contentDescription = stringResource(R.string.cd_play_pause),
                                 isActive = isMediaPlaying,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -669,7 +670,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.SkipNext,
-                                contentDescription = "Next Track",
+                                contentDescription = stringResource(R.string.cd_next_track),
                                 isActive = false,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -692,7 +693,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.Lock,
-                                contentDescription = "Lock Screen",
+                                contentDescription = stringResource(R.string.control_screen_lock),
                                 isActive = false,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -715,7 +716,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.PowerSettingsNew,
-                                contentDescription = "Power Menu",
+                                contentDescription = stringResource(R.string.control_power_menu),
                                 isActive = false,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -738,7 +739,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.ScreenRotation,
-                                contentDescription = "Auto-Rotate",
+                                contentDescription = stringResource(R.string.control_auto_rotate),
                                 isActive = isAutoRotateOn,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -775,7 +776,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.DoNotDisturbOn,
-                                contentDescription = "Do Not Disturb",
+                                contentDescription = stringResource(R.string.control_dnd),
                                 isActive = isDndOn,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -811,7 +812,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.AirplanemodeActive,
-                                contentDescription = "Aeroplane Mode",
+                                contentDescription = stringResource(R.string.control_aeroplane),
                                 isActive = false,
                                 shape = elementShape,
                                 bounceScale = bScale,
@@ -835,7 +836,7 @@ fun DroidbarOverlay(
                             val (bScale, triggerB) = rememberBounceScale()
                             DroidbarControlTile(
                                 icon = Icons.Default.Bluetooth,
-                                contentDescription = "Bluetooth",
+                                contentDescription = stringResource(R.string.control_bluetooth),
                                 isActive = isBluetoothOn,
                                 shape = elementShape,
                                 bounceScale = bScale,

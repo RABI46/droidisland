@@ -4,6 +4,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.util.Locale
+import android.content.Context
+import androidx.annotation.StringRes
+import com.droidisland.app.R
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
 
 enum class ToggleActionType {
     TOGGLE,
@@ -29,31 +37,31 @@ enum class VariableScope {
     GLOBAL
 }
 
-enum class MathOperator(val symbol: String, val label: String) {
-    ADD("+", "Add (+)"),
-    SUBTRACT("-", "Subtract (-)"),
-    MULTIPLY("×", "Multiply (×)"),
-    DIVIDE("÷", "Divide (÷)"),
-    MODULO("%", "Modulo (%)")
+enum class MathOperator(val symbol: String, @StringRes val labelRes: Int) {
+    ADD("+", R.string.math_add),
+    SUBTRACT("-", R.string.math_subtract),
+    MULTIPLY("×", R.string.math_multiply),
+    DIVIDE("÷", R.string.math_divide),
+    MODULO("%", R.string.math_modulo)
 }
 
-enum class DeviceEventType(val displayName: String, val description: String) {
-    WIFI_CONNECTED("Wi-Fi Connected", "When connected to a Wi-Fi network"),
-    WIFI_DISCONNECTED("Wi-Fi Disconnected", "When disconnected from Wi-Fi"),
-    CHARGING_CONNECTED("Charging Started", "When charger is plugged in"),
-    CHARGING_DISCONNECTED("Charging Stopped", "When charger is unplugged"),
-    BATTERY_AT_LEVEL("Battery at Exact Level", "When battery reaches exact percentage"),
-    BATTERY_BELOW_LEVEL("Battery Falls Below", "When battery drops to or below percentage"),
-    BATTERY_ABOVE_LEVEL("Battery Rises Above", "When battery reaches or exceeds percentage"),
-    BLUETOOTH_CONNECTED("Bluetooth Connected", "When a Bluetooth device connects"),
-    BLUETOOTH_DISCONNECTED("Bluetooth Disconnected", "When a Bluetooth device disconnects"),
-    SCREEN_UNLOCKED("Device Unlocked", "When the screen is unlocked"),
-    SCREEN_OFF("Screen Turned Off", "When the display turns off"),
-    AIRPLANE_MODE_ON("Aeroplane Mode On", "When Aeroplane mode is enabled"),
-    AIRPLANE_MODE_OFF("Aeroplane Mode Off", "When Aeroplane mode is disabled"),
-    RINGER_SILENT("Ringer Set to Silent", "When sound mode switches to Silent"),
-    RINGER_VIBRATE("Ringer Set to Vibrate", "When sound mode switches to Vibrate"),
-    RINGER_NORMAL("Ringer Set to Ring", "When sound mode switches to Normal Ring");
+enum class DeviceEventType(@StringRes val displayNameRes: Int, @StringRes val descriptionRes: Int) {
+    WIFI_CONNECTED(R.string.event_wifi_connected, R.string.event_wifi_connected_desc),
+    WIFI_DISCONNECTED(R.string.event_wifi_disconnected, R.string.event_wifi_disconnected_desc),
+    CHARGING_CONNECTED(R.string.event_charging_started, R.string.event_charging_started_desc),
+    CHARGING_DISCONNECTED(R.string.event_charging_stopped, R.string.event_charging_stopped_desc),
+    BATTERY_AT_LEVEL(R.string.event_battery_at_level, R.string.event_battery_at_level_desc),
+    BATTERY_BELOW_LEVEL(R.string.event_battery_below, R.string.event_battery_below_desc),
+    BATTERY_ABOVE_LEVEL(R.string.event_battery_above, R.string.event_battery_above_desc),
+    BLUETOOTH_CONNECTED(R.string.event_bluetooth_connected, R.string.event_bluetooth_connected_desc),
+    BLUETOOTH_DISCONNECTED(R.string.event_bluetooth_disconnected, R.string.event_bluetooth_disconnected_desc),
+    SCREEN_UNLOCKED(R.string.event_unlocked, R.string.event_unlocked_desc),
+    SCREEN_OFF(R.string.event_screen_off, R.string.event_screen_off_desc),
+    AIRPLANE_MODE_ON(R.string.event_airplane_on, R.string.event_airplane_on_desc),
+    AIRPLANE_MODE_OFF(R.string.event_airplane_off, R.string.event_airplane_off_desc),
+    RINGER_SILENT(R.string.event_ringer_silent, R.string.event_ringer_silent_desc),
+    RINGER_VIBRATE(R.string.event_ringer_vibrate, R.string.event_ringer_vibrate_desc),
+    RINGER_NORMAL(R.string.event_ringer_normal, R.string.event_ringer_normal_desc);
 
     val requiresBatteryThreshold: Boolean
         get() = this == BATTERY_AT_LEVEL || this == BATTERY_BELOW_LEVEL || this == BATTERY_ABOVE_LEVEL
@@ -85,32 +93,36 @@ sealed class TaskTrigger {
         val batteryThreshold: Int = 20
     ) : TaskTrigger()
 
-    fun getDisplayName(): String {
+    fun getDisplayName(context: Context): String {
         return when (this) {
             is TimeSchedule -> {
                 val timeStr = String.format(Locale.US, "%02d:%02d", hour, minute)
-                val dayNames = mapOf(
-                    1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu",
-                    5 to "Fri", 6 to "Sat", 7 to "Sun"
-                )
                 val daysStr = when {
-                    daysOfWeek.size >= 7 || daysOfWeek.isEmpty() -> "Every day"
-                    daysOfWeek == setOf(1, 2, 3, 4, 5) -> "Weekdays"
-                    daysOfWeek == setOf(6, 7) -> "Weekends"
-                    else -> daysOfWeek.sorted().mapNotNull { dayNames[it] }.joinToString(", ")
+                    daysOfWeek.size >= 7 || daysOfWeek.isEmpty() -> context.getString(R.string.task_every_day)
+                    daysOfWeek == setOf(1, 2, 3, 4, 5) -> context.getString(R.string.task_weekdays)
+                    daysOfWeek == setOf(6, 7) -> context.getString(R.string.task_weekends)
+                    else -> daysOfWeek.sorted().mapNotNull { day ->
+                        runCatching {
+                            DayOfWeek.of(day).getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                        }.getOrNull()
+                    }.joinToString(", ")
                 }
-                "At $timeStr • $daysStr"
+                context.getString(R.string.task_trigger_at, timeStr, daysStr)
             }
             is SpecificDate -> {
-                val dateStr = String.format(Locale.US, "%04d-%02d-%02d", year, month, dayOfMonth)
+                val dateStr = runCatching {
+                    LocalDate.of(year, month, dayOfMonth)
+                        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                }.getOrDefault(String.format(Locale.US, "%04d-%02d-%02d", year, month, dayOfMonth))
                 val timeStr = String.format(Locale.US, "%02d:%02d", hour, minute)
-                "Date: $dateStr at $timeStr"
+                context.getString(R.string.task_trigger_date, dateStr, timeStr)
             }
             is DeviceEvent -> {
+                val name = context.getString(eventType.displayNameRes)
                 if (eventType.requiresBatteryThreshold) {
-                    "${eventType.displayName} ($batteryThreshold%)"
+                    context.getString(R.string.task_trigger_battery, name, batteryThreshold)
                 } else {
-                    eventType.displayName
+                    name
                 }
             }
         }
@@ -216,68 +228,113 @@ sealed class TaskAction {
 
     object LockDevice : TaskAction()
 
-    fun getDisplayName(): String {
+    fun getDisplayName(context: Context): String {
         return when (this) {
-            is OpenApp -> "Open $appLabel"
-            is Wifi -> when (type) {
-                ToggleActionType.TOGGLE -> "Toggle Wi-Fi"
-                ToggleActionType.TURN_ON -> "Turn On Wi-Fi"
-                ToggleActionType.TURN_OFF -> "Turn Off Wi-Fi"
+            is OpenApp -> context.getString(R.string.task_action_open_app, appLabel)
+            is Wifi -> context.getString(
+                when (type) {
+                    ToggleActionType.TOGGLE -> R.string.task_action_toggle_wifi
+                    ToggleActionType.TURN_ON -> R.string.task_action_on_wifi
+                    ToggleActionType.TURN_OFF -> R.string.task_action_off_wifi
+                }
+            )
+            is MobileData -> context.getString(
+                when (type) {
+                    ToggleActionType.TOGGLE -> R.string.task_action_toggle_mobile
+                    ToggleActionType.TURN_ON -> R.string.task_action_on_mobile
+                    ToggleActionType.TURN_OFF -> R.string.task_action_off_mobile
+                }
+            )
+            is Flashlight -> context.getString(
+                when (type) {
+                    ToggleActionType.TOGGLE -> R.string.task_action_toggle_flashlight
+                    ToggleActionType.TURN_ON -> R.string.task_action_on_flashlight
+                    ToggleActionType.TURN_OFF -> R.string.task_action_off_flashlight
+                }
+            )
+            is LowPower -> context.getString(
+                when (type) {
+                    ToggleActionType.TOGGLE -> R.string.task_action_toggle_low_power
+                    ToggleActionType.TURN_ON -> R.string.task_action_on_low_power
+                    ToggleActionType.TURN_OFF -> R.string.task_action_off_low_power
+                }
+            )
+            is AirplaneMode -> context.getString(
+                when (type) {
+                    ToggleActionType.TOGGLE -> R.string.task_action_toggle_airplane
+                    ToggleActionType.TURN_ON -> R.string.task_action_on_airplane
+                    ToggleActionType.TURN_OFF -> R.string.task_action_off_airplane
+                }
+            )
+            is Bluetooth -> context.getString(
+                when (type) {
+                    ToggleActionType.TOGGLE -> R.string.task_action_toggle_bluetooth
+                    ToggleActionType.TURN_ON -> R.string.task_action_on_bluetooth
+                    ToggleActionType.TURN_OFF -> R.string.task_action_off_bluetooth
+                }
+            )
+            is RingerMode -> context.getString(
+                when (type) {
+                    RingerActionType.SET_RING -> R.string.task_action_ringer_ring
+                    RingerActionType.SET_VIBRATE -> R.string.task_action_ringer_vibrate
+                    RingerActionType.TOGGLE -> R.string.task_action_ringer_toggle
+                }
+            )
+            is SetBrightness -> context.getString(R.string.task_action_brightness, level)
+            is SetVolume -> context.getString(R.string.task_action_volume, level)
+            is TakeScreenshot -> context.getString(R.string.action_take_screenshot)
+            is GoHome -> context.getString(R.string.action_home)
+            is MediaControls -> context.getString(
+                when (type) {
+                    MediaActionType.PLAY -> R.string.task_action_play_media
+                    MediaActionType.PAUSE -> R.string.task_action_pause_media
+                    MediaActionType.TOGGLE_PLAYBACK -> R.string.task_action_toggle_media
+                    MediaActionType.SKIP -> R.string.task_action_skip_track
+                }
+            )
+            is SendNotification -> context.getString(R.string.action_send_notification)
+            is SetVariable -> {
+                val scopeLabel = context.getString(
+                    if (scope == VariableScope.GLOBAL) R.string.task_scope_global_short else R.string.task_scope_local_short
+                )
+                context.getString(R.string.task_action_variable, scopeLabel, name, value)
             }
-            is MobileData -> when (type) {
-                ToggleActionType.TOGGLE -> "Toggle Mobile Data"
-                ToggleActionType.TURN_ON -> "Turn On Mobile Data"
-                ToggleActionType.TURN_OFF -> "Turn Off Mobile Data"
+            is AddToVariable -> {
+                val scopeLabel = context.getString(
+                    if (scope == VariableScope.GLOBAL) R.string.task_scope_global_short else R.string.task_scope_local_short
+                )
+                context.getString(R.string.task_action_add_to_variable, amount, name, scopeLabel)
             }
-            is Flashlight -> when (type) {
-                ToggleActionType.TOGGLE -> "Toggle Flashlight"
-                ToggleActionType.TURN_ON -> "Turn On Flashlight"
-                ToggleActionType.TURN_OFF -> "Turn Off Flashlight"
+            is MathOperation ->
+                context.getString(R.string.task_action_math, targetVar, leftOperand, operator.symbol, rightOperand)
+            is RepeatStart -> context.getString(R.string.task_action_repeat_start, countExpression)
+            is RepeatEnd -> context.getString(R.string.task_action_repeat_end)
+            is LiveProgressNotification ->
+                context.getString(R.string.task_action_live_progress, currentValue, maxValue)
+            is RemoveNotification -> if (removeAll || targetTagOrTitle.isBlank()) {
+                context.getString(R.string.task_action_remove_all)
+            } else {
+                context.getString(R.string.task_action_remove_one, targetTagOrTitle)
             }
-            is LowPower -> when (type) {
-                ToggleActionType.TOGGLE -> "Toggle Low Power Mode"
-                ToggleActionType.TURN_ON -> "Turn On Low Power Mode"
-                ToggleActionType.TURN_OFF -> "Turn Off Low Power Mode"
+            is WaitBlock -> {
+                val unit = context.getString(
+                    if (isMilliseconds) R.string.task_unit_ms else R.string.task_unit_seconds_short
+                )
+                context.getString(R.string.task_action_wait, durationValue, unit)
             }
-            is AirplaneMode -> when (type) {
-                ToggleActionType.TOGGLE -> "Toggle Aeroplane Mode"
-                ToggleActionType.TURN_ON -> "Turn On Aeroplane Mode"
-                ToggleActionType.TURN_OFF -> "Turn Off Aeroplane Mode"
+            is RunShortcut -> if (shortcutName.isNotBlank()) {
+                context.getString(R.string.task_action_run, shortcutName)
+            } else {
+                context.getString(R.string.action_run_shortcut)
             }
-            is Bluetooth -> when (type) {
-                ToggleActionType.TOGGLE -> "Toggle Bluetooth"
-                ToggleActionType.TURN_ON -> "Turn On Bluetooth"
-                ToggleActionType.TURN_OFF -> "Turn Off Bluetooth"
+            is StopShortcut -> context.getString(R.string.action_stop_shortcut)
+            is Vibrate -> context.getString(R.string.task_action_vibrate, durationMs)
+            is OpenLink -> if (url.isNotBlank() && url != "https://") {
+                context.getString(R.string.task_action_open, url)
+            } else {
+                context.getString(R.string.action_open_link)
             }
-            is RingerMode -> when (type) {
-                RingerActionType.SET_RING -> "Set Ring Mode"
-                RingerActionType.SET_VIBRATE -> "Set Vibrate Mode"
-                RingerActionType.TOGGLE -> "Toggle Ring / Vibrate"
-            }
-            is SetBrightness -> "Set brightness to $level%"
-            is SetVolume -> "Set volume to $level%"
-            is TakeScreenshot -> "Take screenshot"
-            is GoHome -> "Go to home screen"
-            is MediaControls -> when (type) {
-                MediaActionType.PLAY -> "Play media"
-                MediaActionType.PAUSE -> "Pause media"
-                MediaActionType.TOGGLE_PLAYBACK -> "Toggle media playback"
-                MediaActionType.SKIP -> "Skip to next track"
-            }
-            is SendNotification -> "Send notification"
-            is SetVariable -> "Variable (${if (scope == VariableScope.GLOBAL) "Global" else "Local"}): $name = $value"
-            is AddToVariable -> "Add $amount to $name (${if (scope == VariableScope.GLOBAL) "Global" else "Local"})"
-            is MathOperation -> "Math: $targetVar = $leftOperand ${operator.symbol} $rightOperand"
-            is RepeatStart -> "Repeat Start ($countExpression times)"
-            is RepeatEnd -> "Repeat End"
-            is LiveProgressNotification -> "Live Progress Notification ($currentValue / $maxValue)"
-            is RemoveNotification -> if (removeAll || targetTagOrTitle.isBlank()) "Remove all task & active notifications" else "Remove notification ($targetTagOrTitle)"
-            is WaitBlock -> "Wait $durationValue ${if (isMilliseconds) "ms" else "s"}"
-            is RunShortcut -> if (shortcutName.isNotBlank()) "Run $shortcutName" else "Run another shortcut"
-            is StopShortcut -> "Stop shortcut"
-            is Vibrate -> "Vibrate (${durationMs}ms)"
-            is OpenLink -> if (url.isNotBlank() && url != "https://") "Open $url" else "Open link"
-            is LockDevice -> "Lock device"
+            is LockDevice -> context.getString(R.string.action_lock_device)
         }
     }
 

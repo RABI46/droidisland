@@ -581,7 +581,7 @@ fun DisplaySettingsPage(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    text = preset.displayName,
+                                                    text = stringResource(preset.displayNameRes),
                                                     fontSize = 11.5.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                     maxLines = 1

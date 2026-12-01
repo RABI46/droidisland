@@ -241,6 +241,8 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.ui.res.stringResource
+import com.droidisland.app.R
 
 
 private val blurredBitmapCache = java.util.WeakHashMap<Bitmap, Bitmap>()
@@ -3213,7 +3215,7 @@ fun IslandOverlayRoot(
                         val chargingLabel = if (wattage != null && wattage >= 0.5) {
                             "${wattage.roundToInt().coerceAtLeast(1)}W"
                         } else {
-                            "Charging"
+                            stringResource(R.string.cd_charging)
                         }
                         val isM3 = settings.designLanguage == DesignLanguage.MATERIAL3
                         val chargingAccent = if (isM3) MaterialTheme.colorScheme.primary else Color(0xFF7CE8A0)
@@ -3278,7 +3280,7 @@ fun IslandOverlayRoot(
                                         )
                                         Icon(
                                             imageVector = Icons.Default.Bolt,
-                                            contentDescription = "Charging",
+                                            contentDescription = stringResource(R.string.cd_charging),
                                             tint = chargingBoltTint,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -3349,7 +3351,7 @@ fun IslandOverlayRoot(
                                             )
                                             Icon(
                                                 imageVector = Icons.Default.Bolt,
-                                                contentDescription = "Charging",
+                                                contentDescription = stringResource(R.string.cd_charging),
                                                 tint = chargingBoltTint,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -3377,14 +3379,14 @@ fun IslandOverlayRoot(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.LockOpen,
-                                    contentDescription = "Unlocked",
+                                    contentDescription = stringResource(R.string.cd_unlocked),
                                     tint = unlockIconTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 if (unlockCheckmarkAlpha > 0.01f) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = "Success",
+                                        contentDescription = stringResource(R.string.cd_success),
                                         tint = unlockIconTint,
                                         modifier = Modifier
                                             .graphicsLayer {
@@ -3411,7 +3413,7 @@ fun IslandOverlayRoot(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.LockOpen,
-                                        contentDescription = "Unlocked",
+                                        contentDescription = stringResource(R.string.cd_unlocked),
                                         tint = unlockIconTint,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -3428,7 +3430,7 @@ fun IslandOverlayRoot(
                                     if (unlockCheckmarkAlpha > 0.01f) {
                                         Icon(
                                             imageVector = Icons.Default.Check,
-                                            contentDescription = "Success",
+                                            contentDescription = stringResource(R.string.cd_success),
                                             tint = unlockIconTint,
                                             modifier = Modifier
                                                 .graphicsLayer {
@@ -3838,7 +3840,7 @@ fun CompactSpinningVinylCover(
         if (bitmap != null) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = "Vinyl Cover",
+                contentDescription = stringResource(R.string.cd_vinyl_cover),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -3944,7 +3946,7 @@ fun AuxiliaryBubbleContent(
         IslandPriority.CALL -> {
             Icon(
                 imageVector = Icons.Default.Call,
-                contentDescription = "Active Call",
+                contentDescription = stringResource(R.string.cd_active_call),
                 tint = if (isM3) m3Primary else Color(0xFF30D158),
                 modifier = Modifier.size(16.dp)
             )
@@ -3955,7 +3957,7 @@ fun AuxiliaryBubbleContent(
         IslandPriority.TIMER -> {
             Icon(
                 imageVector = Icons.Rounded.Timer,
-                contentDescription = "Timer",
+                contentDescription = stringResource(R.string.cd_timer),
                 tint = if (isM3) m3Primary else Color(0xFFFF9F0A),
                 modifier = Modifier.size(16.dp)
             )
@@ -3964,7 +3966,7 @@ fun AuxiliaryBubbleContent(
             if (notification?.iconBitmap != null) {
                 Image(
                     bitmap = notification.iconBitmap.asImageBitmap(),
-                    contentDescription = "Notification Icon",
+                    contentDescription = stringResource(R.string.cd_notification_icon),
                     modifier = Modifier
                         .size(18.dp)
                         .clip(if (isM3) M3CookieShape else CircleShape)
@@ -3990,7 +3992,7 @@ fun AuxiliaryBubbleContent(
                     if (isIndet) {
                         Image(
                             bitmap = iconBmp.asImageBitmap(),
-                            contentDescription = "Live Activity",
+                            contentDescription = stringResource(R.string.cd_live_activity),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(18.dp)
                         )
@@ -4004,7 +4006,7 @@ fun AuxiliaryBubbleContent(
                         )
                         Image(
                             bitmap = iconBmp.asImageBitmap(),
-                            contentDescription = "Live Activity",
+                            contentDescription = stringResource(R.string.cd_live_activity),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(13.dp)
                         )
@@ -4046,7 +4048,7 @@ fun AuxiliaryBubbleContent(
             } else if (displayArt != null) {
                 Image(
                     bitmap = displayArt.asImageBitmap(),
-                    contentDescription = "Media Art",
+                    contentDescription = stringResource(R.string.cd_media_art),
                     modifier = Modifier
                         .size(18.dp)
                         .clip(vinylShape)
@@ -4079,7 +4081,7 @@ fun AuxiliaryBubbleContent(
                 )
                 Icon(
                     imageVector = Icons.Default.FlashlightOn,
-                    contentDescription = "Flashlight",
+                    contentDescription = stringResource(R.string.control_flashlight),
                     tint = if (isM3) m3Primary else Color.White,
                     modifier = Modifier.size(16.dp)
                 )
@@ -4129,7 +4131,7 @@ fun AuxiliaryBubbleContent(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.Alarm,
-                    contentDescription = "Upcoming Alarm",
+                    contentDescription = stringResource(R.string.cd_upcoming_alarm),
                     tint = if (isM3) m3Primary else Color(0xFFFF9F0A),
                     modifier = Modifier.size(15.dp)
                 )
@@ -4187,7 +4189,7 @@ fun CompactContent(
                 val chargingLabel = if (wattage != null && wattage >= 0.5) {
                     "${wattage.roundToInt().coerceAtLeast(1)}W"
                 } else {
-                    "Charging"
+                    stringResource(R.string.cd_charging)
                 }
                 Box(modifier = Modifier.padding(start = if (isCompactDual) 4.dp else 5.dp)) {
                     Text(
@@ -4204,7 +4206,7 @@ fun CompactContent(
             IslandPriority.CALL -> {
                 Icon(
                     imageVector = Icons.Default.Call,
-                    contentDescription = "Active Call",
+                    contentDescription = stringResource(R.string.cd_active_call),
                     tint = if (isM3) m3Primary else Color(0xFF30D158),
                     modifier = Modifier.size(17.dp)
                 )
@@ -4224,7 +4226,7 @@ fun CompactContent(
             IslandPriority.TIMER -> {
                 Icon(
                     imageVector = Icons.Rounded.Timer,
-                    contentDescription = "Timer",
+                    contentDescription = stringResource(R.string.cd_timer),
                     tint = if (isM3) m3Primary else Color(0xFFFF9F0A),
                     modifier = Modifier.size(17.dp)
                 )
@@ -4251,7 +4253,7 @@ fun CompactContent(
                     )
                     Icon(
                         imageVector = Icons.Default.FlashlightOn,
-                        contentDescription = "Flashlight",
+                        contentDescription = stringResource(R.string.control_flashlight),
                         tint = if (isM3) m3Primary else Color.White,
                         modifier = Modifier.size(17.dp)
                     )
@@ -4262,7 +4264,7 @@ fun CompactContent(
                 if (notification?.iconBitmap != null) {
                     Image(
                         bitmap = notification.iconBitmap.asImageBitmap(),
-                        contentDescription = "Notification Icon",
+                        contentDescription = stringResource(R.string.cd_notification_icon),
                         modifier = Modifier
                             .size(20.dp)
                             .clip(if (isM3) M3CookieShape else CircleShape)
@@ -4281,7 +4283,7 @@ fun CompactContent(
                 if (notification?.iconBitmap != null) {
                     Image(
                         bitmap = notification.iconBitmap.asImageBitmap(),
-                        contentDescription = "Download Icon",
+                        contentDescription = stringResource(R.string.cd_download_icon),
                         modifier = Modifier
                             .size(18.dp)
                             .clip(if (isM3) M3CookieShape else CircleShape)
@@ -4311,7 +4313,7 @@ fun CompactContent(
                 } else if (displayArt != null) {
                     Image(
                         bitmap = displayArt.asImageBitmap(),
-                        contentDescription = "Media Art",
+                        contentDescription = stringResource(R.string.cd_media_art),
                         modifier = Modifier
                             .size(20.dp)
                             .clip(staticMediaShape)
@@ -4329,7 +4331,7 @@ fun CompactContent(
             IslandPriority.FPS -> {
                 Icon(
                     imageVector = Icons.Default.Speed,
-                    contentDescription = "FPS",
+                    contentDescription = stringResource(R.string.cd_fps),
                     tint = if (isM3) m3Primary else if (fpsInfo.isSmooth) Color(0xFF30D158) else Color(0xFFFFD60A),
                     modifier = Modifier.size(15.dp)
                 )
@@ -4338,7 +4340,7 @@ fun CompactContent(
             IslandPriority.RAM -> {
                 Icon(
                     imageVector = Icons.Default.Memory,
-                    contentDescription = "RAM",
+                    contentDescription = stringResource(R.string.cd_ram),
                     tint = if (isM3) m3Primary else Color(0xFFBF5AF2),
                     modifier = Modifier.size(15.dp)
                 )
@@ -4352,7 +4354,7 @@ fun CompactContent(
                 }
                 Icon(
                     imageVector = weatherIcon,
-                    contentDescription = "Weather",
+                    contentDescription = stringResource(R.string.cd_weather),
                     tint = if (isM3) m3Primary else Color(0xFFFF9F0A),
                     modifier = Modifier.size(15.dp)
                 )
@@ -4361,7 +4363,7 @@ fun CompactContent(
             IslandPriority.NETWORK_SPEED -> {
                 Icon(
                     imageVector = if (networkSpeedInfo.isWifi) Icons.Default.Wifi else Icons.Default.ArrowDownward,
-                    contentDescription = "Speed",
+                    contentDescription = stringResource(R.string.cd_speed),
                     tint = if (isM3) m3Primary else Color(0xFF64D2FF),
                     modifier = Modifier.size(14.dp)
                 )
@@ -4371,7 +4373,7 @@ fun CompactContent(
             IslandPriority.ALARM -> {
                 Icon(
                     imageVector = Icons.Default.Alarm,
-                    contentDescription = "Upcoming Alarm",
+                    contentDescription = stringResource(R.string.cd_upcoming_alarm),
                     tint = if (isM3) m3Primary else Color(0xFFFF9F0A),
                     modifier = Modifier.size(15.dp)
                 )
@@ -4566,7 +4568,7 @@ fun CompactContent(
                             )
                             Icon(
                                 imageVector = Icons.Default.Bolt,
-                                contentDescription = "Charging",
+                                contentDescription = stringResource(R.string.cd_charging),
                                 tint = if (isM3) m3Primary else Color(0xFFB8FFD0),
                                 modifier = Modifier.size(15.dp)
                             )
@@ -4835,7 +4837,7 @@ fun ExpandedFlashlightView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Flashlight",
+                text = stringResource(R.string.control_flashlight),
                 color = labelColor,
                 fontSize = headerFontSize,
                 fontWeight = FontWeight.Medium,
@@ -5309,7 +5311,7 @@ fun ExpandedMediaView(
                 if (shownArt != null) {
                     Image(
                         bitmap = shownArt!!.asImageBitmap(),
-                        contentDescription = "Cover Art",
+                        contentDescription = stringResource(R.string.cd_cover_art),
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -5488,7 +5490,7 @@ fun ExpandedMediaView(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.FastRewind,
-                        contentDescription = "Previous",
+                        contentDescription = stringResource(R.string.cd_previous),
                         tint = controlsTint,
                         modifier = Modifier.size(prevNextIcon)
                     )
@@ -5525,7 +5527,7 @@ fun ExpandedMediaView(
                 ) {
                     Icon(
                         imageVector = if (media?.isPlaying == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = "Play/Pause",
+                        contentDescription = stringResource(R.string.cd_play_pause),
                         tint = playButtonIconTint,
                         modifier = Modifier
                             .size(playBtnIcon)
@@ -5543,7 +5545,7 @@ fun ExpandedMediaView(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.FastForward,
-                        contentDescription = "Next",
+                        contentDescription = stringResource(R.string.cd_next),
                         tint = controlsTint,
                         modifier = Modifier.size(prevNextIcon)
                     )
@@ -5665,7 +5667,7 @@ fun ExpandedChargingView(
     val chargingLabel = if (wattage != null && wattage >= 0.5) {
         "${wattage.roundToInt().coerceAtLeast(1)}W"
     } else {
-        "Charging"
+        stringResource(R.string.cd_charging)
     }
 
     val targetProgress = ((charging?.percentage ?: 100).toFloat() / 100f).coerceIn(0f, 1f)
@@ -5876,7 +5878,7 @@ fun ExpandedNotificationView(
                     if (notification?.iconBitmap != null) {
                         Image(
                             bitmap = notification.iconBitmap.asImageBitmap(),
-                            contentDescription = "App Icon",
+                            contentDescription = stringResource(R.string.cd_app_icon),
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -5923,7 +5925,7 @@ fun ExpandedNotificationView(
                 ) {
                     Icon(
                         Icons.Rounded.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = stringResource(R.string.cd_dismiss),
                         tint = notifDismissTint,
                         modifier = Modifier.size(20.dp)
                     )
@@ -6034,7 +6036,7 @@ fun ExpandedNotificationView(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send Reply",
+                            contentDescription = stringResource(R.string.cd_send_reply),
                             tint = if (replyText.isNotBlank()) Color.White else Color(0xFF52525B),
                             modifier = Modifier.size(18.dp)
                         )
@@ -6049,7 +6051,7 @@ fun ExpandedNotificationView(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Cancel",
+                            contentDescription = stringResource(R.string.action_cancel),
                             tint = Color(0xFF71717A),
                             modifier = Modifier.size(16.dp)
                         )
@@ -6059,6 +6061,7 @@ fun ExpandedNotificationView(
         } else {
             // Action Buttons: Taller, dynamically dividing available width equally, spaced by 4dp,
             // with inner corners facing adjacent buttons being squarish
+            val openActionLabel = stringResource(R.string.action_open)
             val actionItems = remember(notification, replyAction) {
                 val list = mutableListOf<NotificationActionItem>()
                 val notifActions = notification?.actions ?: emptyList()
@@ -6083,7 +6086,7 @@ fun ExpandedNotificationView(
                 }
                 list.add(
                     NotificationActionItem(
-                        title = "Open",
+                        title = openActionLabel,
                         isPrimary = true,
                         onClick = { openNotification() }
                     )
@@ -6254,7 +6257,7 @@ fun ExpandedProgressView(
                 if (notification?.iconBitmap != null) {
                     Image(
                         bitmap = notification.iconBitmap.asImageBitmap(),
-                        contentDescription = "App Icon",
+                        contentDescription = stringResource(R.string.cd_app_icon),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -6423,7 +6426,7 @@ fun ExpandedProgressView(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = stringResource(R.string.cd_dismiss),
                         tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color(0xFFF4F4F5),
                         modifier = Modifier.size(actionIconSize)
                     )
@@ -6514,7 +6517,7 @@ fun ExpandedRecordingView(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Stop,
-                    contentDescription = "Stop",
+                    contentDescription = stringResource(R.string.cd_stop),
                     tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onErrorContainer else Color(0xFFFF453A),
                     modifier = Modifier.size(iconSize)
                 )
@@ -6588,7 +6591,7 @@ fun ExpandedTimerView(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Timer,
-                    contentDescription = "Timer",
+                    contentDescription = stringResource(R.string.cd_timer),
                     tint = timerOrange,
                     modifier = Modifier.size((24.dp * scale).coerceIn(20.dp, 28.dp))
                 )
@@ -6651,7 +6654,7 @@ fun ExpandedTimerView(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "End Timer",
+                    contentDescription = stringResource(R.string.cd_end_timer),
                     tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White,
                     modifier = Modifier.size(iconSize)
                 )
@@ -6778,7 +6781,7 @@ fun ExpandedCallView(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CallEnd,
-                    contentDescription = "End Call",
+                    contentDescription = stringResource(R.string.cd_end_call),
                     tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onErrorContainer else Color.White,
                     modifier = Modifier.size(iconSize)
                 )
@@ -6795,14 +6798,14 @@ fun ExpandedIdleView(onCollapse: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Droidisland Island",
+            text = stringResource(R.string.island_idle_title),
             color = Color.White,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Ready for Media, Notifications & Recording",
+            text = stringResource(R.string.island_idle_subtitle),
             color = Color(0xFFA1A1AA),
             fontSize = 12.sp
         )
@@ -6815,7 +6818,7 @@ fun ExpandedIdleView(onCollapse: () -> Unit) {
                 contentColor = Color.White
             )
         ) {
-            Text("Collapse", fontSize = 12.sp)
+            Text(stringResource(R.string.action_collapse), fontSize = 12.sp)
         }
     }
 }
@@ -7356,7 +7359,7 @@ fun ExpandedRamView(
         val ramSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
         Icon(
             imageVector = Icons.Default.Memory,
-            contentDescription = "RAM",
+            contentDescription = stringResource(R.string.cd_ram),
             tint = ramIconTint,
             modifier = Modifier.size(iconSize)
         )
@@ -7421,7 +7424,7 @@ fun ExpandedFpsView(
             val fpsSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
             Icon(
                 imageVector = Icons.Default.Speed,
-                contentDescription = "FPS",
+                contentDescription = stringResource(R.string.cd_fps),
                 tint = fpsIconTint,
                 modifier = Modifier.size(iconSize)
             )
@@ -7442,7 +7445,7 @@ fun ExpandedFpsView(
                 )
 
                 Text(
-                    text = "FPS",
+                    text = stringResource(R.string.cd_fps),
                     color = fpsSubColor,
                     fontSize = subtitleSize,
                     fontWeight = FontWeight.Medium,
@@ -7470,7 +7473,7 @@ fun ExpandedFpsView(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = "Display Settings",
+                contentDescription = stringResource(R.string.page_display_settings),
                 tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.Black,
                 modifier = Modifier.size(actionIconSize)
             )
@@ -7517,7 +7520,7 @@ fun ExpandedWeatherView(
             val weatherSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
             Icon(
                 imageVector = weatherIcon,
-                contentDescription = "Weather",
+                contentDescription = stringResource(R.string.cd_weather),
                 tint = weatherIconColor,
                 modifier = Modifier.size(iconSize)
             )
@@ -7563,7 +7566,7 @@ fun ExpandedWeatherView(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
-                contentDescription = "Refresh Weather",
+                contentDescription = stringResource(R.string.cd_refresh_weather),
                 modifier = Modifier.size(actionIconSize)
             )
         }
@@ -7602,7 +7605,7 @@ fun ExpandedNetworkSpeedView(
             val netSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
             Icon(
                 imageVector = if (networkSpeedInfo.isWifi) Icons.Default.Wifi else Icons.Default.SignalCellularAlt,
-                contentDescription = "Network",
+                contentDescription = stringResource(R.string.cd_network),
                 tint = netIconColor,
                 modifier = Modifier.size(iconSize)
             )
@@ -7651,7 +7654,7 @@ fun ExpandedNetworkSpeedView(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = "Wi-Fi Settings",
+                contentDescription = stringResource(R.string.cd_wifi_settings),
                 tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.Black,
                 modifier = Modifier.size(actionIconSize)
             )
@@ -7685,14 +7688,14 @@ private fun BluetoothModePill(
         ) {
             Icon(
                 imageVector = Icons.Default.Bluetooth,
-                contentDescription = "Bluetooth",
+                contentDescription = stringResource(R.string.control_bluetooth),
                 tint = btTint,
                 modifier = Modifier.size(18.dp)
             )
             if (bluetoothCheckmarkAlpha > 0.01f) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Connected",
+                    contentDescription = stringResource(R.string.cd_connected),
                     tint = btTint,
                     modifier = Modifier
                         .graphicsLayer {
@@ -7718,7 +7721,7 @@ private fun BluetoothModePill(
             ) {
                 Icon(
                     imageVector = Icons.Default.Bluetooth,
-                    contentDescription = "Bluetooth",
+                    contentDescription = stringResource(R.string.control_bluetooth),
                     tint = btTint,
                     modifier = Modifier.size(19.dp)
                 )
@@ -7733,7 +7736,7 @@ private fun BluetoothModePill(
                 if (bluetoothCheckmarkAlpha > 0.01f) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Connected",
+                        contentDescription = stringResource(R.string.cd_connected),
                         tint = btTint,
                         modifier = Modifier
                             .graphicsLayer {
@@ -7948,7 +7951,7 @@ private fun AirplaneModePill(
         ) {
             Icon(
                 imageVector = Icons.Default.AirplanemodeActive,
-                contentDescription = "Airplane Mode",
+                contentDescription = stringResource(R.string.control_aeroplane),
                 tint = airplaneColor,
                 modifier = Modifier
                     .graphicsLayer {
@@ -7990,7 +7993,7 @@ private fun AirplaneModePill(
             ) {
                 Icon(
                     imageVector = Icons.Default.AirplanemodeActive,
-                    contentDescription = "Airplane Mode",
+                    contentDescription = stringResource(R.string.control_aeroplane),
                     tint = airplaneColor,
                     modifier = Modifier
                         .graphicsLayer {
@@ -8083,11 +8086,11 @@ fun ExpandedAlarmView(
     val textColor = if (isM3) MaterialTheme.colorScheme.onSurface else Color.White
     val subColor = if (isM3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
 
-    val timeText = alarmInfo?.formattedTime?.ifBlank { "Upcoming Alarm" } ?: "Upcoming Alarm"
+    val timeText = alarmInfo?.formattedTime?.ifBlank { stringResource(R.string.cd_upcoming_alarm) } ?: stringResource(R.string.cd_upcoming_alarm)
     val subText = if (alarmInfo != null && alarmInfo.timeRemainingFormatted.isNotBlank()) {
-        "Alarm • ${alarmInfo.timeRemainingFormatted}"
+        stringResource(R.string.island_alarm_summary, alarmInfo.timeRemainingFormatted)
     } else {
-        "Next Alarm"
+        stringResource(R.string.island_next_alarm)
     }
 
     Row(
@@ -8103,7 +8106,7 @@ fun ExpandedAlarmView(
         ) {
             Icon(
                 imageVector = Icons.Default.Alarm,
-                contentDescription = "Alarm",
+                contentDescription = stringResource(R.string.cd_alarm),
                 tint = iconColor,
                 modifier = Modifier.size(iconSize)
             )
@@ -8166,7 +8169,7 @@ fun ExpandedAlarmView(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                contentDescription = "Open Alarms",
+                contentDescription = stringResource(R.string.cd_open_alarms),
                 modifier = Modifier.size(actionIconSize)
             )
         }
@@ -8215,7 +8218,7 @@ private fun TaskConfirmationPill(
             )
             Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = "Success",
+                contentDescription = stringResource(R.string.cd_success),
                 tint = checkmarkTint,
                 modifier = Modifier
                     .size(18.dp)
@@ -8253,7 +8256,7 @@ private fun TaskConfirmationPill(
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Success",
+                    contentDescription = stringResource(R.string.cd_success),
                     tint = checkmarkTint,
                     modifier = Modifier
                         .size(19.dp)
@@ -8304,13 +8307,13 @@ private fun ClipboardPill(
         ) {
             Icon(
                 imageVector = Icons.Default.ContentPaste,
-                contentDescription = "Clipboard",
+                contentDescription = stringResource(R.string.cd_clipboard),
                 tint = clipboardTint,
                 modifier = Modifier.size(18.dp)
             )
             Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = "Copied",
+                contentDescription = stringResource(R.string.cd_copied),
                 tint = checkmarkTint,
                 modifier = Modifier
                     .size(18.dp)
@@ -8334,7 +8337,7 @@ private fun ClipboardPill(
             ) {
                 Icon(
                     imageVector = Icons.Default.ContentPaste,
-                    contentDescription = "Clipboard",
+                    contentDescription = stringResource(R.string.cd_clipboard),
                     tint = clipboardTint,
                     modifier = Modifier.size(19.dp)
                 )
@@ -8348,7 +8351,7 @@ private fun ClipboardPill(
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Copied",
+                    contentDescription = stringResource(R.string.cd_copied),
                     tint = checkmarkTint,
                     modifier = Modifier
                         .size(19.dp)

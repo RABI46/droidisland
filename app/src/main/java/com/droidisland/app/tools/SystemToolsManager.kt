@@ -17,11 +17,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 import kotlin.math.roundToInt
+import androidx.annotation.StringRes
+import com.droidisland.app.R
 
-enum class RoutineThemeAction(val displayName: String) {
-    NO_CHANGE("No change"),
-    DARK("Dark mode"),
-    LIGHT("Light mode")
+enum class RoutineThemeAction(@StringRes val displayNameRes: Int) {
+    NO_CHANGE(R.string.routine_theme_no_change),
+    DARK(R.string.routine_theme_dark),
+    LIGHT(R.string.routine_theme_light)
 }
 
 data class BrightnessThemeRoutine(
@@ -83,11 +85,11 @@ data class BatteryPowerConfig(
     val chargeLimitSoundEnabled: Boolean = true
 )
 
-enum class ScreenTintPreset(val displayName: String, val colorArgb: Long) {
-    WARM("Warm", 0xFFFF8C24L),
-    SEPIA("Sepia", 0xFFD4A373L),
-    RED_NIGHT("Red Night", 0xFFFF1E1EL),
-    DIM_SLATE("Dim", 0xFF0A1020L)
+enum class ScreenTintPreset(@StringRes val displayNameRes: Int, val colorArgb: Long) {
+    WARM(R.string.tint_warm, 0xFFFF8C24L),
+    SEPIA(R.string.tint_sepia, 0xFFD4A373L),
+    RED_NIGHT(R.string.tint_red_night, 0xFFFF1E1EL),
+    DIM_SLATE(R.string.tint_dim, 0xFF0A1020L)
 }
 
 data class ScreenTintConfig(
@@ -118,23 +120,23 @@ data class NotificationFilterConfig(
     val keywords: List<String> = emptyList()
 )
 
-enum class NotificationLightingStyle(val displayName: String) {
-    SIMPLE_EDGE_GLOW("Simple Edge Glow"),
-    OUTLINE("Outline"),
-    TOP_FULL_PULSE("Full Screen Pulse from Top"),
-    DROPLET("Droplet Effect"),
-    CORNER_BEAMS("Corner Beams"),
-    NEON_CHASE("Chasing Neon"),
-    DUAL_SIDE_WAVE("Dual Side Wave"),
-    STARBURST_PARTICLES("Starburst Particles"),
-    HORIZON_RIPPLE("Horizon Ripple"),
-    LASER_SCAN("Laser Matrix Scan")
+enum class NotificationLightingStyle(@StringRes val displayNameRes: Int) {
+    SIMPLE_EDGE_GLOW(R.string.lighting_style_simple_edge_glow),
+    OUTLINE(R.string.lighting_style_outline),
+    TOP_FULL_PULSE(R.string.lighting_style_top_full_pulse),
+    DROPLET(R.string.lighting_style_droplet),
+    CORNER_BEAMS(R.string.lighting_style_corner_beams),
+    NEON_CHASE(R.string.lighting_style_neon_chase),
+    DUAL_SIDE_WAVE(R.string.lighting_style_dual_side_wave),
+    STARBURST_PARTICLES(R.string.lighting_style_starburst),
+    HORIZON_RIPPLE(R.string.lighting_style_horizon_ripple),
+    LASER_SCAN(R.string.lighting_style_laser_scan)
 }
 
-enum class LightingColorMode(val displayName: String) {
-    CUSTOM("Custom Color"),
-    DYNAMIC_APP("App Icon Color"),
-    RAINBOW("Spectrum Shift")
+enum class LightingColorMode(@StringRes val displayNameRes: Int) {
+    CUSTOM(R.string.lighting_color_custom),
+    DYNAMIC_APP(R.string.lighting_color_app_icon),
+    RAINBOW(R.string.lighting_color_spectrum)
 }
 
 data class PerAppLightingConfig(

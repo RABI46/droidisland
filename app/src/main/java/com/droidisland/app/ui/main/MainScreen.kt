@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.droidisland.app.R
 
@@ -1192,7 +1193,7 @@ fun MainScreen(
                     SectionHeader(
                         title = stringResource(R.string.setup_title),
                         icon = Icons.Default.Security,
-                        badge = stringResource(R.string.setup_pending_count, pendingPermissions.size),
+                        badge = pluralStringResource(R.plurals.setup_pending_count, pendingPermissions.size, pendingPermissions.size),
                         badgeColor = MaterialTheme.colorScheme.error
                     )
                 }

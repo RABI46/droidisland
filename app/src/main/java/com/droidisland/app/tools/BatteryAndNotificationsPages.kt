@@ -36,6 +36,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -160,7 +161,7 @@ fun BatteryAndPowerSavingPage(
                             "${batteryInfo.chargeCounterMah} / ${batteryInfo.designCapacityMah} mAh"
                         batteryInfo.designCapacityMah != null -> "${batteryInfo.designCapacityMah} mAh"
                         batteryInfo.chargeCounterMah != null -> "${batteryInfo.chargeCounterMah} mAh"
-                        batteryInfo.cycleCount != null -> stringResource(R.string.battery_cycles, batteryInfo.cycleCount!!)
+                        batteryInfo.cycleCount != null -> pluralStringResource(R.plurals.battery_cycles, batteryInfo.cycleCount!!, batteryInfo.cycleCount!!)
                         else -> batteryInfo.technology
                     }
 
@@ -174,7 +175,7 @@ fun BatteryAndPowerSavingPage(
                         ) {
                             MinimalistBatteryInfoRow(
                                 label = stringResource(R.string.battery_level_state),
-                                subtitle = "${batteryInfo.statusText} (${batteryInfo.pluggedSource})$wattageSuffix",
+                                subtitle = stringResource(R.string.battery_status_source, stringResource(batteryInfo.statusRes), stringResource(batteryInfo.pluggedRes)) + wattageSuffix,
                                 value = "${batteryInfo.levelPercent}%",
                                 icon = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
                                 isHighlighted = batteryInfo.isCharging
@@ -200,7 +201,7 @@ fun BatteryAndPowerSavingPage(
                         SettingsCardItem(position = GroupPosition.MIDDLE) {
                             MinimalistBatteryInfoRow(
                                 label = stringResource(R.string.battery_health_chemistry),
-                                value = "${batteryInfo.healthText}  •  ${batteryInfo.technology}",
+                                value = stringResource(R.string.battery_health_technology, stringResource(batteryInfo.healthRes), batteryInfo.technology),
                                 icon = Icons.Default.Favorite
                             )
                         }
@@ -208,7 +209,7 @@ fun BatteryAndPowerSavingPage(
                         SettingsCardItem(position = GroupPosition.BOTTOM) {
                             MinimalistBatteryInfoRow(
                                 label = if (batteryInfo.cycleCount != null && batteryInfo.chargeCounterMah == null && batteryInfo.designCapacityMah == null) stringResource(R.string.battery_charge_cycles) else stringResource(R.string.battery_capacity),
-                                subtitle = if (batteryInfo.cycleCount != null && (batteryInfo.chargeCounterMah != null || batteryInfo.designCapacityMah != null)) stringResource(R.string.battery_cycles, batteryInfo.cycleCount!!) else null,
+                                subtitle = if (batteryInfo.cycleCount != null && (batteryInfo.chargeCounterMah != null || batteryInfo.designCapacityMah != null)) pluralStringResource(R.plurals.battery_cycles, batteryInfo.cycleCount!!, batteryInfo.cycleCount!!) else null,
                                 value = capValue,
                                 icon = Icons.Default.BatteryStd
                             )
@@ -877,7 +878,7 @@ fun NotificationsSettingsPage(
                                     }
                                     Column {
                                         Text(
-                                            text = lightingConfig.style.displayName,
+                                            text = stringResource(lightingConfig.style.displayNameRes),
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.5.sp,
@@ -967,7 +968,7 @@ fun NotificationsSettingsPage(
 
             // 3. Lighting Styles (10 Functional Styles!)
             item {
-                SectionHeader(stringResource(R.string.notifications_lighting_styles, NotificationLightingStyle.entries.size))
+                SectionHeader(pluralStringResource(R.plurals.notifications_lighting_styles, NotificationLightingStyle.entries.size, NotificationLightingStyle.entries.size))
             }
 
             item {
@@ -996,14 +997,14 @@ fun NotificationsSettingsPage(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = {
                                     Text(
-                                        text = styleOption.displayName,
+                                        text = stringResource(styleOption.displayNameRes),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                                     )
                                 },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = getStyleIcon(styleOption),
-                                        contentDescription = styleOption.displayName,
+                                        contentDescription = stringResource(styleOption.displayNameRes),
                                         isChecked = isSelected
                                     )
                                 },
@@ -1069,7 +1070,7 @@ fun NotificationsSettingsPage(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(
-                                                text = mode.displayName,
+                                                text = stringResource(mode.displayNameRes),
                                                 fontSize = 12.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 maxLines = 1
@@ -1219,7 +1220,7 @@ fun NotificationsSettingsPage(
                                 },
                                 supportingContent = {
                                     Text(
-                                        text = appConfig.style?.displayName ?: stringResource(R.string.notifications_default_style, lightingConfig.style.displayName),
+                                        text = if (appConfig.style != null) stringResource(appConfig.style!!.displayNameRes) else stringResource(R.string.notifications_default_style, stringResource(lightingConfig.style.displayNameRes)),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1730,7 +1731,7 @@ fun NotificationsSettingsPage(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = {
                                     Text(
-                                        text = st?.displayName ?: stringResource(R.string.notifications_use_default_style),
+                                        text = if (st != null) stringResource(st.displayNameRes) else stringResource(R.string.notifications_use_default_style),
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                     )
                                 },

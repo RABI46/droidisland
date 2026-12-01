@@ -9,6 +9,8 @@ import android.util.Log
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.annotation.StringRes
+import com.droidisland.app.R
 
 object BatteryUtils {
 
@@ -210,14 +212,14 @@ object BatteryUtils {
 
     data class DetailedBatteryInfo(
         val levelPercent: Int = 100,
-        val statusText: String = "Discharging",
+        @StringRes val statusRes: Int = R.string.battery_status_discharging,
         val isCharging: Boolean = false,
-        val pluggedSource: String = "On Battery",
+        @StringRes val pluggedRes: Int = R.string.battery_plugged_battery,
         val wattage: Double? = null,
         val currentMa: Int? = null,
         val voltageVolts: Double? = null,
         val temperatureC: Double = 25.0,
-        val healthText: String = "Good",
+        @StringRes val healthRes: Int = R.string.battery_health_good,
         val technology: String = "Li-ion",
         val chargeCounterMah: Int? = null,
         val designCapacityMah: Int? = null,
@@ -238,20 +240,20 @@ object BatteryUtils {
                 status == BatteryManager.BATTERY_STATUS_FULL ||
                 plugged > 0
 
-        val statusText = when (status) {
-            BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-            BatteryManager.BATTERY_STATUS_FULL -> "Full"
-            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not Charging"
-            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-            else -> if (isCharging) "Charging" else "Discharging"
+        val statusRes = when (status) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> R.string.battery_status_charging
+            BatteryManager.BATTERY_STATUS_FULL -> R.string.battery_status_full
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> R.string.battery_status_not_charging
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> R.string.battery_status_discharging
+            else -> if (isCharging) R.string.battery_status_charging else R.string.battery_status_discharging
         }
 
-        val pluggedSource = when (plugged) {
-            BatteryManager.BATTERY_PLUGGED_AC -> "AC Adapter"
-            BatteryManager.BATTERY_PLUGGED_USB -> "USB Port"
-            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-            BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
-            else -> "Battery"
+        val pluggedRes = when (plugged) {
+            BatteryManager.BATTERY_PLUGGED_AC -> R.string.battery_plugged_ac
+            BatteryManager.BATTERY_PLUGGED_USB -> R.string.battery_plugged_usb
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.battery_plugged_wireless
+            BatteryManager.BATTERY_PLUGGED_DOCK -> R.string.battery_plugged_dock
+            else -> R.string.battery_plugged_battery
         }
 
         val rawTemp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 280) ?: 280
@@ -281,13 +283,13 @@ object BatteryUtils {
 
         val healthInt = intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_GOOD)
             ?: BatteryManager.BATTERY_HEALTH_GOOD
-        val healthText = when (healthInt) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Voltage"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-            else -> "Good"
+        val healthRes = when (healthInt) {
+            BatteryManager.BATTERY_HEALTH_GOOD -> R.string.battery_health_good
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> R.string.battery_health_overheat
+            BatteryManager.BATTERY_HEALTH_DEAD -> R.string.battery_health_dead
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> R.string.battery_health_over_voltage
+            BatteryManager.BATTERY_HEALTH_COLD -> R.string.battery_health_cold
+            else -> R.string.battery_health_good
         }
 
         val tech = intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)?.takeIf { it.isNotBlank() } ?: "Li-ion"
@@ -305,14 +307,14 @@ object BatteryUtils {
 
         return DetailedBatteryInfo(
             levelPercent = levelPct,
-            statusText = statusText,
+            statusRes = statusRes,
             isCharging = isCharging,
-            pluggedSource = pluggedSource,
+            pluggedRes = pluggedRes,
             wattage = watts,
             currentMa = currentMa,
             voltageVolts = volts,
             temperatureC = tempC,
-            healthText = healthText,
+            healthRes = healthRes,
             technology = tech,
             chargeCounterMah = chargeCounterMah,
             designCapacityMah = designMah,

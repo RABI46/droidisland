@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.droidisland.app.ui.main.ProgressiveTopBlurBox
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.droidisland.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,12 +75,12 @@ fun TasksPage(
             modifier = modifier,
             topBar = {
                 TopAppBar(
-                    title = { Text("Tasks", fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(R.string.nav_tasks), fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
+                                contentDescription = stringResource(R.string.cd_back)
                             )
                         }
                     }
@@ -96,7 +98,7 @@ fun TasksPage(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "New Shortcut",
+                        contentDescription = stringResource(R.string.tasks_new_shortcut),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -129,7 +131,7 @@ fun TasksPage(
                             }
                         }
                         Text(
-                            text = "No shortcuts yet",
+                            text = stringResource(R.string.tasks_empty),
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -200,12 +202,12 @@ fun TasksPage(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Delete Shortcut",
+                    text = stringResource(R.string.task_delete_shortcut),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Are you sure you want to delete \"${s.name}\"? This cannot be undone.",
+                    text = stringResource(R.string.tasks_delete_body, s.name),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -218,7 +220,7 @@ fun TasksPage(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                     Button(
                         onClick = {
@@ -234,7 +236,7 @@ fun TasksPage(
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -252,6 +254,7 @@ private fun TaskShortcutCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     val scale = remember { Animatable(1f) }
     val coroutineScope = rememberCoroutineScope()
     var showOptionsSheet by remember { mutableStateOf(false) }
@@ -289,8 +292,8 @@ private fun TaskShortcutCard(
             },
             supportingContent = if (shortcut.triggers.isNotEmpty()) {
                 {
-                    val summary = shortcut.triggers.joinToString(" • ") { it.getDisplayName() }
-                    val statusPrefix = if (shortcut.automationEnabled) "Auto: " else "Paused: "
+                    val summary = shortcut.triggers.joinToString(" • ") { it.getDisplayName(context) }
+                    val statusPrefix = if (shortcut.automationEnabled) stringResource(R.string.tasks_status_auto) else stringResource(R.string.tasks_status_paused)
                     Text(
                         text = statusPrefix + summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -320,7 +323,7 @@ private fun TaskShortcutCard(
                 IconButton(onClick = { showOptionsSheet = true }) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Options",
+                        contentDescription = stringResource(R.string.cd_options),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -360,7 +363,7 @@ private fun TaskShortcutCard(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Run Shortcut Now", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.task_run_now), fontWeight = FontWeight.Bold)
                 }
 
                 if (shortcut.triggers.isNotEmpty()) {
@@ -378,7 +381,7 @@ private fun TaskShortcutCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            if (shortcut.automationEnabled) "Pause Automations" else "Enable Automations",
+                            if (shortcut.automationEnabled) stringResource(R.string.task_pause_automations) else stringResource(R.string.task_enable_automations),
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -395,7 +398,7 @@ private fun TaskShortcutCard(
                     Icon(Icons.Default.VerticalSplit, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        if (shortcut.showInDroidbar) "Remove from Droidbar" else "Add to Droidbar",
+                        if (shortcut.showInDroidbar) stringResource(R.string.task_remove_from_droidbar) else stringResource(R.string.task_add_to_droidbar),
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -410,7 +413,7 @@ private fun TaskShortcutCard(
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Edit Shortcut", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.task_edit_shortcut), fontWeight = FontWeight.SemiBold)
                 }
 
                 OutlinedButton(
@@ -424,7 +427,7 @@ private fun TaskShortcutCard(
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Delete Shortcut", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.task_delete_shortcut), fontWeight = FontWeight.Bold)
                 }
             }
         }

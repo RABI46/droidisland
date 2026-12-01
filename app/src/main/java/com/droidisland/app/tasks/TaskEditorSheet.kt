@@ -57,6 +57,8 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.droidisland.app.R
 
 private data class ActionCatalogEntry(
     val key: String,
@@ -139,7 +141,7 @@ fun TaskEditorScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
@@ -181,7 +183,7 @@ fun TaskEditorScreen(
                             .padding(end = 12.dp)
                             .height(36.dp)
                     ) {
-                        Text("Save", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        Text(stringResource(R.string.action_save), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                     }
                 }
             )
@@ -242,7 +244,7 @@ fun TaskEditorScreen(
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = TaskIcons.getIcon(selectedIconName),
-                                        contentDescription = "Pick icon",
+                                        contentDescription = stringResource(R.string.cd_pick_icon),
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -251,7 +253,7 @@ fun TaskEditorScreen(
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("Shortcut Name") },
+                                label = { Text(stringResource(R.string.task_shortcut_name)) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(16.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -275,7 +277,7 @@ fun TaskEditorScreen(
                         SettingsCardItem(position = GroupPosition.TOP, isActive = showInBubble) {
                             ListItem(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = { Text("Show in Droidisland", fontWeight = FontWeight.SemiBold) },
+                                headlineContent = { Text(stringResource(R.string.task_show_in_droidisland), fontWeight = FontWeight.SemiBold) },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = Icons.Default.Widgets,
@@ -294,7 +296,7 @@ fun TaskEditorScreen(
                         SettingsCardItem(position = GroupPosition.BOTTOM, isActive = showInDroidbar) {
                             ListItem(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = { Text("Add to Droidbar", fontWeight = FontWeight.SemiBold) },
+                                headlineContent = { Text(stringResource(R.string.task_add_to_droidbar), fontWeight = FontWeight.SemiBold) },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = Icons.Default.VerticalSplit,
@@ -326,7 +328,7 @@ fun TaskEditorScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Automations",
+                                text = stringResource(R.string.task_automations),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -378,16 +380,16 @@ fun TaskEditorScreen(
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = {
                                         Text(
-                                            text = trigger.getDisplayName(),
+                                            text = trigger.getDisplayName(context),
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp
                                         )
                                     },
                                     supportingContent = {
                                         val sub = when (trigger) {
-                                            is TaskTrigger.TimeSchedule -> "Recurring Time & Selected Days"
-                                            is TaskTrigger.SpecificDate -> "One-Time Date & Time"
-                                            is TaskTrigger.DeviceEvent -> trigger.eventType.description
+                                            is TaskTrigger.TimeSchedule -> stringResource(R.string.task_trigger_recurring)
+                                            is TaskTrigger.SpecificDate -> stringResource(R.string.task_trigger_one_time)
+                                            is TaskTrigger.DeviceEvent -> stringResource(trigger.eventType.descriptionRes)
                                         }
                                         Text(
                                             text = sub,
@@ -408,7 +410,7 @@ fun TaskEditorScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Close,
-                                                contentDescription = "Remove Trigger",
+                                                contentDescription = stringResource(R.string.cd_remove_trigger),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -431,7 +433,7 @@ fun TaskEditorScreen(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = {
                                     Text(
-                                        text = "Add Automation",
+                                        text = stringResource(R.string.task_add_automation),
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.5.sp,
                                         color = MaterialTheme.colorScheme.primary
@@ -467,7 +469,7 @@ fun TaskEditorScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Actions",
+                                text = stringResource(R.string.task_actions),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -537,7 +539,7 @@ fun TaskEditorScreen(
                                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                             headlineContent = {
                                                 Text(
-                                                    text = action.getDisplayName(),
+                                                    text = action.getDisplayName(context),
                                                     fontWeight = FontWeight.SemiBold,
                                                     fontSize = 15.sp
                                                 )
@@ -563,7 +565,7 @@ fun TaskEditorScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.KeyboardArrowUp,
-                                                            contentDescription = "Move Up",
+                                                            contentDescription = stringResource(R.string.cd_move_up),
                                                             tint = if (index > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -584,7 +586,7 @@ fun TaskEditorScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.KeyboardArrowDown,
-                                                            contentDescription = "Move Down",
+                                                            contentDescription = stringResource(R.string.cd_move_down),
                                                             tint = if (index < actions.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -598,7 +600,7 @@ fun TaskEditorScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Close,
-                                                            contentDescription = "Remove",
+                                                            contentDescription = stringResource(R.string.cd_remove),
                                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -634,7 +636,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(name = v)
                                                             }
                                                         },
-                                                        label = { Text("Variable Name", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_variable_name), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -646,7 +648,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(value = v)
                                                             }
                                                         },
-                                                        label = { Text("Initial / New Value", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_initial_value), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -682,7 +684,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(name = v)
                                                             }
                                                         },
-                                                        label = { Text("Variable Name", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_variable_name), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -694,7 +696,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(amount = v)
                                                             }
                                                         },
-                                                        label = { Text("Add Amount (e.g. 1, -1, {step})", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_add_amount), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -723,7 +725,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(targetVar = v)
                                                             }
                                                         },
-                                                        label = { Text("Save To Variable", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_save_to_variable), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -778,7 +780,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(leftOperand = v)
                                                             }
                                                         },
-                                                        label = { Text("First Value / {var}", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_first_value), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -790,7 +792,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(rightOperand = v)
                                                             }
                                                         },
-                                                        label = { Text("Second Value / {var}", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_second_value), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -814,13 +816,13 @@ fun TaskEditorScreen(
                                                             list[index] = action.copy(countExpression = v)
                                                         }
                                                     },
-                                                    label = { Text("Repeat Count (Number or {variable})", fontSize = 11.sp) },
+                                                    label = { Text(stringResource(R.string.task_repeat_count), fontSize = 11.sp) },
                                                     singleLine = true,
                                                     shape = RoundedCornerShape(12.dp),
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                                 Text(
-                                                    text = "Place actions between Repeat Start and Repeat End. Use {iteration} or {index} inside.",
+                                                    text = stringResource(R.string.task_repeat_help),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontSize = 11.sp
@@ -847,7 +849,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(title = v)
                                                             }
                                                         },
-                                                        label = { Text("Title (supports {var})", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_title_var), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -859,7 +861,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(text = v)
                                                             }
                                                         },
-                                                        label = { Text("Subtitle (e.g. {count}%)", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_subtitle_example), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -876,7 +878,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(currentValue = v)
                                                             }
                                                         },
-                                                        label = { Text("Progress Value / {var}", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_progress_value), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -888,7 +890,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(maxValue = v)
                                                             }
                                                         },
-                                                        label = { Text("Max Value / {var}", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_max_value), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -906,7 +908,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(notificationId = v)
                                                             }
                                                         },
-                                                        label = { Text("Progress Tag ID (to update same bar)", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_progress_tag), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -919,7 +921,7 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(dismissWhenComplete = !action.dismissWhenComplete)
                                                             }
                                                         },
-                                                        label = { Text("Auto-Dismiss", fontSize = 11.sp) }
+                                                        label = { Text(stringResource(R.string.task_auto_dismiss), fontSize = 11.sp) }
                                                     )
                                                 }
                                             }
@@ -946,7 +948,7 @@ fun TaskEditorScreen(
                                                             }
                                                         },
                                                         enabled = !action.removeAll,
-                                                        label = { Text("Progress Tag ID, Title, or App (e.g. progress_1)", fontSize = 11.sp) },
+                                                        label = { Text(stringResource(R.string.task_progress_tag_hint), fontSize = 11.sp) },
                                                         singleLine = true,
                                                         shape = RoundedCornerShape(12.dp),
                                                         modifier = Modifier.weight(1f)
@@ -958,11 +960,11 @@ fun TaskEditorScreen(
                                                                 list[index] = action.copy(removeAll = !action.removeAll)
                                                             }
                                                         },
-                                                        label = { Text("All", fontSize = 11.sp) }
+                                                        label = { Text(stringResource(R.string.task_all), fontSize = 11.sp) }
                                                     )
                                                 }
                                                 Text(
-                                                    text = "Removes matching notifications (including ongoing/live progress notifications so they don't remain when finished).",
+                                                    text = stringResource(R.string.task_remove_notif_help),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontSize = 11.sp
@@ -981,13 +983,13 @@ fun TaskEditorScreen(
                                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
-                                                    text = "Shortcut to run",
+                                                    text = stringResource(R.string.task_shortcut_to_run),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                                 if (selectableShortcuts.isEmpty()) {
                                                     Text(
-                                                        text = "No other shortcuts available",
+                                                        text = stringResource(R.string.task_no_other_shortcuts),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -1029,7 +1031,7 @@ fun TaskEditorScreen(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    Text("Duration", style = MaterialTheme.typography.labelMedium)
+                                                    Text(stringResource(R.string.task_duration), style = MaterialTheme.typography.labelMedium)
                                                     Text("${action.durationMs} ms", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                                 }
                                                 Slider(
@@ -1047,7 +1049,7 @@ fun TaskEditorScreen(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    Text("Intensity", style = MaterialTheme.typography.labelMedium)
+                                                    Text(stringResource(R.string.task_intensity), style = MaterialTheme.typography.labelMedium)
                                                     Text("${(action.intensity * 100 / 255).coerceIn(1, 100)}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                                 }
                                                 Slider(
@@ -1072,8 +1074,8 @@ fun TaskEditorScreen(
                                                         list[index] = action.copy(url = newUrl)
                                                     }
                                                 },
-                                                label = { Text("URL (supports {var})", fontSize = 12.sp) },
-                                                placeholder = { Text("https://example.com") },
+                                                label = { Text(stringResource(R.string.task_url), fontSize = 12.sp) },
+                                                placeholder = { Text(stringResource(R.string.task_url_placeholder)) },
                                                 singleLine = true,
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier
@@ -1098,7 +1100,7 @@ fun TaskEditorScreen(
                                                             list[index] = action.copy(durationValue = v)
                                                         }
                                                     },
-                                                    label = { Text("Duration (Number or {var})", fontSize = 11.sp) },
+                                                    label = { Text(stringResource(R.string.task_duration_var), fontSize = 11.sp) },
                                                     singleLine = true,
                                                     shape = RoundedCornerShape(12.dp),
                                                     modifier = Modifier.weight(1f)
@@ -1110,7 +1112,7 @@ fun TaskEditorScreen(
                                                             list[index] = action.copy(isMilliseconds = false)
                                                         }
                                                     },
-                                                    label = { Text("sec") }
+                                                    label = { Text(stringResource(R.string.task_unit_sec)) }
                                                 )
                                                 FilterChip(
                                                     selected = action.isMilliseconds,
@@ -1119,7 +1121,7 @@ fun TaskEditorScreen(
                                                             list[index] = action.copy(isMilliseconds = true)
                                                         }
                                                     },
-                                                    label = { Text("ms") }
+                                                    label = { Text(stringResource(R.string.task_unit_ms)) }
                                                 )
                                             }
                                         }
@@ -1139,7 +1141,7 @@ fun TaskEditorScreen(
                                                             list[index] = action.copy(title = newTitle)
                                                         }
                                                     },
-                                                    label = { Text("Notification Title (supports {var})", fontSize = 12.sp) },
+                                                    label = { Text(stringResource(R.string.task_notification_title), fontSize = 12.sp) },
                                                     singleLine = true,
                                                     shape = RoundedCornerShape(12.dp),
                                                     modifier = Modifier.fillMaxWidth()
@@ -1151,7 +1153,7 @@ fun TaskEditorScreen(
                                                             list[index] = action.copy(text = newText)
                                                         }
                                                     },
-                                                    label = { Text("Notification Text (supports {var})", fontSize = 12.sp) },
+                                                    label = { Text(stringResource(R.string.task_notification_text), fontSize = 12.sp) },
                                                     singleLine = true,
                                                     shape = RoundedCornerShape(12.dp),
                                                     modifier = Modifier.fillMaxWidth()
@@ -1236,7 +1238,7 @@ fun TaskEditorScreen(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = {
                                     Text(
-                                        text = "Add Action",
+                                        text = stringResource(R.string.task_add_action),
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.primary
@@ -1293,7 +1295,7 @@ fun TaskEditorScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Add Task Automation",
+                    text = stringResource(R.string.task_add_task_automation),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -1340,7 +1342,7 @@ fun TaskEditorScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("Trigger Time", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.task_trigger_time), fontWeight = FontWeight.SemiBold)
                                         Text(
                                             String.format(Locale.US, "%02d:%02d", schedHour, schedMinute),
                                             fontSize = 26.sp,
@@ -1365,13 +1367,13 @@ fun TaskEditorScreen(
                                     ) {
                                         Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pick Time", fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.task_pick_time), fontWeight = FontWeight.Bold)
                                     }
                                 }
 
                                 HorizontalDivider()
 
-                                Text("Active Days", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.task_active_days), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
 
                                 val days = listOf(
                                     1 to "M",
@@ -1416,15 +1418,15 @@ fun TaskEditorScreen(
                                 ) {
                                     AssistChip(
                                         onClick = { selectedDays = setOf(1, 2, 3, 4, 5, 6, 7) },
-                                        label = { Text("Every Day", fontSize = 11.sp) }
+                                        label = { Text(stringResource(R.string.task_every_day), fontSize = 11.sp) }
                                     )
                                     AssistChip(
                                         onClick = { selectedDays = setOf(1, 2, 3, 4, 5) },
-                                        label = { Text("Weekdays", fontSize = 11.sp) }
+                                        label = { Text(stringResource(R.string.task_weekdays), fontSize = 11.sp) }
                                     )
                                     AssistChip(
                                         onClick = { selectedDays = setOf(6, 7) },
-                                        label = { Text("Weekends", fontSize = 11.sp) }
+                                        label = { Text(stringResource(R.string.task_weekends), fontSize = 11.sp) }
                                     )
                                 }
                             }
@@ -1439,7 +1441,7 @@ fun TaskEditorScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.action_cancel))
                             }
                             Button(
                                 onClick = {
@@ -1453,7 +1455,7 @@ fun TaskEditorScreen(
                                 modifier = Modifier.weight(1.4f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Add Time Schedule", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.task_add_time_schedule), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1477,7 +1479,7 @@ fun TaskEditorScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("Date", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.task_date), fontWeight = FontWeight.SemiBold)
                                         Text(
                                             String.format(Locale.US, "%04d-%02d-%02d", specYear, specMonth, specDay),
                                             fontSize = 20.sp,
@@ -1503,7 +1505,7 @@ fun TaskEditorScreen(
                                     ) {
                                         Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pick Date", fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.task_pick_date), fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -1515,7 +1517,7 @@ fun TaskEditorScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("Time", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.task_time), fontWeight = FontWeight.SemiBold)
                                         Text(
                                             String.format(Locale.US, "%02d:%02d", specHour, specMinute),
                                             fontSize = 20.sp,
@@ -1540,7 +1542,7 @@ fun TaskEditorScreen(
                                     ) {
                                         Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pick Time", fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.task_pick_time), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1555,7 +1557,7 @@ fun TaskEditorScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.action_cancel))
                             }
                             Button(
                                 onClick = {
@@ -1571,7 +1573,7 @@ fun TaskEditorScreen(
                                 modifier = Modifier.weight(1.4f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Add Date Trigger", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.task_add_date_trigger), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1605,13 +1607,13 @@ fun TaskEditorScreen(
                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                         headlineContent = {
                                             Text(
-                                                ev.displayName,
+                                                stringResource(ev.displayNameRes),
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
                                                 fontSize = 14.sp
                                             )
                                         },
                                         supportingContent = {
-                                            Text(ev.description, fontSize = 12.sp)
+                                            Text(stringResource(ev.descriptionRes), fontSize = 12.sp)
                                         },
                                         trailingContent = {
                                             RadioButton(
@@ -1639,7 +1641,7 @@ fun TaskEditorScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Battery Level Threshold", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text(stringResource(R.string.task_battery_threshold), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                         Text(
                                             "${batteryThreshold.roundToInt()}%",
                                             fontWeight = FontWeight.Bold,
@@ -1664,7 +1666,7 @@ fun TaskEditorScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.action_cancel))
                             }
                             Button(
                                 onClick = {
@@ -1677,7 +1679,7 @@ fun TaskEditorScreen(
                                 modifier = Modifier.weight(1.4f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Add Event Trigger", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.task_add_event_trigger), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1702,7 +1704,7 @@ fun TaskEditorScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Choose Shortcut Icon",
+                    text = stringResource(R.string.task_choose_icon),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -1748,7 +1750,7 @@ fun TaskEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         }
@@ -1760,9 +1762,9 @@ fun TaskEditorScreen(
             listOf(
                 ActionCatalogEntry(
                     key = "variable",
-                    title = "Variables",
-                    subtitle = "Create or set a Local or Global variable",
-                    category = "Logic & Variables",
+                    title = context.getString(R.string.action_variables),
+                    subtitle = context.getString(R.string.action_variables_sub),
+                    category = context.getString(R.string.action_category_logic),
                     icon = Icons.Default.DataObject,
                     onSelect = {
                         actions = actions + TaskAction.SetVariable(
@@ -1775,9 +1777,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "add_to_variable",
-                    title = "Add to variable",
-                    subtitle = "Increment or add a value to a Local or Global variable",
-                    category = "Logic & Variables",
+                    title = context.getString(R.string.action_add_variable),
+                    subtitle = context.getString(R.string.action_add_variable_sub),
+                    category = context.getString(R.string.action_category_logic),
                     icon = Icons.Default.ExposurePlus1,
                     onSelect = {
                         actions = actions + TaskAction.AddToVariable(
@@ -1790,9 +1792,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "math_operations",
-                    title = "Math operations",
-                    subtitle = "Calculate +, -, ×, ÷, % and store in a variable",
-                    category = "Logic & Variables",
+                    title = context.getString(R.string.action_math),
+                    subtitle = context.getString(R.string.action_math_sub),
+                    category = context.getString(R.string.action_category_logic),
                     icon = Icons.Default.Calculate,
                     onSelect = {
                         actions = actions + TaskAction.MathOperation(
@@ -1807,9 +1809,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "repeat",
-                    title = "Repeat functions",
-                    subtitle = "Adds Repeat Start & Repeat End blocks to loop actions between them",
-                    category = "Logic & Variables",
+                    title = context.getString(R.string.action_repeat),
+                    subtitle = context.getString(R.string.action_repeat_sub),
+                    category = context.getString(R.string.action_category_logic),
                     icon = Icons.Default.Repeat,
                     onSelect = {
                         val blockId = java.util.UUID.randomUUID().toString()
@@ -1822,14 +1824,14 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "live_progress",
-                    title = "Live progress notification",
-                    subtitle = "Show or update a live progress bar notification from a number or variable",
-                    category = "Logic & Variables",
+                    title = context.getString(R.string.action_live_progress),
+                    subtitle = context.getString(R.string.action_live_progress_sub),
+                    category = context.getString(R.string.action_category_logic),
                     icon = Icons.Default.LinearScale,
                     onSelect = {
                         actions = actions + TaskAction.LiveProgressNotification(
                             notificationId = "progress_1",
-                            title = "Task Progress",
+                            title = context.getString(R.string.task_progress),
                             text = "{count}%",
                             currentValue = "{count}",
                             maxValue = "100",
@@ -1840,9 +1842,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "remove_notification",
-                    title = "Remove notification",
-                    subtitle = "Dismiss a specific or live progress notification so it doesn't remain",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_remove_notification),
+                    subtitle = context.getString(R.string.action_remove_notification_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.NotificationsOff,
                     onSelect = {
                         actions = actions + TaskAction.RemoveNotification(
@@ -1854,9 +1856,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "wait",
-                    title = "Wait block",
-                    subtitle = "Pause execution for a number of seconds or milliseconds",
-                    category = "Logic & Variables",
+                    title = context.getString(R.string.action_wait),
+                    subtitle = context.getString(R.string.action_wait_sub),
+                    category = context.getString(R.string.action_category_logic),
                     icon = Icons.Default.HourglassBottom,
                     onSelect = {
                         actions = actions + TaskAction.WaitBlock(
@@ -1868,9 +1870,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "open_app",
-                    title = "Open an app",
-                    subtitle = "Launch any installed application",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_open_app),
+                    subtitle = context.getString(R.string.action_open_app_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Apps,
                     onSelect = {
                         showAddActionDialog = false
@@ -1879,9 +1881,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "wifi",
-                    title = "Wi-Fi",
-                    subtitle = "Toggle, turn on, or turn off Wi-Fi",
-                    category = "System & Device",
+                    title = context.getString(R.string.control_wifi),
+                    subtitle = context.getString(R.string.action_wifi_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Wifi,
                     onSelect = {
                         showAddActionDialog = false
@@ -1890,9 +1892,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "mobile_data",
-                    title = "Mobile data",
-                    subtitle = "Toggle, turn on, or turn off mobile data",
-                    category = "System & Device",
+                    title = context.getString(R.string.control_mobile_data),
+                    subtitle = context.getString(R.string.action_mobile_data_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.SignalCellularAlt,
                     onSelect = {
                         showAddActionDialog = false
@@ -1901,9 +1903,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "flashlight",
-                    title = "Flashlight",
-                    subtitle = "Toggle, turn on, or turn off torch",
-                    category = "System & Device",
+                    title = context.getString(R.string.control_flashlight),
+                    subtitle = context.getString(R.string.action_flashlight_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.FlashlightOn,
                     onSelect = {
                         showAddActionDialog = false
@@ -1912,9 +1914,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "low_power",
-                    title = "Low power mode",
-                    subtitle = "Battery saver mode settings",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_low_power_mode),
+                    subtitle = context.getString(R.string.action_low_power_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.BatteryChargingFull,
                     onSelect = {
                         showAddActionDialog = false
@@ -1923,9 +1925,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "airplane_mode",
-                    title = "Aeroplane mode",
-                    subtitle = "Toggle or configure aeroplane mode",
-                    category = "System & Device",
+                    title = context.getString(R.string.control_aeroplane),
+                    subtitle = context.getString(R.string.action_aeroplane_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.AirplanemodeActive,
                     onSelect = {
                         showAddActionDialog = false
@@ -1934,9 +1936,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "bluetooth",
-                    title = "Bluetooth",
-                    subtitle = "Toggle, turn on, or turn off Bluetooth",
-                    category = "System & Device",
+                    title = context.getString(R.string.control_bluetooth),
+                    subtitle = context.getString(R.string.action_bluetooth_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Bluetooth,
                     onSelect = {
                         showAddActionDialog = false
@@ -1945,9 +1947,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "ringer_mode",
-                    title = "Ringer mode",
-                    subtitle = "Set Ring, Vibrate, or Toggle",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_ringer_mode),
+                    subtitle = context.getString(R.string.action_ringer_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.NotificationsActive,
                     onSelect = {
                         showAddActionDialog = false
@@ -1956,9 +1958,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "set_brightness",
-                    title = "Set brightness",
-                    subtitle = "Adjust screen brightness percentage",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_set_brightness),
+                    subtitle = context.getString(R.string.action_set_brightness_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.BrightnessMedium,
                     onSelect = {
                         actions = actions + TaskAction.SetBrightness(50)
@@ -1967,9 +1969,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "set_volume",
-                    title = "Set volume",
-                    subtitle = "Adjust media volume percentage",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_set_volume),
+                    subtitle = context.getString(R.string.action_set_volume_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.VolumeUp,
                     onSelect = {
                         actions = actions + TaskAction.SetVolume(50)
@@ -1978,9 +1980,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "take_screenshot",
-                    title = "Take screenshot",
-                    subtitle = "Capture the current screen",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_take_screenshot),
+                    subtitle = context.getString(R.string.action_take_screenshot_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Screenshot,
                     onSelect = {
                         actions = actions + TaskAction.TakeScreenshot
@@ -1989,9 +1991,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "go_home",
-                    title = "Go to home screen",
-                    subtitle = "Navigate to launcher home",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_home),
+                    subtitle = context.getString(R.string.action_home_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Home,
                     onSelect = {
                         actions = actions + TaskAction.GoHome
@@ -2000,9 +2002,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "media_controls",
-                    title = "Media controls",
-                    subtitle = "Play, pause, toggle playback, or skip track",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_media_controls),
+                    subtitle = context.getString(R.string.action_media_controls_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.PlayCircleOutline,
                     onSelect = {
                         showAddActionDialog = false
@@ -2011,23 +2013,23 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "send_notification",
-                    title = "Send notification",
-                    subtitle = "Post a custom alert notification",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_send_notification),
+                    subtitle = context.getString(R.string.action_send_notification_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.NotificationAdd,
                     onSelect = {
                         actions = actions + TaskAction.SendNotification(
-                            title = "Notification",
-                            text = "Shortcut executed"
+                            title = context.getString(R.string.task_notification_default),
+                            text = context.getString(R.string.task_shortcut_executed)
                         )
                         showAddActionDialog = false
                     }
                 ),
                 ActionCatalogEntry(
                     key = "run_shortcut",
-                    title = "Run another shortcut",
-                    subtitle = "Execute another saved shortcut",
-                    category = "Flow & Logic",
+                    title = context.getString(R.string.action_run_shortcut),
+                    subtitle = context.getString(R.string.action_run_shortcut_sub),
+                    category = context.getString(R.string.action_category_flow),
                     icon = Icons.Default.PlayCircleOutline,
                     onSelect = {
                         actions = actions + TaskAction.RunShortcut()
@@ -2036,9 +2038,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "stop_shortcut",
-                    title = "Stop shortcut",
-                    subtitle = "Stop executing the current shortcut",
-                    category = "Flow & Logic",
+                    title = context.getString(R.string.action_stop_shortcut),
+                    subtitle = context.getString(R.string.action_stop_shortcut_sub),
+                    category = context.getString(R.string.action_category_flow),
                     icon = Icons.Default.StopCircle,
                     onSelect = {
                         actions = actions + TaskAction.StopShortcut
@@ -2047,9 +2049,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "vibrate",
-                    title = "Vibrate",
-                    subtitle = "Vibrate device with custom duration and intensity",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_vibrate),
+                    subtitle = context.getString(R.string.action_vibrate_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Vibration,
                     onSelect = {
                         actions = actions + TaskAction.Vibrate()
@@ -2058,9 +2060,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "open_link",
-                    title = "Open link",
-                    subtitle = "Open a URL in the default browser",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_open_link),
+                    subtitle = context.getString(R.string.action_open_link_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Language,
                     onSelect = {
                         actions = actions + TaskAction.OpenLink()
@@ -2069,9 +2071,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "lock_device",
-                    title = "Lock device",
-                    subtitle = "Turn off and lock the screen",
-                    category = "System & Device",
+                    title = context.getString(R.string.action_lock_device),
+                    subtitle = context.getString(R.string.action_lock_device_sub),
+                    category = context.getString(R.string.action_category_system),
                     icon = Icons.Default.Lock,
                     onSelect = {
                         actions = actions + TaskAction.LockDevice
@@ -2126,12 +2128,12 @@ fun TaskEditorScreen(
                 TextField(
                     value = addActionSearchQuery,
                     onValueChange = { addActionSearchQuery = it },
-                    placeholder = { Text("Search actions...") },
+                    placeholder = { Text(stringResource(R.string.task_search_actions)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (addActionSearchQuery.isNotEmpty()) {
                             IconButton(onClick = { addActionSearchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_clear))
                             }
                         }
                     },
@@ -2178,7 +2180,7 @@ fun TaskEditorScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "No matching actions found",
+                                        text = stringResource(R.string.task_no_matching_actions),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -2226,7 +2228,7 @@ fun TaskEditorScreen(
             ) {
                 when (blockKey) {
                     "ringer_mode" -> {
-                        Text("Ringer Mode Action", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.task_ringer_action), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         ActionOptionButton("Set Ring Mode") {
                             actions = actions + TaskAction.RingerMode(RingerActionType.SET_RING)
                             showSubActionDialog = null
@@ -2241,7 +2243,7 @@ fun TaskEditorScreen(
                         }
                     }
                     "media_controls" -> {
-                        Text("Media Action", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.task_media_action), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         ActionOptionButton("Play") {
                             actions = actions + TaskAction.MediaControls(MediaActionType.PLAY)
                             showSubActionDialog = null
@@ -2292,7 +2294,7 @@ fun TaskEditorScreen(
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         }
@@ -2326,13 +2328,13 @@ private fun ScopeSelectorRow(
         FilterChip(
             selected = selectedScope == VariableScope.LOCAL,
             onClick = { onSelectScope(VariableScope.LOCAL) },
-            label = { Text("Local (This shortcut)", fontSize = 12.sp) },
+            label = { Text(stringResource(R.string.task_scope_local), fontSize = 12.sp) },
             modifier = Modifier.weight(1f)
         )
         FilterChip(
             selected = selectedScope == VariableScope.GLOBAL,
             onClick = { onSelectScope(VariableScope.GLOBAL) },
-            label = { Text("Global (Retained)", fontSize = 12.sp) },
+            label = { Text(stringResource(R.string.task_scope_global), fontSize = 12.sp) },
             modifier = Modifier.weight(1f)
         )
     }
