@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Droidisland</string>
+    <string name="app_tagline">Dynamic Island und Systemwerkzeuge</string>
     <string name="accessibility_service_description">Ermöglicht Droidisland, Berührungen direkt auf der Kameraussparung und der Statusleiste in allen Apps zu empfangen.</string>
     <string name="accessibility_service_title">Droidisland-Inseldienst</string>
 
@@ -54,7 +55,6 @@
     <string name="anim_target_expand">Ausklappen</string>
     <string name="anim_target_split">Teilen</string>
     <string name="animation_curves">Animationskurven</string>
-    <string name="app_by_author">Von Velcon</string>
     <string name="app_version_short">v%1$s</string>
     <string name="badge_beta">BETA</string>
     <string name="badge_experimental">Experimentell</string>

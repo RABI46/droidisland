@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Droidisland</string>
+    <string name="app_tagline">Ilha dinâmica e ferramentas do sistema</string>
     <string name="accessibility_service_description">Permite que o Droidisland receba toques diretamente no recorte da câmera e na barra de status em todos os aplicativos.</string>
     <string name="accessibility_service_title">Serviço de ilha do Droidisland</string>
 
@@ -54,7 +55,6 @@
     <string name="anim_target_expand">Expandir</string>
     <string name="anim_target_split">Dividir</string>
     <string name="animation_curves">Curvas de animação</string>
-    <string name="app_by_author">Por Velcon</string>
     <string name="app_version_short">v%1$s</string>
     <string name="badge_beta">BETA</string>
     <string name="badge_experimental">Experimental</string>

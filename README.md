@@ -8,7 +8,7 @@ A small collection of overlay tools for Android, built with Kotlin, Jetpack Comp
 - **System tools**: brightness, night light, status bar, animation scales, per-app volume, notification filter and history.
 - **App updates**: keeps track of releases of Android apps published on GitHub.
 
-This is a rebranded copy of [Droidtools](https://github.com/Velocity081/droidtools) by Velocity081, redistributed under the MIT terms stated upstream. Package id is `com.droidisland.app`, so it installs alongside the original.
+Package id is `com.droidisland.app`.
 
 ## Requirements
 
@@ -66,4 +66,4 @@ Droidisland is free and MIT licensed. Donations: [GitHub Sponsors](https://githu
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The file carries the copyright of the original [Droidtools](https://github.com/Velocity081/droidtools) project, which advertised MIT but shipped no license file.
+MIT — see [LICENSE](LICENSE). The file keeps the copyright notices it inherited, as the MIT terms require.

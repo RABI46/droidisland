@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Droidisland</string>
+    <string name="app_tagline">Îlot dynamique et outils système</string>
     <string name="accessibility_service_description">Permet à Droidisland de recevoir les interactions tactiles directement sur l\'encoche et la barre d\'état, dans toutes les applications.</string>
     <string name="accessibility_service_title">Service d\'îlot Droidisland</string>
 
@@ -56,7 +57,6 @@
     <string name="anim_target_expand">Déplier</string>
     <string name="anim_target_split">Division</string>
     <string name="animation_curves">Courbes d\'animation</string>
-    <string name="app_by_author">Par Velcon</string>
     <string name="app_version_short">v%1$s</string>
     <string name="badge_beta">BÊTA</string>
     <string name="badge_experimental">Expérimental</string>
