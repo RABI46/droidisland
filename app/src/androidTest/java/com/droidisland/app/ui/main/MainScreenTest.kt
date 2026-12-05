@@ -14,6 +14,6 @@ class MainScreenTest {
     @Test
     fun mainScreenShowsAppName() {
         val appName = composeTestRule.activity.getString(R.string.app_name)
-        composeTestRule.onAllNodesWithText(appName).onFirst().assertExists()
+        composeTestRule.onAllNodesWithText(appName)[0].assertExists()
     }
 }
