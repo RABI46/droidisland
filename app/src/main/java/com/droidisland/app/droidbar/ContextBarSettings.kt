@@ -75,6 +75,7 @@ private fun ContextBarSettings(
     val connected by IslandAccessibilityService.isConnected.collectAsState()
     var draft by remember { mutableStateOf(rules) }
     var choosingApp by remember { mutableStateOf(false) }
+    var previewOnly by remember { mutableStateOf(false) }
     var packageName by remember { mutableStateOf<String?>(null) }
     var editingFavorites by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<BarGroup?>(null) }
@@ -113,7 +114,9 @@ private fun ContextBarSettings(
             Text(
                 when {
                     selectedApp != null -> label(selectedApp)
-                    choosingApp -> stringResource(R.string.contextbar_choose_app)
+                    choosingApp -> stringResource(
+                        if (previewOnly) R.string.contextbar_preview_pick else R.string.contextbar_choose_app,
+                    )
                     editingFavorites -> stringResource(R.string.contextbar_favorites)
                     group != null -> stringResource(group.label)
                     else -> stringResource(R.string.contextbar_title)
@@ -127,7 +130,11 @@ private fun ContextBarSettings(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     when {
+                        selectedApp != null && previewOnly -> {
+                            item { ContextBarPreview(draft, selectedApp) }
+                        }
                         selectedApp != null -> {
+                            item { ContextBarPreview(draft, selectedApp) }
                             item {
                                 Text(stringResource(R.string.contextbar_assign_hint))
                                 RuleButton(stringResource(R.string.contextbar_normal)) {
@@ -222,12 +229,19 @@ private fun ContextBarSettings(
                                 Text(stringResource(R.string.contextbar_rules), style = MaterialTheme.typography.titleSmall)
                                 Button(modifier = Modifier.fillMaxWidth(), onClick = {
                                     query = ""
+                                    previewOnly = false
                                     choosingApp = true
                                 }) { Text(stringResource(R.string.contextbar_choose_app)) }
+                                RuleButton(stringResource(R.string.contextbar_preview_pick)) {
+                                    query = ""
+                                    previewOnly = true
+                                    choosingApp = true
+                                }
                             }
                             items(draft.overrides.entries.sortedBy { label(it.key).lowercase() }, key = { it.key }) { (pkg, entry) ->
                                 val kind = stringResource(entry?.label ?: R.string.contextbar_normal)
                                 RuleButton(stringResource(R.string.contextbar_rule_row, label(pkg), kind)) {
+                                    previewOnly = false
                                     packageName = pkg
                                 }
                             }

@@ -28,3 +28,10 @@ are not collected; only options explicitly set in this screen are persisted.
    then switch away and check the handle returns.
 4. Disable accessibility. Confirm the normal bar returns. Open tools that need
    a separate app on a device with and without a compatible handler.
+
+## Preview without opening an app
+
+Choose **Preview in an app** and select an installed app. The preview displays
+the draft rules, showing the same tool order as the overlay, the normal bar,
+or a hidden handle. Previewing never opens the app or runs an action. Save the
+main configuration separately if you want to apply draft changes.

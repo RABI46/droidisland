@@ -35,4 +35,10 @@
     <string name="contextbar_downloads">Downloads</string>
     <string name="contextbar_note">Create a note</string>
     <string name="contextbar_tool_unavailable">This tool is unavailable on this device or needs a compatible app.</string>
+    <string name="contextbar_preview_title">Bar preview</string>
+    <string name="contextbar_preview_pick">Preview in an app</string>
+    <string name="contextbar_preview_normal">The normal bar will be shown.</string>
+    <string name="contextbar_preview_disabled">Contextual mode is off. The normal bar will be shown.</string>
+    <string name="contextbar_preview_hidden">The bar and its edge handle will be hidden.</string>
+    <string name="contextbar_preview_empty">No tools selected for this group.</string>
 </resources>

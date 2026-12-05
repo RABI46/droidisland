@@ -35,4 +35,10 @@
     <string name="contextbar_downloads">Téléchargements</string>
     <string name="contextbar_note">Créer une note</string>
     <string name="contextbar_tool_unavailable">Cet outil est indisponible sur cet appareil ou nécessite une appli compatible.</string>
+    <string name="contextbar_preview_title">Aperçu de la barre</string>
+    <string name="contextbar_preview_pick">Prévisualiser dans une appli</string>
+    <string name="contextbar_preview_normal">La barre normale sera affichée.</string>
+    <string name="contextbar_preview_disabled">Le mode contextuel est désactivé. La barre normale sera affichée.</string>
+    <string name="contextbar_preview_hidden">La barre et sa poignée seront masquées.</string>
+    <string name="contextbar_preview_empty">Aucun outil sélectionné pour cet usage.</string>
 </resources>

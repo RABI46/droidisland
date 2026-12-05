@@ -54,3 +54,16 @@ internal data class ContextBarRules(
         return fixed + toolsFor(group).filterNot(fixed::contains)
     }
 }
+
+internal sealed interface ContextBarPreviewState {
+    data object Normal : ContextBarPreviewState
+    data object Hidden : ContextBarPreviewState
+    data class Tools(val group: BarGroup, val tiles: List<BarTool>) : ContextBarPreviewState
+}
+
+internal fun ContextBarRules.previewFor(packageName: String): ContextBarPreviewState =
+    when (val group = groupFor(packageName)) {
+        null -> ContextBarPreviewState.Normal
+        BarGroup.HIDDEN -> ContextBarPreviewState.Hidden
+        else -> ContextBarPreviewState.Tools(group, tilesFor(group))
+    }

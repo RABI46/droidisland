@@ -47,4 +47,11 @@ class ContextBarRulesTest {
         val rules = ContextBarRules(groupTools = mapOf(BarGroup.CUSTOM to emptyList()))
         assertEquals(rules.favorites, rules.tilesFor(BarGroup.CUSTOM))
     }
+    @Test fun previewUsesTheActualAppRuleAndOrder() {
+        val rules = ContextBarRules(enabled = true, overrides = mapOf("example.private" to BarGroup.HIDDEN))
+        assertEquals(ContextBarPreviewState.Hidden, rules.previewFor("example.private"))
+        assertEquals(ContextBarPreviewState.Normal, rules.previewFor("example.unmapped"))
+        assertEquals(ContextBarPreviewState.Tools(BarGroup.MAPS, rules.tilesFor(BarGroup.MAPS)), rules.previewFor("com.waze"))
+        assertEquals(ContextBarPreviewState.Normal, rules.copy(enabled = false).previewFor("example.private"))
+    }
 }
