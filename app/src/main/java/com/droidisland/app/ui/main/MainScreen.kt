@@ -453,15 +453,11 @@ fun MainScreen(
         }
     }
 
-    // Re-check permissions on every onResume
+    // MainActivity refreshes permissions and starts the overlay once on resume.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.checkPermissions(context)
                 viewModel.refreshUpdateStateOnResume(context)
-                if ((settings.isEnabled || settings.droidbarEnabled) && PermissionHelper.isOverlayGranted(context)) {
-                    IslandOverlayService.start(context)
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
