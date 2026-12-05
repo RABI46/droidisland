@@ -1,26 +1,19 @@
 package com.droidisland.app.ui.main
 
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import org.junit.Before
+import androidx.compose.ui.test.onAllNodesWithText
+import com.droidisland.app.MainActivity
+import com.droidisland.app.R
 import org.junit.Rule
 import org.junit.Test
 
-/** UI tests for [com.droidisland.app.ui.main.MainScreen]. */
 class MainScreenTest {
 
-  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
 
-  @Before
-  fun setup() {
-    composeTestRule.setContent { MainScreen(FAKE_DATA) }
-  }
-
-  @Test
-  fun firstItem_exists() {
-    FAKE_DATA.forEach { composeTestRule.onNodeWithText("Hello $it!").assertExists() }
-  }
+    @Test
+    fun mainScreenShowsAppName() {
+        val appName = composeTestRule.activity.getString(R.string.app_name)
+        composeTestRule.onAllNodesWithText(appName).onFirst().assertExists()
+    }
 }
-
-private val FAKE_DATA = listOf("Sample1", "Sample2", "Sample3")
