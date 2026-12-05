@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Backup delle impostazioni</string>
+    <string name="settings_backup_explanation">Salva in un file l’aspetto e la disposizione di Droidbubble e Droidbar. Il file non contiene dati delle notifiche, elenchi di app, autorizzazioni o automazioni.</string>
+    <string name="settings_backup_export">Salva in un file</string>
+    <string name="settings_backup_select_file">Apri un backup</string>
+    <string name="settings_backup_preview">Anteprima del backup</string>
+    <string name="settings_backup_preview_bubble">Droidbubble: %1$d × %2$d dp, %3$s</string>
+    <string name="settings_backup_preview_bar">Droidbar: %1$s · %2$s</string>
+    <string name="settings_backup_replace_warning">Il ripristino sostituisce l’aspetto e la disposizione attuali della bolla e della barra. Le altre impostazioni non cambiano.</string>
+    <string name="settings_backup_restore">Ripristina</string>
+    <string name="settings_backup_close">Chiudi</string>
+    <string name="settings_backup_cancel">Annulla</string>
+    <string name="settings_backup_saved">Backup salvato.</string>
+    <string name="settings_backup_restored">Impostazioni ripristinate.</string>
+    <string name="settings_backup_write_error">Impossibile salvare il backup. Prova un’altra posizione.</string>
+    <string name="settings_backup_read_error">Impossibile aprire il backup. Scegli un file di backup DroidIsland valido.</string>
+    <string name="settings_backup_restore_error">Impossibile ripristinare le impostazioni.</string>
+    <string name="settings_backup_picker_error">Impossibile aprire il selettore file di Android.</string>
+</resources>

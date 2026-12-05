@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Sauvegarde des réglages</string>
+    <string name="settings_backup_explanation">Enregistre l’apparence et la disposition de Droidbubble et Droidbar dans un fichier. Il ne contient ni données de notification, ni listes d’applis, ni autorisations, ni automatisations.</string>
+    <string name="settings_backup_export">Enregistrer dans un fichier</string>
+    <string name="settings_backup_select_file">Ouvrir une sauvegarde</string>
+    <string name="settings_backup_preview">Aperçu de la sauvegarde</string>
+    <string name="settings_backup_preview_bubble">Droidbubble : %1$d × %2$d dp, %3$s</string>
+    <string name="settings_backup_preview_bar">Droidbar : %1$s · %2$s</string>
+    <string name="settings_backup_replace_warning">La restauration remplace l’apparence et la disposition actuelles de la bulle et de la barre. Les autres réglages ne changent pas.</string>
+    <string name="settings_backup_restore">Restaurer</string>
+    <string name="settings_backup_close">Fermer</string>
+    <string name="settings_backup_cancel">Annuler</string>
+    <string name="settings_backup_saved">Sauvegarde enregistrée.</string>
+    <string name="settings_backup_restored">Réglages restaurés.</string>
+    <string name="settings_backup_write_error">Impossible d’enregistrer la sauvegarde. Essaie un autre emplacement.</string>
+    <string name="settings_backup_read_error">Impossible d’ouvrir cette sauvegarde. Choisis un fichier de sauvegarde DroidIsland valide.</string>
+    <string name="settings_backup_restore_error">Impossible de restaurer les réglages.</string>
+    <string name="settings_backup_picker_error">Impossible d’ouvrir le sélecteur de fichiers Android.</string>
+</resources>

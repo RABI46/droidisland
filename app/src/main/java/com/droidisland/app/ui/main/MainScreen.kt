@@ -433,6 +433,7 @@ fun MainScreen(
     var showDisplaySettingsPage by remember { mutableStateOf(false) }
     var showSoundAndVibrationsPage by remember { mutableStateOf(false) }
     var showBatteryAndPowerSavingPage by remember { mutableStateOf(false) }
+    var showSettingsBackup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showNotificationsPage by remember { mutableStateOf(false) }
     var showFocusPrivacyGesturesPage by remember { mutableStateOf(false) }
     var selectedRootTab by remember { mutableIntStateOf(0) }
@@ -935,6 +936,8 @@ fun MainScreen(
                                                 }
                                             }
                                         }
+
+                                        item { SettingsBackupEntry { showSettingsBackup = true } }
 
                                         item {
                                             SectionHeader(
@@ -1972,6 +1975,8 @@ fun MainScreen(
             }
         }
     }
+
+    if (showSettingsBackup) SettingsBackupDialog(onDismiss = { showSettingsBackup = false })
 
     // Feedback Bottom Sheet Dialog
     if (showFeedbackSheet) {
