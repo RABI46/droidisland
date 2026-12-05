@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installation_check_title">Meine Einrichtung testen</string>
+    <string name="installation_check_summary">Berechtigungen prüfen und einen Beispielhinweis ausprobieren</string>
+    <string name="installation_check_bubble_enabled">Blase aktiviert</string>
+    <string name="installation_check_bubble_alerts">Hinweise in der Blase</string>
+    <string name="installation_check_lock_screen">Die Blase ist auf dem Sperrbildschirm ausgeblendet.</string>
+    <string name="installation_check_hide_preview">Vorschau ausblenden</string>
+    <string name="installation_check_preview">Vorschau der Blase</string>
+    <string name="installation_check_sample_title">DroidIsland-Test</string>
+    <string name="installation_check_preview_note">Dies ist ein fiktives Beispiel in der App, kein Overlay-Test.</string>
+    <string name="installation_check_post_sample">Android-Testbenachrichtigung anzeigen</string>
+    <string name="installation_check_channel_blocked">Der Kanal für Testbenachrichtigungen ist blockiert.</string>
+    <string name="installation_check_post_blocked">Android-Benachrichtigungen für DroidIsland sind deaktiviert.</string>
+    <string name="installation_check_open_settings">Benachrichtigungseinstellungen öffnen</string>
+    <string name="installation_check_settings_failed">Die Android-Einstellungen konnten nicht geöffnet werden.</string>
+    <string name="installation_check_channel">Einrichtungstest</string>
+    <string name="installation_check_sample_body">Nur ein lokaler Test. Es wurde keine echte Nachricht gelesen.</string>
+    <string name="installation_check_post_requested">Die Benachrichtigung wurde bei Android angefordert. Prüfe die Benachrichtigungsleiste. Lautlosmodus oder Sperrbildschirmeinstellungen können den Hinweis ausblenden.</string>
+    <string name="installation_check_post_failed">Die Testbenachrichtigung konnte nicht angezeigt werden. Prüfe die Benachrichtigungseinstellungen.</string>
+    <string name="installation_check_state">%1$s: %2$s</string>
+    <string name="installation_check_on">Ein</string>
+    <string name="installation_check_off">Aus</string>
+    <string name="installation_check_open_permission">Android-Einstellungen öffnen</string>
+</resources>

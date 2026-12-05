@@ -1007,6 +1007,8 @@ fun MainScreen(
                                             }
                                         }
 
+                                        item { InstallationCheckCard(settings) }
+
                                         item {
                                             SectionHeader(
                                                 title = stringResource(R.string.nav_system),

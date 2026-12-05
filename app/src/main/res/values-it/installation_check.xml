@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installation_check_title">Prova la mia configurazione</string>
+    <string name="installation_check_summary">Verifica le autorizzazioni e prova un avviso di esempio</string>
+    <string name="installation_check_bubble_enabled">Bolla attiva</string>
+    <string name="installation_check_bubble_alerts">Avvisi nella bolla</string>
+    <string name="installation_check_lock_screen">La bolla è impostata per nascondersi nella schermata di blocco.</string>
+    <string name="installation_check_hide_preview">Nascondi anteprima</string>
+    <string name="installation_check_preview">Anteprima della bolla</string>
+    <string name="installation_check_sample_title">Test di DroidIsland</string>
+    <string name="installation_check_preview_note">Questo è un esempio fittizio nell’app, non un test della sovrapposizione.</string>
+    <string name="installation_check_post_sample">Pubblica una notifica Android di prova</string>
+    <string name="installation_check_channel_blocked">Il canale delle notifiche di prova è bloccato.</string>
+    <string name="installation_check_post_blocked">Le notifiche Android di DroidIsland sono disattivate.</string>
+    <string name="installation_check_open_settings">Apri le impostazioni delle notifiche</string>
+    <string name="installation_check_settings_failed">Impossibile aprire le impostazioni Android.</string>
+    <string name="installation_check_channel">Test della configurazione</string>
+    <string name="installation_check_sample_body">Solo un test locale. Non è stato letto alcun messaggio reale.</string>
+    <string name="installation_check_post_requested">La notifica è stata richiesta ad Android. Controlla il pannello delle notifiche. La modalità silenziosa o le impostazioni della schermata di blocco possono nascondere l’avviso.</string>
+    <string name="installation_check_post_failed">Impossibile pubblicare la notifica di prova. Controlla le impostazioni delle notifiche.</string>
+    <string name="installation_check_state">%1$s: %2$s</string>
+    <string name="installation_check_on">Attivo</string>
+    <string name="installation_check_off">Disattivato</string>
+    <string name="installation_check_open_permission">Apri le impostazioni Android</string>
+</resources>
