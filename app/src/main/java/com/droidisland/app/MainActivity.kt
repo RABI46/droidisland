@@ -1,8 +1,6 @@
 package com.droidisland.app
 
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,9 +39,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         viewModel.checkPermissions(this)
-        if (PermissionHelper.isOverlayGranted(this)) {
-            IslandOverlayService.start(this)
-        }
         if (intent.getBooleanExtra("EXTRA_SHOW_UPDATE", false)) {
             viewModel.checkForUpdates(this)
         }
