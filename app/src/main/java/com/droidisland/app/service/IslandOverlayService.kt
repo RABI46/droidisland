@@ -141,132 +141,6 @@ class IslandOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private val debugReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                "com.droidisland.app.ACTION_SIMULATE_MEDIA" -> {
-                    val title = intent.getStringExtra("title") ?: "Starboy"
-                    val artist = intent.getStringExtra("artist") ?: "The Weeknd"
-                    IslandStateManager.updateMedia(
-                        MediaInfo(
-                            packageName = "com.spotify.music",
-                            title = title,
-                            artist = artist,
-                            isPlaying = true,
-                            durationMs = 230000L,
-                            positionMs = 65000L
-                        )
-                    )
-                }
-                "com.droidisland.app.ACTION_SIMULATE_NOTIFICATION" -> {
-                    val title = intent.getStringExtra("title") ?: "Sarah Jenkins"
-                    val appName = intent.getStringExtra("appName") ?: "Messages"
-                    val text = intent.getStringExtra("text") ?: "Dinner is ready! Can you pick up some dessert on your way home?"
-                    val action1 = intent.getStringExtra("action1") ?: "Reply"
-                    val action2 = intent.getStringExtra("action2")
-                    val actionsList = mutableListOf<com.droidisland.app.model.NotificationAction>()
-                    if (action1.isNotBlank() && action1 != "none") {
-                        actionsList.add(com.droidisland.app.model.NotificationAction(action1, null))
-                    }
-                    if (!action2.isNullOrBlank()) {
-                        actionsList.add(com.droidisland.app.model.NotificationAction(action2, null))
-                    }
-                    IslandStateManager.updateNotification(
-                        NotificationInfo(
-                            key = "debug_notif_1",
-                            packageName = "com.google.android.apps.messaging",
-                            appName = appName,
-                            title = title,
-                            text = text,
-                            actions = actionsList
-                        )
-                    )
-                }
-                "com.droidisland.app.ACTION_SIMULATE_PROGRESS" -> {
-                    val progress = intent.getIntExtra("progress", 68)
-                    val maxProgress = intent.getIntExtra("max", 100)
-                    val appName = intent.getStringExtra("appName") ?: "Google Play Store"
-                    val title = intent.getStringExtra("title") ?: "Updating Spotify"
-                    val text = intent.getStringExtra("text") ?: "45 MB / 66 MB • 3.2 MB/s"
-                    IslandStateManager.updateNotification(
-                        NotificationInfo(
-                            key = "debug_progress_1",
-                            packageName = "com.android.vending",
-                            appName = appName,
-                            title = title,
-                            text = text,
-                            progress = progress,
-                            maxProgress = maxProgress,
-                            isOngoing = true
-                        )
-                    )
-                }
-                "com.droidisland.app.ACTION_SIMULATE_RECORDING" -> {
-                    val isRec = intent.getBooleanExtra("isRecording", true)
-                    IslandStateManager.updateRecordingState(
-                        ScreenRecordingState(isRecording = isRec, durationSeconds = 42)
-                    )
-                }
-                "com.droidisland.app.ACTION_SIMULATE_CALL" -> {
-                    val isAct = intent.getBooleanExtra("isActive", true)
-                    val caller = intent.getStringExtra("callerName") ?: "Alex Rivera"
-                    IslandStateManager.updateCallState(
-                        ActiveCallState(isActive = isAct, callerName = caller, durationSeconds = 84)
-                    )
-                }
-                "com.droidisland.app.ACTION_EXPAND" -> {
-                    IslandStateManager.expand()
-                }
-                "com.droidisland.app.ACTION_COLLAPSE" -> {
-                    IslandStateManager.collapse()
-                }
-                "com.droidisland.app.ACTION_RESET" -> {
-                    IslandStateManager.updateMedia(null)
-                    IslandStateManager.updateNotification(null)
-                    IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
-                    IslandStateManager.updateCallState(ActiveCallState(isActive = false))
-                    IslandStateManager.updateTimerState(ActiveTimerState(isActive = false))
-                    IslandStateManager.updateFlashlightState(false)
-                    IslandStateManager.collapse()
-                }
-                "com.droidisland.app.ACTION_SIMULATE_UNLOCK" -> {
-                    IslandStateManager.triggerUnlockEvent()
-                }
-                "com.droidisland.app.ACTION_SIMULATE_BLUETOOTH" -> {
-                    IslandStateManager.triggerBluetoothEvent()
-                }
-                "com.droidisland.app.ACTION_SIMULATE_FLASHLIGHT" -> {
-                    val enabled = intent.getBooleanExtra("enabled", true)
-                    val level = intent.getIntExtra("level", 3)
-                    IslandStateManager.updateFlashlightState(enabled, level.coerceIn(1, 4), 4)
-                }
-                "com.droidisland.app.ACTION_SIMULATE_CHARGING" -> {
-                    val pct = intent.getIntExtra("percentage", 85)
-                    val wattage = if (intent.hasExtra("wattage")) {
-                        intent.getDoubleExtra("wattage", 0.0).takeIf { it > 0 }
-                    } else {
-                        BatteryUtils.getChargingWattage(this@IslandOverlayService)
-                    }
-                    IslandStateManager.triggerChargingEvent(pct, wattage)
-                }
-                "com.droidisland.app.ACTION_SIMULATE_RINGER" -> {
-                    val modeStr = intent.getStringExtra("mode")?.lowercase()
-                    val mode = when (modeStr) {
-                        "silent" -> RingerMode.SILENT
-                        "vibrate" -> RingerMode.VIBRATE
-                        else -> RingerMode.RING
-                    }
-                    IslandStateManager.triggerRingerModeEvent(mode)
-                }
-                "com.droidisland.app.ACTION_SIMULATE_AIRPLANE" -> {
-                    val state = intent.getBooleanExtra("state", true)
-                    lastAirplaneModeState = state
-                    IslandStateManager.triggerAirplaneModeEvent(state)
-                }
-            }
-        }
-    }
-
     private var lastRingerMode: Int? = null
     private var lastAirplaneModeState: Boolean? = null
     private var lastBatteryPercentage: Int? = null
@@ -402,22 +276,24 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_USER_PRESENT) {
-                IslandStateManager.setDeviceLocked(false)
+                val locked = overlaysLocked()
+                IslandStateManager.setDeviceLocked(locked)
+                if (locked) return
                 IslandStateManager.triggerUnlockEvent()
                 fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.SCREEN_UNLOCKED)
                 return
             }
             if (action == Intent.ACTION_SCREEN_OFF) {
-                val km = context?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                IslandStateManager.setDeviceLocked(km?.isKeyguardLocked ?: true)
+                IslandStateManager.setDeviceLocked(true)
+                IslandStateManager.setKeyboardFocused(false)
+                IslandStateManager.collapse()
                 fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.SCREEN_OFF)
                 return
             }
             if (action == Intent.ACTION_SCREEN_ON) {
-                val km = context?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                val locked = km?.isKeyguardLocked == true
+                val locked = overlaysLocked()
                 IslandStateManager.setDeviceLocked(locked)
-                if (km != null && !locked) {
+                if (!locked) {
                     IslandStateManager.triggerUnlockEvent()
                     fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.SCREEN_UNLOCKED)
                 }
@@ -659,28 +535,6 @@ class IslandOverlayService : Service() {
 
         persistentTelemetryManager = PersistentWidgetTelemetryManager(this).apply { start(currentSettings) }
 
-        val filter = IntentFilter().apply {
-            addAction("com.droidisland.app.ACTION_SIMULATE_UNLOCK")
-            addAction("com.droidisland.app.ACTION_SIMULATE_BLUETOOTH")
-            addAction("com.droidisland.app.ACTION_SIMULATE_FLASHLIGHT")
-            addAction("com.droidisland.app.ACTION_SIMULATE_CHARGING")
-            addAction("com.droidisland.app.ACTION_SIMULATE_MEDIA")
-            addAction("com.droidisland.app.ACTION_SIMULATE_NOTIFICATION")
-            addAction("com.droidisland.app.ACTION_SIMULATE_PROGRESS")
-            addAction("com.droidisland.app.ACTION_SIMULATE_RECORDING")
-            addAction("com.droidisland.app.ACTION_SIMULATE_CALL")
-            addAction("com.droidisland.app.ACTION_SIMULATE_RINGER")
-            addAction("com.droidisland.app.ACTION_SIMULATE_AIRPLANE")
-            addAction("com.droidisland.app.ACTION_EXPAND")
-            addAction("com.droidisland.app.ACTION_COLLAPSE")
-            addAction("com.droidisland.app.ACTION_RESET")
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(debugReceiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            registerReceiver(debugReceiver, filter)
-        }
-
         val powerFilter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
@@ -842,6 +696,12 @@ class IslandOverlayService : Service() {
         }
     }
 
+    private fun overlaysLocked(): Boolean {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        val power = getSystemService(android.os.PowerManager::class.java)
+        return keyguard?.isKeyguardLocked != false || power?.isInteractive != true
+    }
+
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     private fun initOverlay() {
         if (composeView != null) return
@@ -860,8 +720,9 @@ class IslandOverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val isDeviceLocked = IslandStateManager.isDeviceLocked.value
-        val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape) && (!currentSettings.hideOnLockScreen || !isDeviceLocked)
+        val isDeviceLocked = overlaysLocked()
+        IslandStateManager.setDeviceLocked(isDeviceLocked)
+        val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape) && !isDeviceLocked
         val isOccupied = IslandStateManager.isOccupied && allowedInOrientation
         val hasPersistentWidgets = (currentSettings.showFps || currentSettings.showRam || currentSettings.showWeather || currentSettings.showNetworkSpeed || (currentSettings.showAlarm && IslandStateManager.isAlarmActive) || (currentSettings.persistentCharging && IslandStateManager.isPersistentChargingActive)) && allowedInOrientation
         val shouldShowCompact = (isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets) && allowedInOrientation
@@ -1039,7 +900,7 @@ class IslandOverlayService : Service() {
                 IslandAccessibilityService.foregroundPackage,
                 IslandStateManager.isDeviceLocked,
             ) { settings, rules, app, locked ->
-                settings.droidbarEnabled && (!rules.enabled || (!locked && rules.groupFor(app) != BarGroup.HIDDEN))
+                settings.droidbarEnabled && !locked && rules.groupFor(app) != BarGroup.HIDDEN
             }.collectLatest { visible ->
                 if (visible && com.droidisland.app.ui.main.PermissionHelper.isOverlayGranted(this@IslandOverlayService)) {
                     if (droidbarView == null) initDroidbar()
@@ -1111,12 +972,9 @@ class IslandOverlayService : Service() {
 
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         touchManager?.isExpanded = expanded
-        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        if (km != null) {
-            IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
-        }
-        val isDeviceLocked = IslandStateManager.isDeviceLocked.value
-        val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape || expanded) && (!currentSettings.hideOnLockScreen || !isDeviceLocked)
+        val isDeviceLocked = overlaysLocked()
+        IslandStateManager.setDeviceLocked(isDeviceLocked)
+        val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape || expanded) && !isDeviceLocked
 
         if (!allowedInOrientation) {
             collapseJob?.cancel()
@@ -1427,7 +1285,6 @@ override fun onDestroy() {
         if (serviceInstance === this) {
             serviceInstance = null
         }
-        runCatching { unregisterReceiver(debugReceiver) }
         persistentTelemetryManager?.stop()
         persistentTelemetryManager = null
         runCatching { unregisterReceiver(powerReceiver) }

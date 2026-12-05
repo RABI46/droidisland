@@ -77,8 +77,7 @@ class SettingsRepository(private val context: Context) {
         val MEDIA_WAVE_ANIMATION = booleanPreferencesKey("media_wave_animation")
         val SPINNING_ALBUM_ART = booleanPreferencesKey("spinning_album_art")
         val WAVY_PROGRESS_BAR = booleanPreferencesKey("wavy_progress_bar")
-        val SHOW_MEDIA_LYRICS = booleanPreferencesKey("show_media_lyrics")
-        val HIDE_ON_LOCK_SCREEN = booleanPreferencesKey("hide_on_lock_screen")
+        val SHOW_MEDIA_LYRICS = booleanPreferencesKey("online_lyrics_opt_in_v2")
         val EXPAND_DAMPING = floatPreferencesKey("expand_damping")
         val EXPAND_STIFFNESS = floatPreferencesKey("expand_stiffness")
         val APPEAR_DAMPING = floatPreferencesKey("appear_damping")
@@ -186,8 +185,7 @@ class SettingsRepository(private val context: Context) {
             mediaWaveAnimation = preferences[PreferencesKeys.MEDIA_WAVE_ANIMATION] ?: true,
             spinningAlbumArt = preferences[PreferencesKeys.SPINNING_ALBUM_ART] ?: false,
             wavyProgressBar = preferences[PreferencesKeys.WAVY_PROGRESS_BAR] ?: true,
-            showMediaLyrics = preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] ?: true,
-            hideOnLockScreen = preferences[PreferencesKeys.HIDE_ON_LOCK_SCREEN] ?: false,
+            showMediaLyrics = preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] ?: false,
             expandDamping = preferences[PreferencesKeys.EXPAND_DAMPING] ?: 0.74f,
             expandStiffness = preferences[PreferencesKeys.EXPAND_STIFFNESS] ?: 380f,
             appearDamping = preferences[PreferencesKeys.APPEAR_DAMPING] ?: 0.6f,
@@ -317,8 +315,7 @@ class SettingsRepository(private val context: Context) {
             mediaWaveAnimation = preferences[PreferencesKeys.MEDIA_WAVE_ANIMATION] ?: true,
             spinningAlbumArt = preferences[PreferencesKeys.SPINNING_ALBUM_ART] ?: false,
             wavyProgressBar = preferences[PreferencesKeys.WAVY_PROGRESS_BAR] ?: true,
-            showMediaLyrics = preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] ?: true,
-            hideOnLockScreen = preferences[PreferencesKeys.HIDE_ON_LOCK_SCREEN] ?: false,
+            showMediaLyrics = preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] ?: false,
             expandDamping = preferences[PreferencesKeys.EXPAND_DAMPING] ?: 0.74f,
             expandStiffness = preferences[PreferencesKeys.EXPAND_STIFFNESS] ?: 380f,
             appearDamping = preferences[PreferencesKeys.APPEAR_DAMPING] ?: 0.6f,
@@ -438,7 +435,6 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.SPINNING_ALBUM_ART] = newSettings.spinningAlbumArt
             preferences[PreferencesKeys.WAVY_PROGRESS_BAR] = newSettings.wavyProgressBar
             preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] = newSettings.showMediaLyrics
-            preferences[PreferencesKeys.HIDE_ON_LOCK_SCREEN] = newSettings.hideOnLockScreen
             preferences[PreferencesKeys.EXPAND_DAMPING] = newSettings.expandDamping
             preferences[PreferencesKeys.EXPAND_STIFFNESS] = newSettings.expandStiffness
             preferences[PreferencesKeys.APPEAR_DAMPING] = newSettings.appearDamping

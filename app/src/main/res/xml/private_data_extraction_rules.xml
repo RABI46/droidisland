@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="private_notification_history.xml" />
+        <exclude domain="sharedpref" path="droidtools_system_tools_prefs.xml" />
+        <exclude domain="sharedpref" path="droidbar_context_local_v1.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="private_notification_history.xml" />
+        <exclude domain="sharedpref" path="droidtools_system_tools_prefs.xml" />
+        <exclude domain="sharedpref" path="droidbar_context_local_v1.xml" />
+    </device-transfer>
+</data-extraction-rules>

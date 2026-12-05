@@ -130,9 +130,7 @@ private fun InstallationCheckDialog(settings: IslandSettings, onClose: () -> Uni
                 CheckLine(R.string.installation_check_bubble_enabled, settings.isEnabled)
                 CheckLine(R.string.nav_droidbar, settings.droidbarEnabled)
                 CheckLine(R.string.installation_check_bubble_alerts, settings.showNotifications)
-                if (settings.hideOnLockScreen) {
-                    Text(stringResource(R.string.installation_check_lock_screen))
-                }
+                Text(stringResource(R.string.privacy_overlays_hidden_locked))
 
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),

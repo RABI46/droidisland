@@ -115,7 +115,7 @@ data class NotificationHistoryEntry(
 )
 
 data class NotificationFilterConfig(
-    val historyEnabled: Boolean = true,
+    val historyEnabled: Boolean = false,
     val keywordFilterEnabled: Boolean = false,
     val keywords: List<String> = emptyList()
 )
@@ -187,6 +187,7 @@ class SystemToolsManager private constructor(private val context: Context) {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("droidtools_system_tools_prefs", Context.MODE_PRIVATE)
+    private val historyPrefs = context.getSharedPreferences("private_notification_history", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private val _brightnessRoutines = MutableStateFlow<List<BrightnessThemeRoutine>>(emptyList())
@@ -378,15 +379,22 @@ class SystemToolsManager private constructor(private val context: Context) {
         val keywordsJson = prefs.getString(KEY_NOTIF_FILTER_KEYWORDS, null)
         val keywordsList = if (!keywordsJson.isNullOrBlank()) deserializeStringList(keywordsJson) else emptyList()
         _notificationFilterConfig.value = NotificationFilterConfig(
-            historyEnabled = prefs.getBoolean(KEY_NOTIF_HISTORY_ENABLED, true),
+            historyEnabled = prefs.getBoolean(KEY_NOTIF_HISTORY_ENABLED, false),
             keywordFilterEnabled = prefs.getBoolean(KEY_NOTIF_FILTER_ENABLED, false),
             keywords = keywordsList
         )
-        val historyJson = prefs.getString(KEY_NOTIF_HISTORY_JSON, null)
-        if (!historyJson.isNullOrBlank()) {
-            _notificationHistory.value = deserializeNotificationHistory(historyJson)
+        // A previous release enabled history by default. Never import its private contents.
+        if (prefs.contains(KEY_NOTIF_HISTORY_JSON)) prefs.edit().remove(KEY_NOTIF_HISTORY_JSON).apply()
+        val historyJson = historyPrefs.getString(KEY_NOTIF_HISTORY_JSON, null)
+        if (!_notificationFilterConfig.value.historyEnabled) {
+            clearNotificationHistory()
+        } else if (!historyJson.isNullOrBlank()) {
+            val current = deserializeNotificationHistory(historyJson)
                 .filter { it.timestampMs >= System.currentTimeMillis() - HISTORY_MAX_AGE_MS }
                 .take(HISTORY_MAX_ENTRIES)
+            _notificationHistory.value = current
+            if (current.isEmpty()) historyPrefs.edit().remove(KEY_NOTIF_HISTORY_JSON).apply()
+            else historyPrefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(current)).apply()
         }
     }
 
@@ -1266,6 +1274,7 @@ class SystemToolsManager private constructor(private val context: Context) {
             .putBoolean(KEY_NOTIF_FILTER_ENABLED, next.keywordFilterEnabled)
             .putString(KEY_NOTIF_FILTER_KEYWORDS, serializeStringList(next.keywords))
             .apply()
+        if (!next.historyEnabled) clearNotificationHistory()
     }
 
     fun addSpamKeyword(keyword: String) {
@@ -1325,18 +1334,18 @@ class SystemToolsManager private constructor(private val context: Context) {
             .filter { it.timestampMs >= cutoff }
             .take(HISTORY_MAX_ENTRIES)
         _notificationHistory.value = updated
-        prefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
+        historyPrefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
     }
 
     fun clearNotificationHistory() {
         _notificationHistory.value = emptyList()
-        prefs.edit().remove(KEY_NOTIF_HISTORY_JSON).apply()
+        historyPrefs.edit().remove(KEY_NOTIF_HISTORY_JSON).apply()
     }
 
     fun deleteNotificationHistoryItem(id: String) {
         val updated = _notificationHistory.value.filterNot { it.id == id }
         _notificationHistory.value = updated
-        prefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
+        historyPrefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
     }
 
     // =========================================================================
@@ -1581,7 +1590,7 @@ class SystemToolsManager private constructor(private val context: Context) {
         private const val KEY_SHAKE_FLASHLIGHT_SENSITIVITY = "shake_flashlight_sensitivity"
         private const val KEY_SHAKE_FLASHLIGHT_SCREEN_ON = "shake_flashlight_screen_on"
 
-        private const val KEY_NOTIF_HISTORY_ENABLED = "notif_history_enabled"
+        private const val KEY_NOTIF_HISTORY_ENABLED = "notif_history_opt_in_v2"
         private const val KEY_NOTIF_FILTER_ENABLED = "notif_filter_enabled"
         private const val KEY_NOTIF_FILTER_KEYWORDS = "notif_filter_keywords"
         private const val KEY_NOTIF_HISTORY_JSON = "notif_history_json"

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -33,13 +35,19 @@ object LyricsManager {
 
     private val lrcTimestampRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
 
+    fun clear() {
+        _currentTrackKey.value = ""
+        fetchJob?.cancel()
+        fetchJob = null
+        _currentLyrics.value = emptyList()
+        lyricsCache.evictAll()
+    }
+
     fun onTrackChanged(title: String?, artist: String?, durationMs: Long = 0L, embeddedLyrics: String? = null) {
         val cleanTitle = cleanTrackTitle(title ?: "")
         val cleanArtist = cleanArtistName(artist ?: "")
         if (cleanTitle.isBlank() || cleanTitle.equals("No Media Playing", ignoreCase = true) || cleanTitle.equals("Playing Audio", ignoreCase = true)) {
-            _currentTrackKey.value = ""
-            _currentLyrics.value = emptyList()
-            fetchJob?.cancel()
+            clear()
             return
         }
 
@@ -48,6 +56,7 @@ object LyricsManager {
             return
         }
         _currentTrackKey.value = key
+        fetchJob?.cancel()
 
         // 1. Check embedded lyrics from MediaMetadata first if synced
         if (!embeddedLyrics.isNullOrBlank()) {
@@ -71,6 +80,7 @@ object LyricsManager {
         fetchJob?.cancel()
         fetchJob = scope.launch {
             val fetched = fetchSyncedLyricsFromLrclib(cleanTitle, cleanArtist, durationMs)
+            ensureActive()
             lyricsCache.put(key, fetched)
             if (_currentTrackKey.value == key) {
                 _currentLyrics.value = fetched
@@ -122,7 +132,7 @@ object LyricsManager {
             ?.trim() ?: raw.trim()
     }
 
-    private fun fetchSyncedLyricsFromLrclib(title: String, artist: String, durationMs: Long): List<LyricLine> {
+    private suspend fun fetchSyncedLyricsFromLrclib(title: String, artist: String, durationMs: Long): List<LyricLine> {
         // 1. Try exact/get endpoint if artist is available
         if (artist.isNotBlank() && !artist.equals("Unknown Artist", ignoreCase = true)) {
             runCatching {
@@ -140,6 +150,8 @@ object LyricsManager {
             }
         }
 
+        // Never start the fallback after the user opts out or changes tracks.
+        currentCoroutineContext().ensureActive()
         // 2. Fallback to /api/search?q=...
         runCatching {
             val query = if (artist.isNotBlank() && !artist.equals("Unknown Artist", ignoreCase = true)) {

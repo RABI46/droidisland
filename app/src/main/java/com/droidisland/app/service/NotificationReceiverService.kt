@@ -76,6 +76,7 @@ class NotificationReceiverService : NotificationListenerService() {
         serviceScope.launch {
             settingsRepository.settingsFlow.collectLatest {
                 currentSettings = it
+                if (!it.showMediaLyrics) com.droidisland.app.island.LyricsManager.clear()
                 IslandStateManager.dismissMediaOnPause = it.dismissMediaOnPause
                 refreshMedia()
             }
@@ -256,6 +257,7 @@ class NotificationReceiverService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        com.droidisland.app.island.LyricsManager.clear()
         super.onDestroy()
         if (instance === this) {
             instance = null
@@ -562,12 +564,14 @@ class NotificationReceiverService : NotificationListenerService() {
 
         val embeddedLyrics = metadata?.getString("android.media.metadata.LYRICS")
             ?: metadata?.getString("lyrics")
-        com.droidisland.app.island.LyricsManager.onTrackChanged(
-            title = title,
-            artist = artist,
-            durationMs = duration,
-            embeddedLyrics = embeddedLyrics
-        )
+        if (currentSettings.showMediaLyrics) {
+            com.droidisland.app.island.LyricsManager.onTrackChanged(
+                title = title,
+                artist = artist,
+                durationMs = duration,
+                embeddedLyrics = embeddedLyrics
+            )
+        }
 
         IslandStateManager.updateMedia(
             MediaInfo(

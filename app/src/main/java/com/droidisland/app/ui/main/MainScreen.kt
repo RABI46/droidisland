@@ -3699,21 +3699,11 @@ fun GeneralPage(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    SettingsCardItem(position = GroupPosition.TOP, isActive = settings.hideOnLockScreen) {
+                    SettingsCardItem(position = GroupPosition.TOP) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text(stringResource(R.string.behaviour_hide_lock_screen), fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.hideOnLockScreen,
-                                    onCheckedChange = { hide ->
-                                        onUpdateSettings { it.copy(hideOnLockScreen = hide) }
-                                    }
-                                )
-                            }
+                            headlineContent = { Text(stringResource(R.string.privacy_overlays_hidden_locked)) },
+                            leadingContent = { Icon(Icons.Default.Lock, contentDescription = null) },
                         )
                     }
 
@@ -4499,6 +4489,7 @@ fun MediaPlayerCustomizationPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text(stringResource(R.string.option_karaoke_lyrics), fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text(stringResource(R.string.privacy_online_lyrics_detail)) },
                             leadingContent = {
                                 Icon(Icons.Default.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
