@@ -90,23 +90,31 @@ object UpdateVerifier {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun verify(context: Context, apkFile: File, declaredDigest: String?): ApkCheck {
+    fun verify(
+        context: Context,
+        apkFile: File,
+        declaredDigest: String?,
+        expectedPackage: String = context.packageName,
+    ): ApkCheck {
         if (!apkFile.isFile || apkFile.length() == 0L) {
             return ApkCheck.Invalid("Downloaded file is empty")
         }
 
         val expectedDigest = normalizeDigest(declaredDigest)
+        if (declaredDigest != null && expectedDigest == null) {
+            return ApkCheck.Invalid("Invalid published APK checksum")
+        }
         if (expectedDigest != null && sha256(apkFile) != expectedDigest) {
             return ApkCheck.Invalid("Checksum does not match the published digest")
         }
 
-        val installed = installedPackage(context)
+        val installed = installedPackage(context, expectedPackage)
             ?: return ApkCheck.Invalid("Cannot read the installed package")
         val archive = archivePackage(context, apkFile)
             ?: return ApkCheck.Invalid("Downloaded file is not a valid APK")
 
-        if (archive.packageName != context.packageName) {
-            return ApkCheck.Invalid("APK belongs to ${archive.packageName}, not ${context.packageName}")
+        if (archive.packageName != expectedPackage) {
+            return ApkCheck.Invalid("APK belongs to ${archive.packageName}, not $expectedPackage")
         }
 
         if (archive.longVersionCode <= installed.longVersionCode) {
@@ -125,15 +133,15 @@ object UpdateVerifier {
         return ApkCheck.Valid
     }
 
-    private fun installedPackage(context: Context): PackageInfo? = runCatching {
+    private fun installedPackage(context: Context, packageName: String): PackageInfo? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.packageManager.getPackageInfo(
-                context.packageName,
+                packageName,
                 PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
             )
         } else {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            context.packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         }
     }.getOrNull()
 

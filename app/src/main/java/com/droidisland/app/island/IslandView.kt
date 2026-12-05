@@ -896,7 +896,7 @@ fun IslandOverlayRoot(
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val serviceDisplayRotation by IslandStateManager.displayRotation.collectAsState()
-    val allowInOrientation = settings.isEnabled && (settings.showInLandscape || !isLandscape || isExpanded) && (!settings.hideOnLockScreen || !isDeviceLocked)
+    val allowInOrientation = settings.isEnabled && (settings.showInLandscape || !isLandscape || isExpanded) && !isDeviceLocked
 
     if (!allowInOrientation || !settings.isEnabled) {
         return@CompositionLocalProvider
@@ -4676,7 +4676,7 @@ fun ExpandedCardContent(
     scale: Float = 1.0f,
     spinningAlbumArt: Boolean = false,
     wavyProgressBar: Boolean = true,
-    showMediaLyrics: Boolean = true,
+    showMediaLyrics: Boolean = false,
     notificationMaxLines: Int = 2,
     charging: IslandStateManager.ChargingInfo? = null,
     designLanguage: DesignLanguage = DesignLanguage.DROIDBUBBLE,
@@ -5121,7 +5121,7 @@ fun ExpandedMediaView(
     scale: Float = 1.0f,
     spinningAlbumArt: Boolean = false,
     wavyProgressBar: Boolean = true,
-    showMediaLyrics: Boolean = true,
+    showMediaLyrics: Boolean = false,
     designLanguage: DesignLanguage = DesignLanguage.DROIDBUBBLE,
     mediaControlAlignment: String = "CENTER",
     mediaLayersOrder: List<String> = DEFAULT_MEDIA_LAYERS,
@@ -5140,16 +5140,6 @@ fun ExpandedMediaView(
 
     var livePosition by remember(media?.packageName, media?.title) {
         mutableLongStateOf(media?.computeCurrentPosition() ?: 0L)
-    }
-
-    LaunchedEffect(media?.title, media?.artist, media?.durationMs) {
-        if (media != null && media.title.isNotBlank()) {
-            LyricsManager.onTrackChanged(
-                title = media.title,
-                artist = media.artist,
-                durationMs = media.durationMs
-            )
-        }
     }
 
     LaunchedEffect(media?.isPlaying, media?.positionMs, media?.lastPositionUpdateTimeMs, isSeeking, isSeekPending) {

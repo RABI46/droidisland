@@ -7,11 +7,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -271,66 +272,33 @@ object UpdateManager {
         onProgress: (Float) -> Unit
     ): File? = withContext(Dispatchers.IO) {
         lastDownloadError = null
+        var output: File? = null
+        var keep = false
         try {
-            var targetUrl = release.downloadUrl
-            var connection: HttpURLConnection? = null
-            var redirectCount = 0
-
-            while (redirectCount < 8) {
-                val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", DEFAULT_USER_AGENT)
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                }
-
-                val code = conn.responseCode
-                if (code in 301..308) {
-                    val location = conn.getHeaderField("Location") ?: break
-                    conn.disconnect()
-                    targetUrl = location
-                    redirectCount++
-                } else if (code in 200..299) {
-                    connection = conn
-                    break
-                } else {
-                    conn.disconnect()
-                    break
-                }
+            require(TrustedApkDownload.isReleaseUrl(release.downloadUrl, "RABI46", "droidisland")) {
+                "Untrusted DroidIsland release URL"
             }
-
-            val actualConn = connection ?: return@withContext null
-            val totalBytes = actualConn.contentLengthLong.coerceAtLeast(1L)
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val outputFile = File(updatesDir, "Droidisland-update.apk")
-            if (outputFile.exists()) outputFile.delete()
-
-            actualConn.inputStream.use { input ->
-                FileOutputStream(outputFile).use { output ->
-                    val buffer = ByteArray(8192)
-                    var bytesRead: Int
-                    var totalDownloaded = 0L
-
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        output.write(buffer, 0, bytesRead)
-                        totalDownloaded += bytesRead
-                        onProgress((totalDownloaded.toFloat() / totalBytes).coerceIn(0f, 1f))
-                    }
-                }
+            val directory = File(context.cacheDir, "updates").apply { mkdirs() }
+            val file = File.createTempFile("Droidisland-", ".apk", directory)
+            output = file
+            TrustedApkDownload.download(release.downloadUrl, file, release.apkSize) {
+                coroutineContext.ensureActive()
+                onProgress(it)
             }
-
-            when (val check = UpdateVerifier.verify(context, outputFile, release.apkDigest)) {
-                is ApkCheck.Valid -> outputFile
+            when (val check = UpdateVerifier.verify(context, file, release.apkDigest)) {
+                is ApkCheck.Valid -> file.also { keep = true }
                 is ApkCheck.Invalid -> {
                     lastDownloadError = check.reason
-                    outputFile.delete()
                     null
                 }
             }
-        } catch (e: Exception) {
-            lastDownloadError = e.message
-            e.printStackTrace()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            lastDownloadError = failure.message
             null
+        } finally {
+            if (!keep) output?.delete()
         }
     }
 

@@ -20,6 +20,9 @@ class IslandAccessibilityService : AccessibilityService() {
         var instance: IslandAccessibilityService? = null
             private set
 
+        private val _foregroundPackage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        internal val foregroundPackage = _foregroundPackage.asStateFlow()
+
         fun openNotificationShade(): Boolean {
             return instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) ?: false
         }
@@ -53,6 +56,7 @@ class IslandAccessibilityService : AccessibilityService() {
             val pkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
                 ?: event.packageName?.toString()
                 ?: return
+            _foregroundPackage.value = pkg.takeUnless { km?.isKeyguardLocked == true }
             if (pkg == IslandStateManager.dismissedMediaPackage) {
                 IslandStateManager.unDismissMedia(pkg)
             }
@@ -82,6 +86,7 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         super.onDestroy()
         instance = null
+        _foregroundPackage.value = null
         _isConnected.value = false
         IslandOverlayService.onAccessibilityServiceChanged(null)
     }

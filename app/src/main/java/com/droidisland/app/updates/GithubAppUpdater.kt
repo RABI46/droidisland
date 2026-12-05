@@ -73,8 +73,12 @@ import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.File
-import java.io.FileOutputStream
 import java.io.StringReader
+import com.droidisland.app.util.ApkCheck
+import com.droidisland.app.util.TrustedApkDownload
+import com.droidisland.app.util.UpdateVerifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.roundToInt
@@ -637,12 +641,14 @@ class GithubAppsRepository private constructor(context: Context) {
         return com.droidisland.app.util.UpdateManager.isNewerVersion(latestVersion, installedVersion)
     }
 
+    private data class PendingInstall(val apk: File, val expectedPackage: String)
+
     @Volatile
-    private var pendingApkFileToInstall: File? = null
+    private var pendingApkFileToInstall: PendingInstall? = null
 
     fun resumePendingInstallIfPermitted(): Boolean {
         val pending = pendingApkFileToInstall ?: return false
-        if (!pending.exists()) {
+        if (!pending.apk.isFile) {
             pendingApkFileToInstall = null
             return false
         }
@@ -650,107 +656,60 @@ class GithubAppsRepository private constructor(context: Context) {
             return false
         }
         pendingApkFileToInstall = null
-        launchPackageInstaller(pending)
-        return true
+        return runCatching { launchPackageInstaller(pending); true }.getOrDefault(false)
+    }
+
+    fun openReleasePage(app: TrackedGithubApp): Boolean {
+        val validPart = Regex("[A-Za-z0-9._-]+")
+        if (!validPart.matches(app.owner) || !validPart.matches(app.repo)) return false
+        return runCatching {
+            val url = Uri.Builder().scheme("https").authority("github.com")
+                .appendPath(app.owner).appendPath(app.repo).appendPath("releases").build()
+            appContext.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
     }
 
     suspend fun downloadAndInstallApk(
         app: TrackedGithubApp,
         onProgress: (Float) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        if (app.apkDownloadUrl.isBlank()) return@withContext false
-        var connection: HttpURLConnection? = null
+        // For a new app there is no installed signing identity to compare with.
+        val expected = detectInstalledPackage(app)?.first ?: return@withContext false
+        var output: File? = null
+        var keep = false
         try {
-            val updatesDir = File(appContext.cacheDir, "github_apks").apply { mkdirs() }
-            val safeName = app.apkFileName.ifBlank { "${app.repo}-${app.latestVersion}.apk" }
-                .replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val targetFile = File(updatesDir, safeName)
-            if (targetFile.exists()) targetFile.delete()
-
-            var currentUrl = app.apkDownloadUrl
-            var redirects = 0
-            while (redirects < 6) {
-                val url = URL(currentUrl)
-                connection = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    instanceFollowRedirects = true
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                    setRequestProperty("User-Agent", "Droidisland-GitHubUpdater")
-                }
-                val code = connection.responseCode
-                if (code in 301..308) {
-                    val loc = connection.getHeaderField("Location") ?: break
-                    connection.disconnect()
-                    currentUrl = loc
-                    redirects++
-                } else {
-                    break
-                }
+            require(TrustedApkDownload.isReleaseUrl(app.apkDownloadUrl, app.owner, app.repo))
+            val folder = File(appContext.cacheDir, "github_apks").apply { mkdirs() }
+            val file = File.createTempFile("verified-", ".apk", folder)
+            output = file
+            TrustedApkDownload.download(app.apkDownloadUrl, file, app.apkSizeBytes) {
+                coroutineContext.ensureActive()
+                onProgress(it)
             }
-
-            if (connection?.responseCode != HttpURLConnection.HTTP_OK) return@withContext false
-            val totalLength = connection?.contentLengthLong?.takeIf { it > 0 } ?: app.apkSizeBytes
-
-            connection?.inputStream?.use { input ->
-                FileOutputStream(targetFile).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    var downloaded = 0L
-                    var read: Int
-                    while (input.read(buffer).also { read = it } != -1) {
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        if (totalLength > 0) {
-                            onProgress((downloaded.toFloat() / totalLength.toFloat()).coerceIn(0f, 1f))
-                        }
-                    }
-                    output.flush()
-                }
+            if (UpdateVerifier.verify(appContext, file, null, expected) !is ApkCheck.Valid) {
+                return@withContext false
             }
-
-            // Inspect downloaded APK archive to learn exact packageName and app label!
-            var archiveLabel: String? = null
-            val archivePkg = runCatching {
-                val pm = appContext.packageManager
-                val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageArchiveInfo(targetFile.absolutePath, PackageManager.PackageInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getPackageArchiveInfo(targetFile.absolutePath, 0)
-                }
-                archiveInfo?.applicationInfo?.let { appInfo ->
-                    appInfo.sourceDir = targetFile.absolutePath
-                    appInfo.publicSourceDir = targetFile.absolutePath
-                    archiveLabel = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrNull()
-                }
-                archiveInfo?.packageName
-            }.getOrNull()
-
-            if (!archivePkg.isNullOrBlank()) {
-                val newDisplayName = if (app.displayName.equals(app.repo, ignoreCase = true) && !archiveLabel.isNullOrBlank()) {
-                    archiveLabel!!
-                } else {
-                    app.displayName
-                }
-                if (archivePkg != app.detectedPackageName || newDisplayName != app.displayName) {
-                    addOrUpdateApp(app.copy(detectedPackageName = archivePkg, displayName = newDisplayName))
-                }
-            }
-
-            withContext(Dispatchers.Main) {
-                launchPackageInstaller(targetFile)
-            }
+            withContext(Dispatchers.Main) { launchPackageInstaller(PendingInstall(file, expected)) }
+            keep = true
             true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             false
         } finally {
-            connection?.disconnect()
+            if (!keep) output?.delete()
         }
     }
 
-    private fun launchPackageInstaller(apkFile: File) {
+    private fun launchPackageInstaller(pending: PendingInstall) {
+        val apkFile = pending.apk
+        if (UpdateVerifier.verify(appContext, apkFile, null, pending.expectedPackage) !is ApkCheck.Valid) {
+            apkFile.delete()
+            error("APK does not match the installed app")
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appContext.packageManager.canRequestPackageInstalls()) {
-            pendingApkFileToInstall = apkFile
+            pendingApkFileToInstall = pending
             val permIntent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${appContext.packageName}")
@@ -1153,25 +1112,10 @@ fun GithubUpdatesTabContent(
                                                     )
                                                 }
                                             } else if (!isInstalled) {
-                                                // Explicitly show a download icon to the right if the GitHub app isn't detected on the phone!
-                                                FilledTonalIconButton(
-                                                    onClick = {
-                                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                        downloadingProgressMap[app.id] = 0.01f
-                                                        coroutineScope.launch {
-                                                            val ok = repo.downloadAndInstallApk(app) { p ->
-                                                                downloadingProgressMap[app.id] = p
-                                                            }
-                                                            downloadingProgressMap.remove(app.id)
-                                                            if (!ok) {
-                                                                Toast.makeText(context, "Failed to download APK", Toast.LENGTH_SHORT).show()
-                                                            }
-                                                        }
-                                                    }
-                                                ) {
+                                                FilledTonalIconButton(onClick = { repo.openReleasePage(app) }) {
                                                     Icon(
-                                                        imageVector = Icons.Default.Download,
-                                                        contentDescription = "Download APK",
+                                                        imageVector = Icons.Default.OpenInNew,
+                                                        contentDescription = "First install from GitHub",
                                                         tint = MaterialTheme.colorScheme.primary
                                                     )
                                                 }
@@ -1600,7 +1544,11 @@ fun GithubUpdatesTabContent(
                     }
 
                     Button(
-                        onClick = {
+                        onClick = action@{
+                            if (!isInstalled) {
+                                repo.openReleasePage(currentApp)
+                                return@action
+                            }
                             downloadingProgressMap[currentApp.id] = 0.01f
                             coroutineScope.launch {
                                 val ok = repo.downloadAndInstallApk(currentApp) { p ->
@@ -1612,7 +1560,7 @@ fun GithubUpdatesTabContent(
                                 }
                             }
                         },
-                        enabled = downloadProgress == null && currentApp.apkDownloadUrl.isNotBlank(),
+                        enabled = downloadProgress == null && (!isInstalled || (hasUpdate && currentApp.apkDownloadUrl.isNotBlank())),
                         modifier = Modifier.weight(1.4f),
                         shape = RoundedCornerShape(14.dp)
                     ) {
@@ -1620,9 +1568,9 @@ fun GithubUpdatesTabContent(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             when {
-                                !isInstalled -> "Download APK"
+                                !isInstalled -> "Open GitHub"
                                 hasUpdate -> "Install Update"
-                                else -> "Reinstall APK"
+                                else -> "Up to date"
                             },
                             fontWeight = FontWeight.Bold
                         )

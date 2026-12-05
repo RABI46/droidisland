@@ -23,7 +23,7 @@ Package id is `com.droidisland.app`.
 No analytics, no crash reporting, no accounts. The app makes network requests only for:
 
 - GitHub (`api.github.com`, `github.com`) — release checks and APK downloads
-- `lrclib.net` — lyrics for the now-playing card (track title and artist)
+- `lrclib.net` — optional lyrics for the now-playing card (track title, artist and duration)
 - `open-meteo.com` — weather widget (a city name, or approximate coordinates from the timezone)
 
 ## Build
@@ -47,7 +47,11 @@ keyAlias=droidisland
 keyPassword=…
 ```
 
-Both the keystore and the properties file are git-ignored. Without them the release build falls back to the debug key so a fresh clone still produces an installable APK — an APK built that way must never be published, because anyone can forge an update with the debug key.
+Both the keystore and the properties file are git-ignored. A release build fails
+if the original release key is unavailable or its certificate differs from
+the one used for the published 1.2 APK. Use `assembleDebug` for local work
+without publication credentials. See [the 1.3 signing and release checklist](docs/release-1.3.md).
+
 
 ## Update integrity
 

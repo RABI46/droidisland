@@ -22,6 +22,13 @@ data class PermissionItem(
 
 object PermissionHelper {
 
+    const val BATTERY_OPTIMIZATION_ID = "battery_optimization"
+
+    /** Open the app's Android settings instead of requesting a direct Doze exemption. */
+    fun appBatterySettingsIntent(context: Context): Intent =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+
+
     fun isOverlayGranted(context: Context): Boolean {
         return Settings.canDrawOverlays(context)
     }
@@ -124,16 +131,11 @@ object PermissionHelper {
         if (!isBatteryOptimizationIgnored(context)) {
             list.add(
                 PermissionItem(
-                    id = "battery_optimization",
+                    id = BATTERY_OPTIMIZATION_ID,
                     title = context.getString(R.string.permission_battery_title),
                     description = context.getString(R.string.permission_battery_desc),
                     isGranted = false,
-                    createIntent = { ctx ->
-                        Intent(
-                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                            Uri.parse("package:${ctx.packageName}")
-                        )
-                    }
+                    createIntent = ::appBatterySettingsIntent
                 )
             )
         }

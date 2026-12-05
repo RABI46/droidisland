@@ -381,8 +381,8 @@
     <string name="permission_media_desc">Nécessaire pour afficher la lecture en cours et les alertes de notifications entrantes</string>
     <string name="permission_post_title">Publier des notifications</string>
     <string name="permission_post_desc">Nécessaire pour les indicateurs de service au premier plan sous Android 13+</string>
-    <string name="permission_battery_title">Batterie sans restriction</string>
-    <string name="permission_battery_desc">Empêche Android d\'arrêter le service de l\'îlot en veille en arrière-plan</string>
+    <string name="permission_battery_title">Batterie (facultatif)</string>
+    <string name="permission_battery_desc">Dans les réglages Android, ouvre Batterie et autorise l’utilisation en arrière-plan si l’îlot s’arrête.</string>
     <string name="permission_accessibility_title">Priorité tactile sur la barre d\'état</string>
     <string name="permission_accessibility_desc">Nécessaire pour placer l\'îlot au-dessus de la barre d\'état afin que les appuis ne soient jamais bloqués dans les autres applications</string>
     <string name="cd_open_visuals">Ouvrir l\'apparence</string>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installation_check_title">Test my setup</string>
+    <string name="installation_check_summary">Check permissions and try a sample alert</string>
+    <string name="installation_check_bubble_enabled">Bubble enabled</string>
+    <string name="installation_check_bubble_alerts">Alerts in the bubble</string>
+    <string name="installation_check_lock_screen">The bubble is set to hide on the lock screen.</string>
+    <string name="installation_check_hide_preview">Hide preview</string>
+    <string name="installation_check_preview">Preview the bubble</string>
+    <string name="installation_check_sample_title">DroidIsland test</string>
+    <string name="installation_check_preview_note">This is a fictional example in the app, not an overlay test.</string>
+    <string name="installation_check_post_sample">Post an Android test notification</string>
+    <string name="installation_check_channel_blocked">The test notification channel is blocked.</string>
+    <string name="installation_check_post_blocked">Android notifications for DroidIsland are disabled.</string>
+    <string name="installation_check_open_settings">Open notification settings</string>
+    <string name="installation_check_settings_failed">Could not open Android settings.</string>
+    <string name="installation_check_channel">Installation check</string>
+    <string name="installation_check_sample_body">Local test only. No real message was read.</string>
+    <string name="installation_check_post_requested">Android was asked to post the notification. Check the notification shade. Silent mode or lock-screen settings may still hide the alert.</string>
+    <string name="installation_check_post_failed">The test notification could not be posted. Check notification settings.</string>
+    <string name="installation_check_state">%1$s: %2$s</string>
+    <string name="installation_check_on">On</string>
+    <string name="installation_check_off">Off</string>
+    <string name="installation_check_open_permission">Open Android settings</string>
+</resources>

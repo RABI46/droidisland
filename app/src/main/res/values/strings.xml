@@ -380,8 +380,8 @@
     <string name="permission_media_desc">Required to display active media playback and incoming notification alerts</string>
     <string name="permission_post_title">Post Notifications</string>
     <string name="permission_post_desc">Required for foreground service indicators on Android 13+</string>
-    <string name="permission_battery_title">Battery Unrestricted</string>
-    <string name="permission_battery_desc">Prevents Android from killing the Island service during background standby</string>
+    <string name="permission_battery_title">Battery (optional)</string>
+    <string name="permission_battery_desc">In Android settings, open Battery and allow background usage if the Island stops.</string>
     <string name="permission_accessibility_title">Status Bar Touch Override</string>
     <string name="permission_accessibility_desc">Required to elevate the Island above the status bar so taps are never blocked when using other apps</string>
     <string name="cd_open_visuals">Open Visuals</string>

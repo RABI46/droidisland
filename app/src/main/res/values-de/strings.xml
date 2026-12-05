@@ -379,8 +379,8 @@
     <string name="permission_media_desc">Erforderlich, um aktive Medienwiedergabe und Benachrichtigungen anzuzeigen</string>
     <string name="permission_post_title">Benachrichtigungen posten</string>
     <string name="permission_post_desc">Erforderlich für Vordergrunddienst-Anzeigen ab Android 13</string>
-    <string name="permission_battery_title">Akku ohne Einschränkungen</string>
-    <string name="permission_battery_desc">Verhindert, dass Android den Inselservice im Hintergrund beendet</string>
+    <string name="permission_battery_title">Akku (optional)</string>
+    <string name="permission_battery_desc">Öffne in den Android-Einstellungen den Akku und erlaube die Hintergrundnutzung, falls die Insel anhält.</string>
     <string name="permission_accessibility_title">Berührungssteuerung der Statusleiste</string>
     <string name="permission_accessibility_desc">Erforderlich, um die Insel über die Statusleiste zu heben, damit Taps nicht blockiert werden</string>
     <string name="cd_open_visuals">Darstellung öffnen</string>

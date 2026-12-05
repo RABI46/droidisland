@@ -379,8 +379,8 @@
     <string name="permission_media_desc">Necessario per mostrare la riproduzione attiva e gli avvisi delle notifiche</string>
     <string name="permission_post_title">Pubblica notifiche</string>
     <string name="permission_post_desc">Necessario per gli indicatori dei servizi in primo piano su Android 13+</string>
-    <string name="permission_battery_title">Batteria senza restrizioni</string>
-    <string name="permission_battery_desc">Impedisce ad Android di terminare il servizio isola in background</string>
+    <string name="permission_battery_title">Batteria (facoltativo)</string>
+    <string name="permission_battery_desc">Nelle impostazioni di Android, apri Batteria e consenti l’utilizzo in background se l’isola si interrompe.</string>
     <string name="permission_accessibility_title">Controllo touch della barra di stato</string>
     <string name="permission_accessibility_desc">Necessario per portare l\'isola sopra la barra di stato e non bloccare i tocchi</string>
     <string name="cd_open_visuals">Apri aspetto</string>
