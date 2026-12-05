@@ -379,8 +379,8 @@
     <string name="permission_media_desc">Necesario para mostrar la reproducción activa y las alertas de notificaciones</string>
     <string name="permission_post_title">Publicar notificaciones</string>
     <string name="permission_post_desc">Necesario para los indicadores de servicio en primer plano en Android 13+</string>
-    <string name="permission_battery_title">Batería sin restricciones</string>
-    <string name="permission_battery_desc">Evita que Android cierre el servicio de la isla en segundo plano</string>
+    <string name="permission_battery_title">Batería (opcional)</string>
+    <string name="permission_battery_desc">En los ajustes de Android, abre Batería y permite el uso en segundo plano si la isla se detiene.</string>
     <string name="permission_accessibility_title">Control táctil de la barra de estado</string>
     <string name="permission_accessibility_desc">Necesario para elevar la isla sobre la barra de estado y que los toques no se bloqueen</string>
     <string name="cd_open_visuals">Abrir aspecto visual</string>
