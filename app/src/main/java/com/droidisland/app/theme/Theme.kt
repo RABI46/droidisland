@@ -48,8 +48,8 @@ private val AppShapes = Shapes(
 @Composable
 fun DroidislandTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
-  // Dynamic color is available on Android 12+
-  dynamicColor: Boolean = true,
+  // Use the notebook palette by default, regardless of the wallpaper.
+  dynamicColor: Boolean = false,
   fontFamily: androidx.compose.ui.text.font.FontFamily = GoogleSansFlex,
   content: @Composable () -> Unit,
 ) {

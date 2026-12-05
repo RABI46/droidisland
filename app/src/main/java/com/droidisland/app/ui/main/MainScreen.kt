@@ -31,7 +31,6 @@ import com.droidisland.app.island.M3Cookie6Shape
 import com.droidisland.app.island.M3CookieShape
 import com.droidisland.app.island.M3FlowerShape
 import com.droidisland.app.island.M3SquircleShape
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Smartphone
@@ -40,7 +39,6 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
@@ -96,6 +94,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,7 +116,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.AirplanemodeActive
@@ -750,6 +749,15 @@ fun MainScreen(
                                             letterSpacing = if (smoothProgress > 0.05f) (0.5.sp * smoothProgress) else 0.sp
                                         )
                                     }
+                                    if (smoothProgress > 0.1f) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.doodle_rule),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(width = 82.dp, height = (smoothProgress * 8f).dp)
+                                                .alpha(smoothProgress)
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.height((smoothProgress * 4f).dp))
                                     Column(
                                         modifier = Modifier
@@ -795,7 +803,7 @@ fun MainScreen(
                                         }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.FavoriteBorder,
+                                        painter = painterResource(R.drawable.doodle_heart),
                                         contentDescription = stringResource(R.string.about_support_button)
                                     )
                                 }
@@ -2375,6 +2383,22 @@ private const val PROGRESSIVE_BOTTOM_BLUR_AGSL = """
     }
 """
 
+// Keep system arrows and specialised glyphs; redraw only recognisable everyday icons.
+@Composable
+private fun notebookPainter(icon: androidx.compose.ui.graphics.vector.ImageVector): Painter {
+    val drawable = when (icon) {
+        Icons.Default.Settings, Icons.Default.Tune -> R.drawable.doodle_tools
+        Icons.Default.Smartphone -> R.drawable.doodle_phone
+        Icons.Default.CloudDownload -> R.drawable.doodle_download
+        Icons.Default.Widgets -> R.drawable.doodle_bubble
+        Icons.Default.VerticalSplit -> R.drawable.doodle_side
+        Icons.Default.Bolt -> R.drawable.doodle_bolt
+        Icons.Default.Notifications, Icons.Default.NotificationsActive -> R.drawable.doodle_bell
+        else -> null
+    }
+    return if (drawable != null) painterResource(drawable) else rememberVectorPainter(icon)
+}
+
 @Composable
 fun CookieIconBox(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -2383,7 +2407,7 @@ fun CookieIconBox(
     modifier: Modifier = Modifier
 ) {
     CookieIconBox(
-        painter = rememberVectorPainter(icon),
+        painter = notebookPainter(icon),
         contentDescription = contentDescription,
         isChecked = isChecked,
         modifier = modifier
@@ -2397,17 +2421,8 @@ fun CookieIconBox(
     isChecked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val isDark = isSystemInDarkTheme()
-    val containerColor = lerp(
-        MaterialTheme.colorScheme.primaryContainer,
-        Color.Black,
-        if (isDark) 0.48f else 0.18f
-    )
-    val iconTint = if (isDark) {
-        lerp(MaterialTheme.colorScheme.primary, Color.White, 0.22f)
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    }
+    val containerColor = MaterialTheme.colorScheme.primaryContainer
+    val iconTint = MaterialTheme.colorScheme.onPrimaryContainer
     val cookieRotation by animateFloatAsState(
         targetValue = if (isChecked) 45f else 0f,
         animationSpec = spring(
@@ -2442,24 +2457,24 @@ fun ShortFloatingBottomNav(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Very light colored background that matches the system accent
-    val veryLightBarBg = lerp(Color(0xFFFAFAFC), MaterialTheme.colorScheme.primaryContainer, 0.16f)
-    val veryLightBorder = lerp(Color(0xFFE4E4E9), MaterialTheme.colorScheme.primary, 0.14f)
-    // Dark circle for the selected tab, with a light icon inside
-    val selectedCircleBg = lerp(Color(0xFF18181B), MaterialTheme.colorScheme.primary, 0.16f)
-    val selectedIconLight = lerp(Color(0xFFFAFAFC), MaterialTheme.colorScheme.primaryContainer, 0.22f)
-    val unselectedIconDark = lerp(Color(0xFF52525B), MaterialTheme.colorScheme.onSurface, 0.18f)
+    val colors = MaterialTheme.colorScheme
+    val barBackground = colors.surfaceContainerHigh
+    val barBorder = colors.outlineVariant
+    val selectedBackground = colors.primary
+    val selectedForeground = colors.onPrimary
+    val unselectedForeground = colors.onSurfaceVariant
 
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = veryLightBarBg,
+        color = barBackground,
         tonalElevation = 0.dp,
         shadowElevation = 12.dp,
-        border = BorderStroke(1.dp, veryLightBorder)
+        border = BorderStroke(1.dp, barBorder)
     ) {
         Row(
             modifier = Modifier
+                .selectableGroup()
                 .padding(horizontal = 7.dp, vertical = 6.dp)
                 .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2473,11 +2488,11 @@ fun ShortFloatingBottomNav(
             tabs.forEach { (idx, icon, label) ->
                 val isSelected = selectedTab == idx
                 val itemBg by animateColorAsState(
-                    targetValue = if (isSelected) selectedCircleBg else Color.Transparent,
+                    targetValue = if (isSelected) selectedBackground else Color.Transparent,
                     label = "floatingNavBg"
                 )
                 val itemFg by animateColorAsState(
-                    targetValue = if (isSelected) selectedIconLight else unselectedIconDark,
+                    targetValue = if (isSelected) selectedForeground else unselectedForeground,
                     label = "floatingNavFg"
                 )
                 val hPad by animateDpAsState(
@@ -2487,22 +2502,24 @@ fun ShortFloatingBottomNav(
                 )
                 Surface(
                     modifier = Modifier
-                        .height(46.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
-                        .clickable { onSelectTab(idx) },
+                        .selectable(selected = isSelected, role = androidx.compose.ui.semantics.Role.Tab) {
+                            onSelectTab(idx)
+                        },
                     shape = CircleShape,
                     color = itemBg,
                     contentColor = itemFg
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(46.dp)
+                            .height(48.dp)
                             .padding(horizontal = hPad),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = icon,
+                            painter = notebookPainter(icon),
                             contentDescription = label,
                             tint = itemFg,
                             modifier = Modifier.size(22.dp)
@@ -2569,7 +2586,7 @@ fun SectionHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = icon,
+                        painter = notebookPainter(icon),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(16.dp)
