@@ -4700,6 +4700,8 @@ fun DroidbarPage(
                 }
             }
 
+            item { com.droidisland.app.droidbar.ContextBarSettingsEntry() }
+
             // CHEVRON TAB TO CONFIGURE APPS
             item {
                 SettingsCardItem(position = GroupPosition.SINGLE) {

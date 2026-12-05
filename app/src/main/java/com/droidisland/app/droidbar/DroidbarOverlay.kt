@@ -165,6 +165,12 @@ fun DroidbarOverlay(
     var isExpanded by remember { mutableStateOf(false) }
     var isWindowExpanded by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<BarAppInfo>>(emptyList()) }
+    val foregroundApp by IslandAccessibilityService.foregroundPackage.collectAsState()
+    val contextRules by remember(context) { ContextBarStore.get(context) }.rules.collectAsState()
+    val contextGroup = contextRules.groupFor(foregroundApp)?.takeUnless { it == BarGroup.HIDDEN }
+    var preferNormalBar by remember(foregroundApp) { mutableStateOf(false) }
+    val contextTools = contextGroup?.takeUnless { preferNormalBar }?.let(contextRules::tilesFor)
+    val contextSwitchCount = if (contextGroup == null) 0 else 1
 
     val tasksRepo = remember { TasksRepository.getInstance(context) }
     val allShortcuts by tasksRepo.shortcuts.collectAsState()
@@ -261,8 +267,8 @@ fun DroidbarOverlay(
         }
     }
 
-    LaunchedEffect(settings.droidbarUseMostUsedApps, settings.droidbarCustomApps) {
-        apps = loadApps()
+    LaunchedEffect(settings.droidbarUseMostUsedApps, settings.droidbarCustomApps, contextTools == null) {
+        if (contextTools == null) apps = loadApps()
     }
 
     // Animate expand and collapse smoothly with single Animatable
@@ -270,7 +276,7 @@ fun DroidbarOverlay(
         if (isExpanded) {
             isWindowExpanded = true
             onExpandChanged(true)
-            launch {
+            if (contextTools == null) launch {
                 val refreshed = loadApps()
                 if (refreshed.isNotEmpty()) {
                     apps = refreshed
@@ -304,7 +310,7 @@ fun DroidbarOverlay(
         else -> "LIST"
     }
 
-    val controlCount = (if (settings.droidbarShowFlashlight) 1 else 0) +
+    val normalControlCount = (if (settings.droidbarShowFlashlight) 1 else 0) +
             (if (settings.droidbarShowRingMode) 1 else 0) +
             (if (settings.droidbarShowScreenshot) 1 else 0) +
             (if (settings.droidbarShowWifi) 1 else 0) +
@@ -318,10 +324,11 @@ fun DroidbarOverlay(
             (if (settings.droidbarShowAirplaneMode) 1 else 0) +
             (if (settings.droidbarShowBluetooth) 1 else 0)
 
+    val controlCount = (contextTools?.size ?: normalControlCount) + contextSwitchCount
     val hasControls = controlCount > 0
-    val shortcutCount = droidbarShortcuts.size
+    val shortcutCount = if (contextTools == null) droidbarShortcuts.size else 0
     val hasShortcuts = shortcutCount > 0
-    val appCount = apps.size
+    val appCount = if (contextTools == null) apps.size else 0
     val hasApps = appCount > 0
     val dividerCount = (if (hasControls && (hasShortcuts || hasApps)) 1 else 0) +
             (if (hasShortcuts && hasApps) 1 else 0)
@@ -869,7 +876,58 @@ fun DroidbarOverlay(
                         }
                     }
 
-                    val shortcutTiles: List<@Composable () -> Unit> = droidbarShortcuts.map { shortcut ->
+                    if (contextTools != null) {
+                        controlTiles.clear()
+                        contextTools.forEach { tool ->
+                            controlTiles.add {
+                                val (bounce, press) = rememberBounceScale()
+                                DroidbarControlTile(
+                                    icon = if (tool == BarTool.PLAY_PAUSE && isMediaPlaying) Icons.Default.Pause else tool.icon,
+                                    contentDescription = stringResource(tool.label),
+                                    isActive = tool == BarTool.TORCH && isFlashlightOn ||
+                                        tool == BarTool.PLAY_PAUSE && isMediaPlaying,
+                                    shape = elementShape,
+                                    bounceScale = bounce,
+                                    onClick = {
+                                        press()
+                                        performTapHaptic()
+                                        when (tool) {
+                                            BarTool.TORCH, BarTool.PLAY_PAUSE, BarTool.NEXT_TRACK, BarTool.VOLUME ->
+                                                runContextBarTool(context, tool)
+                                            else -> {
+                                                isExpanded = false
+                                                coroutineScope.launch {
+                                                    delay(280L)
+                                                    runContextBarTool(context, tool)
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (contextGroup != null) {
+                        controlTiles.add {
+                            val (bounce, press) = rememberBounceScale()
+                            DroidbarControlTile(
+                                icon = Icons.Default.Apps,
+                                contentDescription = stringResource(
+                                    if (preferNormalBar) R.string.contextbar_return else R.string.contextbar_normal,
+                                ),
+                                isActive = false,
+                                shape = elementShape,
+                                bounceScale = bounce,
+                                onClick = {
+                                    press()
+                                    performTapHaptic()
+                                    preferNormalBar = !preferNormalBar
+                                },
+                            )
+                        }
+                    }
+
+                    val shortcutTiles: List<@Composable () -> Unit> = (if (contextTools == null) droidbarShortcuts else emptyList()).map { shortcut ->
                         {
                             DroidbarShortcutItem(
                                 shortcut = shortcut,
@@ -883,7 +941,7 @@ fun DroidbarOverlay(
                         }
                     }
 
-                    val appTiles: List<@Composable () -> Unit> = apps.map { app ->
+                    val appTiles: List<@Composable () -> Unit> = (if (contextTools == null) apps else emptyList()).map { app ->
                         {
                             DroidbarAppItem(
                                 app = app,
@@ -1178,7 +1236,7 @@ fun rememberBounceScale(): Pair<Float, () -> Unit> {
     return Pair(scale.value, trigger)
 }
 
-private fun toggleFlashlight(context: Context) {
+internal fun toggleFlashlight(context: Context) {
     val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
     try {
         val id = cm.cameraIdList.firstOrNull { id ->

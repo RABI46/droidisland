@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_title">Contextual Droidbar</string>
+    <string name="contextbar_summary">Favorites and tools based on the active app</string>
+    <string name="contextbar_privacy">Uses the name of the active app from the existing accessibility service. It does not read or store the contents of that app.</string>
+    <string name="contextbar_accessibility">With accessibility off, the normal bar is used.</string>
+    <string name="contextbar_open_accessibility">Open accessibility settings</string>
+    <string name="contextbar_enable">Enable contextual bar</string>
+    <string name="contextbar_suggestions">Suggest tools for known apps</string>
+    <string name="contextbar_favorites">Fixed favorites (up to 2)</string>
+    <string name="contextbar_edit_tools">Tools by activity</string>
+    <string name="contextbar_rules">App rules</string>
+    <string name="contextbar_choose_app">Choose an app</string>
+    <string name="contextbar_assign_hint">Choose what the bar should show for this app.</string>
+    <string name="contextbar_search">Search apps</string>
+    <string name="contextbar_loading">Loading apps…</string>
+    <string name="contextbar_no_apps">No app found</string>
+    <string name="contextbar_rule_row">%1$s · %2$s</string>
+    <string name="contextbar_use_default">Use the default</string>
+    <string name="contextbar_maps">Maps and navigation</string>
+    <string name="contextbar_audio">Music and video</string>
+    <string name="contextbar_hands_on">Recipes and DIY</string>
+    <string name="contextbar_documents">Browser and documents</string>
+    <string name="contextbar_custom">My tools</string>
+    <string name="contextbar_hidden">Hide the bar</string>
+    <string name="contextbar_normal">Normal bar</string>
+    <string name="contextbar_return">Contextual tools</string>
+    <string name="contextbar_pick_count">Select up to %1$d tools. Deselect one to replace it.</string>
+    <string name="contextbar_already_favorite">%1$s (fixed favorite)</string>
+    <string name="contextbar_back">Back</string>
+    <string name="contextbar_timer">Open timers</string>
+    <string name="contextbar_calculator">Calculator</string>
+    <string name="contextbar_brightness">Display and brightness settings</string>
+    <string name="contextbar_volume">Media volume</string>
+    <string name="contextbar_downloads">Downloads</string>
+    <string name="contextbar_note">Create a note</string>
+    <string name="contextbar_tool_unavailable">This tool is unavailable on this device or needs a compatible app.</string>
+</resources>

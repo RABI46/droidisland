@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_title">Droidbar contextuelle</string>
+    <string name="contextbar_summary">Favoris et outils adaptés à l’appli ouverte</string>
+    <string name="contextbar_privacy">Utilise le nom de l’appli active via le service d’accessibilité déjà présent. Ne lit ni ne conserve son contenu.</string>
+    <string name="contextbar_accessibility">Si l’accessibilité est désactivée, la barre normale reste affichée.</string>
+    <string name="contextbar_open_accessibility">Ouvrir les réglages d’accessibilité</string>
+    <string name="contextbar_enable">Activer la barre contextuelle</string>
+    <string name="contextbar_suggestions">Suggérer des outils pour les applis reconnues</string>
+    <string name="contextbar_favorites">Favoris fixes (2 maximum)</string>
+    <string name="contextbar_edit_tools">Outils par usage</string>
+    <string name="contextbar_rules">Règles par appli</string>
+    <string name="contextbar_choose_app">Choisir une appli</string>
+    <string name="contextbar_assign_hint">Choisis ce que la barre doit afficher dans cette appli.</string>
+    <string name="contextbar_search">Rechercher une appli</string>
+    <string name="contextbar_loading">Chargement des applis…</string>
+    <string name="contextbar_no_apps">Aucune appli trouvée</string>
+    <string name="contextbar_rule_row">%1$s · %2$s</string>
+    <string name="contextbar_use_default">Revenir au réglage par défaut</string>
+    <string name="contextbar_maps">GPS et itinéraires</string>
+    <string name="contextbar_audio">Musique et vidéo</string>
+    <string name="contextbar_hands_on">Recettes et bricolage</string>
+    <string name="contextbar_documents">Navigateur et documents</string>
+    <string name="contextbar_custom">Mes outils</string>
+    <string name="contextbar_hidden">Masquer la barre</string>
+    <string name="contextbar_normal">Barre normale</string>
+    <string name="contextbar_return">Outils contextuels</string>
+    <string name="contextbar_pick_count">Choisis jusqu’à %1$d outils. Décoche un outil pour le remplacer.</string>
+    <string name="contextbar_already_favorite">%1$s (favori fixe)</string>
+    <string name="contextbar_back">Retour</string>
+    <string name="contextbar_timer">Ouvrir les minuteurs</string>
+    <string name="contextbar_calculator">Calculatrice</string>
+    <string name="contextbar_brightness">Réglages d’écran et de luminosité</string>
+    <string name="contextbar_volume">Volume multimédia</string>
+    <string name="contextbar_downloads">Téléchargements</string>
+    <string name="contextbar_note">Créer une note</string>
+    <string name="contextbar_tool_unavailable">Cet outil est indisponible sur cet appareil ou nécessite une appli compatible.</string>
+</resources>

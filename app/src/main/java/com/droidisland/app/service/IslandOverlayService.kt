@@ -68,6 +68,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import com.droidisland.app.droidbar.BarGroup
+import com.droidisland.app.droidbar.ContextBarStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
@@ -1024,13 +1027,22 @@ class IslandOverlayService : Service() {
                 } else {
                     updateWindowState(IslandStateManager.isExpanded.value)
                 }
+                if (droidbarView != null && !isDroidbarExpanded) updateDroidbarLayoutParams(false)
+            }
+        }
 
-                if (settings.droidbarEnabled && com.droidisland.app.ui.main.PermissionHelper.isOverlayGranted(this@IslandOverlayService)) {
-                    if (droidbarView == null) {
-                        initDroidbar()
-                    } else if (!isDroidbarExpanded) {
-                        updateDroidbarLayoutParams(false)
-                    }
+        // Recreate the edge window only when needed. A hidden app gets no touch window.
+        serviceScope.launch {
+            combine(
+                settingsRepository.settingsFlow,
+                ContextBarStore.get(applicationContext).rules,
+                IslandAccessibilityService.foregroundPackage,
+                IslandStateManager.isDeviceLocked,
+            ) { settings, rules, app, locked ->
+                settings.droidbarEnabled && (!rules.enabled || (!locked && rules.groupFor(app) != BarGroup.HIDDEN))
+            }.collectLatest { visible ->
+                if (visible && com.droidisland.app.ui.main.PermissionHelper.isOverlayGranted(this@IslandOverlayService)) {
+                    if (droidbarView == null) initDroidbar()
                 } else {
                     removeDroidbar()
                 }
@@ -1401,6 +1413,7 @@ class IslandOverlayService : Service() {
         }
         droidbarView = null
         droidbarParams = null
+        isDroidbarExpanded = false
     }
 
 override fun onDestroy() {
