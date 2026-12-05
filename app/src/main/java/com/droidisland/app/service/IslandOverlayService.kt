@@ -1,6 +1,7 @@
 package com.droidisland.app.service
 
 import android.app.KeyguardManager
+import android.app.ForegroundServiceStartNotAllowedException
 import android.media.AudioManager
 import com.droidisland.app.island.IslandStateManager.RingerMode
 import android.app.Notification
@@ -52,6 +53,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.droidisland.app.MainActivity
+import com.droidisland.app.util.StartupGuard
 import com.droidisland.app.R
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandOverlayRoot
@@ -93,13 +95,23 @@ class IslandOverlayService : Service() {
         }
 
         fun start(context: Context) {
+            // Do not request a foreground start while the crash-loop guard is active.
+            if (!StartupGuard.shouldStart(context)) return
             val intent = Intent(context, IslandOverlayService::class.java).apply {
                 action = ACTION_START
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
                 context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            } catch (e: SecurityException) {
+                Log.w("IslandOverlayService", "Android refused the overlay service permissions", e)
+            } catch (e: IllegalStateException) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    e is ForegroundServiceStartNotAllowedException
+                ) {
+                    Log.w("IslandOverlayService", "Android refused a foreground start", e)
+                } else {
+                    throw e
+                }
             }
         }
 
@@ -573,22 +585,20 @@ class IslandOverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        if (!com.droidisland.app.util.StartupGuard.shouldStart(this)) {
-            android.util.Log.e(
-                "IslandOverlayService",
-                "Startup guard tripped: overlay stays off after repeated failed starts"
-            )
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        com.droidisland.app.util.StartupGuard.registerStart(this)
-
+        // An accepted foreground-service request must be promoted even if a permission
+        // changes, or the crash-loop guard trips, before the request is delivered.
         startForegroundService()
 
-        if (Settings.canDrawOverlays(this)) {
+        if (!Settings.canDrawOverlays(this) || !StartupGuard.shouldStart(this)) {
+            Log.w("IslandOverlayService", "Overlay start skipped (permission or startup guard)")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (composeView == null) {
+            StartupGuard.registerStart(this)
             initOverlay()
-        } else {
-            stopSelf()
         }
 
         return START_STICKY
@@ -820,7 +830,7 @@ class IslandOverlayService : Service() {
 
         try {
             windowManager?.addView(view, layoutParams)
-            com.droidisland.app.util.StartupGuard.markHealthy(this)
+            StartupGuard.markHealthy(this)
         } catch (e: Exception) {
             e.printStackTrace()
         }
