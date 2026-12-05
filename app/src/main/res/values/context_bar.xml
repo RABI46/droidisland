@@ -41,4 +41,8 @@
     <string name="contextbar_preview_disabled">Contextual mode is off. The normal bar will be shown.</string>
     <string name="contextbar_preview_hidden">The bar and its edge handle will be hidden.</string>
     <string name="contextbar_preview_empty">No tools selected for this group.</string>
+    <string name="contextbar_favorite_route">Favorite route</string>
+    <string name="contextbar_favorite_address">Favorite address</string>
+    <string name="contextbar_favorite_address_detail">Stored only on this device. The address is passed to the navigation app only when you tap Favorite route. Clear the field and save to remove it.</string>
+    <string name="contextbar_save_failed">Could not save your settings.</string>
 </resources>

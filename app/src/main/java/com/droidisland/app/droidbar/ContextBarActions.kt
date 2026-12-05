@@ -3,6 +3,8 @@ package com.droidisland.app.droidbar
 import android.accessibilityservice.AccessibilityService
 import android.app.DownloadManager
 import android.content.Context
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.content.Intent
 import android.media.AudioManager
 import android.provider.AlarmClock
@@ -12,6 +14,7 @@ import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PlayArrow
@@ -35,6 +38,7 @@ internal val BarTool.label: Int get() = when (this) {
     BarTool.SCREENSHOT -> R.string.control_screenshot
     BarTool.DOWNLOADS -> R.string.contextbar_downloads
     BarTool.NOTE -> R.string.contextbar_note
+    BarTool.FAVORITE_ROUTE -> R.string.contextbar_favorite_route
 }
 
 internal val BarTool.icon get() = when (this) {
@@ -48,6 +52,7 @@ internal val BarTool.icon get() = when (this) {
     BarTool.SCREENSHOT -> Icons.Default.Screenshot
     BarTool.DOWNLOADS -> Icons.Default.Download
     BarTool.NOTE -> Icons.Default.NoteAdd
+    BarTool.FAVORITE_ROUTE -> Icons.Default.Directions
 }
 
 internal val BarGroup.label: Int get() = when (this) {
@@ -89,6 +94,22 @@ internal fun runContextBarTool(context: Context, tool: BarTool) {
             )
             BarTool.DOWNLOADS -> open(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
             BarTool.NOTE -> open(Intent("android.intent.action.CREATE_NOTE"))
+            BarTool.FAVORITE_ROUTE -> {
+                val address = ContextBarStore.get(context).rules.value.favoriteAddress
+                val foreground = IslandAccessibilityService.foregroundPackage.value
+                val targets = favoriteRouteTargets(address, foreground)
+                val launched = targets.any { target ->
+                    try {
+                        open(Intent(Intent.ACTION_VIEW, Uri.parse(target.uri)).setPackage(target.packageName))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    } catch (_: SecurityException) {
+                        false
+                    }
+                }
+                check(launched)
+            }
         }
     } catch (_: RuntimeException) {
         Toast.makeText(context, R.string.contextbar_tool_unavailable, Toast.LENGTH_SHORT).show()

@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +45,9 @@ import com.droidisland.app.service.IslandAccessibilityService
 import com.droidisland.app.ui.main.CookieIconBox
 import com.droidisland.app.ui.main.GroupPosition
 import com.droidisland.app.ui.main.SettingsCardItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -68,12 +71,15 @@ internal fun ContextBarSettingsEntry() {
 @Composable
 private fun ContextBarSettings(
     rules: ContextBarRules,
-    onSave: (ContextBarRules) -> Unit,
+    onSave: suspend (ContextBarRules) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val connected by IslandAccessibilityService.isConnected.collectAsState()
     var draft by remember { mutableStateOf(rules) }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
     var choosingApp by remember { mutableStateOf(false) }
     var previewOnly by remember { mutableStateOf(false) }
     var packageName by remember { mutableStateOf<String?>(null) }
@@ -99,6 +105,7 @@ private fun ContextBarSettings(
     val editing = choosingApp || selectedApp != null || editingFavorites || group != null
     fun label(pkg: String): String = apps?.firstOrNull { it.first == pkg }?.second ?: pkg
     fun back() {
+        if (saving) return
         when {
             selectedApp != null -> packageName = null
             choosingApp -> choosingApp = false
@@ -187,7 +194,8 @@ private fun ContextBarSettings(
                             items(BarTool.entries, key = { it.name }) { tool ->
                                 val fixed = !editingFavorites && tool in draft.favorites
                                 val checked = tool in chosen || fixed
-                                val canChange = !fixed && (checked || chosen.size < selectionLimit)
+                                val configured = tool != BarTool.FAVORITE_ROUTE || draft.favoriteAddress.isNotBlank()
+                                val canChange = !fixed && (checked || (configured && chosen.size < selectionLimit))
                                 val text = stringResource(tool.label)
                                 ToolToggle(
                                     if (fixed) stringResource(R.string.contextbar_already_favorite, text) else text,
@@ -220,6 +228,27 @@ private fun ContextBarSettings(
                                     draft = draft.copy(useSuggestions = it)
                                 }
                                 RuleButton(stringResource(R.string.contextbar_favorites)) { editingFavorites = true }
+                                OutlinedTextField(
+                                    value = draft.favoriteAddress,
+                                    onValueChange = { address ->
+                                        if (validFavoriteAddress(address)) {
+                                            draft = draft.copy(favoriteAddress = address)
+                                            saveFailed = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    enabled = !saving,
+                                    label = { Text(stringResource(R.string.contextbar_favorite_address)) },
+                                )
+                                Text(
+                                    stringResource(R.string.contextbar_favorite_address_detail),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                if (saveFailed) Text(
+                                    stringResource(R.string.contextbar_save_failed),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
                                 Text(stringResource(R.string.contextbar_edit_tools), style = MaterialTheme.typography.titleSmall)
                             }
                             items(BarGroup.entries.filterNot { it == BarGroup.HIDDEN }, key = { it.name }) { choice ->
@@ -252,10 +281,26 @@ private fun ContextBarSettings(
         },
         confirmButton = {
             if (editing) TextButton(onClick = ::back) { Text(stringResource(R.string.contextbar_back)) }
-            else TextButton(onClick = { onSave(draft); onClose() }) { Text(stringResource(R.string.action_save)) }
+            else TextButton(enabled = !saving, onClick = {
+                saving = true
+                saveFailed = false
+                val snapshot = draft
+                scope.launch {
+                    try {
+                        onSave(snapshot)
+                        onClose()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        saveFailed = true
+                    } finally {
+                        saving = false
+                    }
+                }
+            }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = if (editing) null else ({
-            TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(enabled = !saving, onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
         }),
     )
 }

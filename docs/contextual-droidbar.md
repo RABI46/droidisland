@@ -35,3 +35,17 @@ Choose **Preview in an app** and select an installed app. The preview displays
 the draft rules, showing the same tool order as the overlay, the normal bar,
 or a hidden handle. Previewing never opens the app or runs an action. Save the
 main configuration separately if you want to apply draft changes.
+
+## Favorite route
+
+Enter an address in **Contextual Droidbar → Favorite address** and save.
+The route tile becomes available in the Maps group and tool picker. Clearing
+the field and saving removes the address and hides the tile. The value lives
+in the Android app's no-backup directory; it is not included in the visual
+settings export, application logs, or automatic cloud backup. There is no
+location lookup by DroidIsland. Once tapped, the tile asks installed Waze
+or Google Maps to navigate (preferring Waze when it is on screen). If those
+intents are unavailable, Android can open a compatible map search instead.
+
+See the official [Maps intents](https://developers.google.com/maps/documentation/android-sdk/intents)
+and [Waze deep links](https://developers.google.com/waze/deeplinks) contracts.

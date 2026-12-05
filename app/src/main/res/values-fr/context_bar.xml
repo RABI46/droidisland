@@ -41,4 +41,8 @@
     <string name="contextbar_preview_disabled">Le mode contextuel est désactivé. La barre normale sera affichée.</string>
     <string name="contextbar_preview_hidden">La barre et sa poignée seront masquées.</string>
     <string name="contextbar_preview_empty">Aucun outil sélectionné pour cet usage.</string>
+    <string name="contextbar_favorite_route">Itinéraire favori</string>
+    <string name="contextbar_favorite_address">Adresse favorite</string>
+    <string name="contextbar_favorite_address_detail">Enregistrée sur cet appareil. Elle est transmise à l’appli GPS uniquement quand tu touches Itinéraire favori. Pour la supprimer, vide le champ puis enregistre.</string>
+    <string name="contextbar_save_failed">Impossible d’enregistrer les réglages.</string>
 </resources>

@@ -1,11 +1,11 @@
 package com.droidisland.app.droidbar
 
 internal enum class BarTool {
-    TORCH, TIMER, CALCULATOR, BRIGHTNESS, VOLUME, PLAY_PAUSE, NEXT_TRACK, SCREENSHOT, DOWNLOADS, NOTE
+    TORCH, TIMER, CALCULATOR, BRIGHTNESS, VOLUME, PLAY_PAUSE, NEXT_TRACK, SCREENSHOT, DOWNLOADS, NOTE, FAVORITE_ROUTE
 }
 
 internal enum class BarGroup(val defaults: List<BarTool>) {
-    MAPS(listOf(BarTool.BRIGHTNESS, BarTool.VOLUME, BarTool.TIMER, BarTool.CALCULATOR)),
+    MAPS(listOf(BarTool.FAVORITE_ROUTE, BarTool.BRIGHTNESS, BarTool.VOLUME, BarTool.TIMER, BarTool.CALCULATOR)),
     AUDIO(listOf(BarTool.PLAY_PAUSE, BarTool.NEXT_TRACK, BarTool.VOLUME, BarTool.TIMER)),
     HANDS_ON(listOf(BarTool.TIMER, BarTool.TORCH, BarTool.CALCULATOR, BarTool.NOTE)),
     DOCUMENTS(listOf(BarTool.SCREENSHOT, BarTool.DOWNLOADS, BarTool.NOTE)),
@@ -38,6 +38,7 @@ internal data class ContextBarRules(
     val groupTools: Map<BarGroup, List<BarTool>> = emptyMap(),
     // A null override explicitly selects the normal bar, even for a suggested app.
     val overrides: Map<String, BarGroup?> = emptyMap(),
+    val favoriteAddress: String = "",
 ) {
     fun groupFor(packageName: String?): BarGroup? = when {
         !enabled || packageName == null -> null
@@ -46,13 +47,15 @@ internal data class ContextBarRules(
         else -> null
     }
 
-    fun toolsFor(group: BarGroup): List<BarTool> =
-        (groupTools[group] ?: group.defaults).distinct().filterNot(favorites.take(2)::contains).take(3)
+    private fun available(tool: BarTool): Boolean =
+        tool != BarTool.FAVORITE_ROUTE || favoriteAddress.isNotBlank()
 
-    fun tilesFor(group: BarGroup): List<BarTool> {
-        val fixed = favorites.distinct().take(2)
-        return fixed + toolsFor(group).filterNot(fixed::contains)
-    }
+    fun toolsFor(group: BarGroup): List<BarTool> =
+        (groupTools[group] ?: group.defaults).distinct()
+            .filter { available(it) && it !in favorites.take(2) }.take(3)
+
+    fun tilesFor(group: BarGroup): List<BarTool> =
+        favorites.distinct().take(2).filter(::available) + toolsFor(group)
 }
 
 internal sealed interface ContextBarPreviewState {
