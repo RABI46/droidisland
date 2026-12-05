@@ -1275,14 +1275,25 @@ fun MainScreen(
                                             )
                                         }
                                     },
+                                    supportingContent = if (perm.id == PermissionHelper.BATTERY_OPTIMIZATION_ID) {
+                                        { Text(perm.description) }
+                                    } else null,
                                     trailingContent = {
                                         Button(
                                             onClick = {
                                                 runCatching { context.startActivity(perm.createIntent(context)) }
+                                                    .onFailure {
+                                                        Toast.makeText(context, R.string.installation_check_settings_failed, Toast.LENGTH_SHORT).show()
+                                                    }
                                             },
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(stringResource(R.string.action_grant), fontWeight = FontWeight.SemiBold)
+                                            val action = if (perm.id == PermissionHelper.BATTERY_OPTIMIZATION_ID) {
+                                                R.string.action_open
+                                            } else {
+                                                R.string.action_grant
+                                            }
+                                            Text(stringResource(action), fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 )
