@@ -1,10 +1,42 @@
 import java.io.FileInputStream
 import java.util.Properties
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.HexFormat
 
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+}
+
+val signingPropertiesFile = rootProject.file("keystore.properties")
+val releaseProperties = Properties().apply {
+    if (signingPropertiesFile.isFile) FileInputStream(signingPropertiesFile).use { load(it) }
+}
+val releaseStore = releaseProperties.getProperty("storeFile")?.takeIf(String::isNotBlank)?.let(rootProject::file)
+val releaseStorePassword = releaseProperties.getProperty("storePassword").orEmpty()
+val releaseAlias = releaseProperties.getProperty("keyAlias").orEmpty()
+val releaseKeyPassword = releaseProperties.getProperty("keyPassword").orEmpty()
+val hasReleaseSigning = releaseStore?.isFile == true &&
+    listOf(releaseStorePassword, releaseAlias, releaseKeyPassword).all(String::isNotBlank)
+val expectedReleaseCertificate = "9bdb8683d2d6122b005330bc000dafa8f6f933135568f0ba004104b35bfb396e"
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(hasReleaseSigning) {
+            "Release signing is missing. Configure the original DroidIsland release key locally; debug signing is forbidden."
+        }
+        val password = releaseStorePassword.toCharArray()
+        try {
+            val store = KeyStore.getInstance(checkNotNull(releaseStore), password)
+            val cert = checkNotNull(store.getCertificate(releaseAlias)) { "Release certificate is missing" }
+            val digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert.encoded))
+            check(digest == expectedReleaseCertificate) { "Release key does not match the published DroidIsland certificate" }
+        } finally {
+            password.fill('\u0000')
+        }
+    }
 }
 
 android {
@@ -14,34 +46,29 @@ android {
         applicationId = "com.droidisland.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {
-        // The release key lives outside version control (keystore.properties + release/).
-        // Without it the build still works, signed with the debug key, so a fresh clone
-        // or a CI run without secrets can produce an APK.
-        val propsFile = rootProject.file("keystore.properties")
-        if (propsFile.exists()) {
-            val props = Properties().apply { FileInputStream(propsFile).use { load(it) } }
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = rootProject.file(props.getProperty("storeFile"))
-                storePassword = props.getProperty("storePassword")
-                keyAlias = props.getProperty("keyAlias")
-                keyPassword = props.getProperty("keyPassword")
+                storeFile = releaseStore
+                storePassword = releaseStorePassword
+                keyAlias = releaseAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
 
     buildTypes {
         debug {
-            // Releasable debug apk
+            // Local development only; never publish this APK.
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

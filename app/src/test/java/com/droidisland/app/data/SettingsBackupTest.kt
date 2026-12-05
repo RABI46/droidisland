@@ -43,7 +43,7 @@ class SettingsBackupTest {
             isEnabled = false,
             droidbarEnabled = true,
             showNotifications = true,
-            hideOnLockScreen = true,
+            showMediaLyrics = true,
             showClipboard = false,
             weatherCity = "Private city",
             blockedPackages = setOf("private.package"),
@@ -53,12 +53,13 @@ class SettingsBackupTest {
         val encoded = SettingsBackup.capture(current).encode()
         assertFalse(encoded.contains("private", ignoreCase = true))
         assertFalse(encoded.contains("showNotifications"))
+        assertFalse(encoded.contains("showMediaLyrics"))
         assertEquals(
             original.copy(
                 isEnabled = current.isEnabled,
                 droidbarEnabled = current.droidbarEnabled,
                 showNotifications = current.showNotifications,
-                hideOnLockScreen = current.hideOnLockScreen,
+                showMediaLyrics = current.showMediaLyrics,
                 showClipboard = current.showClipboard,
                 weatherCity = current.weatherCity,
                 blockedPackages = current.blockedPackages,
