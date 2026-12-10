@@ -691,4 +691,7 @@
         <item quantity="one">%1$d pendente</item>
         <item quantity="other">%1$d pendentes</item>
     </plurals>
+    <string name="home_island_description">Ilha, aparência e mídia</string>
+    <string name="home_droidbar_description">Barra lateral e atalhos</string>
+    <string name="home_tasks_description">Crie e gerencie suas ações</string>
 </resources>

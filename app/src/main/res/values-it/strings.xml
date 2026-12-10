@@ -691,4 +691,7 @@
         <item quantity="one">%1$d in sospeso</item>
         <item quantity="other">%1$d in sospeso</item>
     </plurals>
+    <string name="home_island_description">Isola, aspetto e contenuti multimediali</string>
+    <string name="home_droidbar_description">Barra laterale e scorciatoie</string>
+    <string name="home_tasks_description">Crea e gestisci le tue azioni</string>
 </resources>

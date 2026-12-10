@@ -943,67 +943,11 @@ fun MainScreen(
                                         }
 
                                         item {
-                                            Column(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                SettingsCardItem(position = GroupPosition.TOP) {
-                                                    ListItem(
-                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold) },
-                                                        leadingContent = {
-                                                            CookieIconBox(icon = Icons.Default.Widgets)
-                                                        },
-                                                        trailingContent = {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = stringResource(R.string.cd_open_app),
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        },
-                                                        modifier = Modifier.clickable { showDroidislandPage = true }
-                                                    )
-                                                }
-
-                                                SettingsCardItem(position = GroupPosition.MIDDLE) {
-                                                    ListItem(
-                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text(stringResource(R.string.nav_droidbar), fontWeight = FontWeight.SemiBold) },
-                                                        leadingContent = {
-                                                            CookieIconBox(icon = Icons.Default.VerticalSplit)
-                                                        },
-                                                        trailingContent = {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = stringResource(R.string.cd_open_droidbar),
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        },
-                                                        modifier = Modifier.clickable { showDroidbarPage = true }
-                                                    )
-                                                }
-
-                                                SettingsCardItem(position = GroupPosition.BOTTOM) {
-                                                    ListItem(
-                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text(stringResource(R.string.nav_tasks), fontWeight = FontWeight.SemiBold) },
-                                                        leadingContent = {
-                                                            CookieIconBox(icon = Icons.Default.Bolt)
-                                                        },
-                                                        trailingContent = {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = stringResource(R.string.cd_open_tasks),
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        },
-                                                        modifier = Modifier.clickable { showTasksPage = true }
-                                                    )
-                                                }
-                                            }
+                                            HomeUtilityCards(
+                                                onDroidIsland = { showDroidislandPage = true },
+                                                onDroidbar = { showDroidbarPage = true },
+                                                onTasks = { showTasksPage = true }
+                                            )
                                         }
 
                                         item { InstallationCheckCard(settings) }
