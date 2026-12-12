@@ -1,73 +1,59 @@
-# Droidisland
+# DroidIsland
 
-A small collection of overlay tools for Android, built with Kotlin, Jetpack Compose and Material 3.
+Un îlot flottant pour Android. Garde tes commandes de musique, d’appel et de minuteur à portée de main, au-dessus de l’application que tu utilises déjà.
 
-- **Droidbubble**: a dynamic island that wraps around your front camera — now playing, charging, ringer changes, notification heads-up with inline reply.
-- **Droidbar**: a slim bar on the right edge for quick toggles and your most used apps.
-- **Automations**: shortcuts with time, date and device-event triggers.
-- **System tools**: brightness, night light, status bar, animation scales, per-app volume, notification filter and history.
-- **App updates**: keeps track of releases of Android apps published on GitHub.
+**[Télécharger l’APK officiel](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk)** · [Notes de version](https://github.com/RABI46/droidisland/releases/latest) · [Signaler un bug](https://github.com/RABI46/droidisland/issues)
 
-Package id is `com.droidisland.app`.
+## Nouveautés de la 1.5.0
 
-## Requirements
+- **Chrono + minuteur.** Lance les deux et ouvre l’îlot pour les voir en même temps. Chacun a ses commandes ; la bulle réduite n’affiche toujours qu’un seul des deux.
+- **Outils rapides.** Ouvre le panneau depuis l’îlot déployé ou depuis les réglages de l’îlot.
 
-- Android 10 (API 29) or newer — Android 13+ for the full feature set
-- **Display over other apps** (overlay)
-- **Accessibility service** (edge touches, global actions, drawing over the status bar)
-- **Notification access** (media session, heads-up alerts, replies)
-- Optional: **Shizuku** or root for the system-settings tools and status bar control
+| Outil | Ce qu’il fait |
+| --- | --- |
+| Pause de l’îlot | Le masque pendant 15, 30 ou 60 minutes sans couper les notifications Android. |
+| Alerte de charge | Te prévient quand la batterie atteint le seuil choisi, par exemple 80 %. |
+| Stationnement | Mémorise ta position sur demande et ouvre l’itinéraire retour quand tu en as besoin. |
+| Minuteur sommeil | Met en pause la musique ou le podcast après la durée choisie, si DroidIsland a accès aux commandes du média. |
+| Mode discret | Masque les noms, aperçus et réponses rapides dans l’îlot. |
+| Ticket épinglé | Ouvre rapidement un PDF ou une image de QR code que tu as choisi. |
+| Calcul express | Calcule une remise ou répartis une addition sans quitter ce que tu fais. |
+| Mini-liste | Garde une courte liste de tâches et coche-les depuis le panneau. |
 
-## What leaves the device
+Android peut retarder le minuteur sommeil en veille. Le thème **Porcelaine & Indigo**, la Droidbar et les automatismes restent disponibles.
 
-No analytics, no crash reporting, no accounts. The app makes network requests only for:
+## Installer ou mettre à jour
 
-- GitHub (`api.github.com`, `github.com`) — release checks and APK downloads
-- `lrclib.net` — optional lyrics for the now-playing card (track title, artist and duration)
-- `open-meteo.com` — weather widget (a city name, or approximate coordinates from the timezone)
+1. Télécharge `Droidisland.apk` depuis la dernière version GitHub.
+2. Ouvre l’APK et suis les indications d’Android. Si ton téléphone le demande, autorise l’installation depuis l’application qui a ouvert le fichier.
+3. **Si DroidIsland est déjà installée, ne la désinstalle pas.** La mise à jour utilise la même signature et s’installe par-dessus pour garder tes réglages.
 
-## Build
+DroidIsland demande **Android 10 ou plus récent**. Certaines commandes dépendent de la version d’Android, de l’application contrôlée et des autorisations que tu as activées.
+
+## L’îlot, la Droidbar et les réglages
+
+- **Îlot** : musique, appels en cours, notifications et réponses rapides, charge et activités. L’apparence et les cartes sont réglables.
+- **Droidbar** : une barre latérale pour les favoris, raccourcis et réglages rapides.
+- **Automatismes** : déclenche des actions à l’heure ou à l’événement choisi. Le simulateur montre les actions prévues sans les exécuter.
+
+L’affichage de l’îlot nécessite l’autorisation d’afficher par-dessus les autres applications. L’accès aux notifications sert aux aperçus, réponses et commandes média. L’accessibilité sert à certains gestes et actions système. Shizuku ou le root ne sont nécessaires que pour certaines commandes avancées.
+
+La localisation du stationnement est demandée quand tu choisis d’enregistrer un point, jamais en arrière-plan pour cet outil. Le point, le ticket épinglé et la mini-liste restent sur l’appareil. Ouvrir un itinéraire transmet le point à l’application de cartographie choisie. Les mises à jour consultent GitHub ; la météo et les paroles utilisent des services externes lorsqu’elles sont utilisées.
+
+## Développement
+
+Le code d’une version distribuée est disponible dans son [tag GitHub](https://github.com/RABI46/droidisland/tags). Pour compiler localement, utilise JDK 17 et le SDK Android 36 :
 
 ```bash
-export JAVA_HOME=/path/to/jdk17
-export ANDROID_HOME=/path/to/Android/sdk   # platform 36 + build-tools 36.0.0
-./gradlew assembleRelease
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Output: `app/build/outputs/apk/release/Droidisland-release.apk` (about 6.5 MB with R8 and resource shrinking enabled).
+Le paquet Android est `com.droidisland.app`. Les APK destinés à la publication doivent être signés avec la clé d’origine. La clé et sa configuration ne doivent jamais être ajoutées au dépôt. Le vérificateur de mises à jour contrôle le paquet, le numéro de version et le certificat, ainsi que l’empreinte du fichier lorsque GitHub la fournit.
 
-### Release signing
+## English summary
 
-A release build reads `keystore.properties` from the repository root:
+DroidIsland is an Android overlay with a floating island, a sidebar and optional automations. Version 1.5.0 adds simultaneous stopwatch and countdown controls in the expanded island and eight quick tools. [Download the official APK](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk). Install it over the previous version to keep your settings.
 
-```properties
-storeFile=release/droidisland-release.jks
-storePassword=…
-keyAlias=droidisland
-keyPassword=…
-```
+## Licence
 
-Both the keystore and the properties file are git-ignored. A release build fails
-if the original release key is unavailable or its certificate differs from
-the one used for the published 1.2 APK. Use `assembleDebug` for local work
-without publication credentials. See [the 1.3 signing and release checklist](docs/release-1.3.md).
-
-
-## Update integrity
-
-Before handing a downloaded APK to the installer, the updater checks that:
-
-- the package name is `com.droidisland.app`,
-- the `versionCode` is strictly greater than the installed one (no downgrades),
-- the signing certificate matches the installed app (no third-party update),
-- and, when GitHub publishes one for the asset, the SHA-256 digest matches.
-
-Update checks are cached for 24 hours (ETag + body), so the app neither hits the unauthenticated GitHub rate limit nor wakes the radio on every launch.
-
-## Support
-
-Droidisland is free and MIT licensed. Donations: [GitHub Sponsors](https://github.com/sponsors/RABI46).
-
-## License
-
-MIT — see [LICENSE](LICENSE). The file keeps the copyright notices it inherited, as the MIT terms require.
+[MIT](LICENSE). Pour soutenir le projet : [GitHub Sponsors](https://github.com/sponsors/RABI46).
