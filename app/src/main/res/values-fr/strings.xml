@@ -462,6 +462,7 @@
     <string name="cd_dismiss">Fermer</string>
     <string name="cd_download_icon">Icône de téléchargement</string>
     <string name="cd_end_call">Terminer l\'appel</string>
+    <string name="call_hang_up_unavailable">Raccroche dans l\'appli d\'appel ou depuis sa notification.</string>
     <string name="cd_end_timer">Arrêter le minuteur</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Activité en direct</string>

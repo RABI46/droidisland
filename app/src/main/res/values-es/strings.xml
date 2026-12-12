@@ -448,6 +448,7 @@
     <string name="cd_dismiss">Descartar</string>
     <string name="cd_download_icon">Icono de descarga</string>
     <string name="cd_end_call">Finalizar llamada</string>
+    <string name="call_hang_up_unavailable">Cuelga desde la aplicación de llamadas o desde su notificación.</string>
     <string name="cd_end_timer">Detener temporizador</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Actividad en directo</string>

@@ -448,6 +448,7 @@
     <string name="cd_dismiss">Chiudi</string>
     <string name="cd_download_icon">Icona download</string>
     <string name="cd_end_call">Termina chiamata</string>
+    <string name="call_hang_up_unavailable">Riaggancia dall’app di chiamata o dalla sua notifica.</string>
     <string name="cd_end_timer">Termina timer</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Attività in tempo reale</string>

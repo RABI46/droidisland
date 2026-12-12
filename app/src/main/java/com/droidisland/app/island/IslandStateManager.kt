@@ -218,7 +218,7 @@ object IslandStateManager {
     var onTogglePauseRecording: (() -> Unit)? = null
 
     // Callbacks for active phone call controls
-    var onEndCall: (() -> Unit)? = null
+    var onEndCall: (() -> Boolean)? = null
     var onToggleCallMuteOrSpeaker: (() -> Unit)? = null
 
     // Callbacks for persistent widget actions

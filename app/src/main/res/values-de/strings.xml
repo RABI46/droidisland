@@ -448,6 +448,7 @@
     <string name="cd_dismiss">Schließen</string>
     <string name="cd_download_icon">Download-Symbol</string>
     <string name="cd_end_call">Anruf beenden</string>
+    <string name="call_hang_up_unavailable">Beende den Anruf in der Anruf-App oder über ihre Benachrichtigung.</string>
     <string name="cd_end_timer">Timer beenden</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Live-Aktivität</string>

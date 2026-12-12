@@ -250,6 +250,7 @@ class NotificationReceiverService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        clearOngoingCall()
         IslandStateManager.updateNotification(null)
         try {
             mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener)
@@ -613,7 +614,7 @@ class NotificationReceiverService : NotificationListenerService() {
     private var systemCallKey: String? = null
     private var callTimerJob: Job? = null
     private var callStartTimeMs: Long = 0L
-    private var activeEndCallAction: Notification.Action? = null
+    private var activeEndCallIntent: PendingIntent? = null
     private var activeMuteOrSpeakerAction: Notification.Action? = null
 
     private var systemTimerKey: String? = null
@@ -981,7 +982,7 @@ class NotificationReceiverService : NotificationListenerService() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val callType = extras.getInt("android.callType", -1)
+            val callType = extras.getInt(Notification.EXTRA_CALL_TYPE, -1)
             if (callType == Notification.CallStyle.CALL_TYPE_INCOMING || callType == Notification.CallStyle.CALL_TYPE_SCREENING) {
                 return false
             }
@@ -990,9 +991,7 @@ class NotificationReceiverService : NotificationListenerService() {
             }
         }
 
-        val hasHangupAction = actionTitles.any {
-            it.contains("hang up") || it.contains("hangup") || it.contains("end call") || it == "end" || it.contains("leave") || it.contains("disconnect")
-        }
+        val hasHangupAction = findHangUpAction(actionTitles) != null
 
         val pkg = sbn.packageName.lowercase(java.util.Locale.ROOT)
         val isDialerPkg = pkg.contains("dialer") || pkg.contains("incallui") || pkg.contains("telecom") || pkg.contains("phone") ||
@@ -1024,43 +1023,44 @@ class NotificationReceiverService : NotificationListenerService() {
             }
             ?: "Active Call"
 
-        activeEndCallAction = null
+        val actions = notification.actions.orEmpty().filter { it?.actionIntent != null }
+        val callStyleHangUp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            extras?.getInt(Notification.EXTRA_CALL_TYPE, -1) == Notification.CallStyle.CALL_TYPE_ONGOING
+        ) {
+            // CallStyle carries the real hang-up PendingIntent independently of its translated label.
+            @Suppress("DEPRECATION")
+            (extras.getParcelable(Notification.EXTRA_HANG_UP_INTENT) as? PendingIntent)
+                ?.takeIf { it.creatorPackage == sbn.packageName }
+        } else null
+        val labeledHangUp = findHangUpAction(actions.map { it.title?.toString() })
+            ?.let { actions[it].actionIntent }
+        activeEndCallIntent = callStyleHangUp ?: labeledHangUp
         activeMuteOrSpeakerAction = null
-
-        val actions = notification.actions
-        actions?.forEach { action ->
-            val aTitle = (action?.title?.toString() ?: "").lowercase(java.util.Locale.ROOT)
-            if (aTitle.contains("hang up") || aTitle.contains("hangup") || aTitle.contains("end") || aTitle.contains("leave") || aTitle.contains("disconnect")) {
-                activeEndCallAction = action
-            } else if (aTitle.contains("mute") || aTitle.contains("unmute") || aTitle.contains("speaker") || aTitle.contains("audio")) {
-                if (activeMuteOrSpeakerAction == null || aTitle.contains("mute")) {
-                    activeMuteOrSpeakerAction = action
+        actions.forEach { action ->
+            if (action.actionIntent != activeEndCallIntent) {
+                val title = action.title?.toString().orEmpty().lowercase(java.util.Locale.ROOT)
+                if (title.contains("mute") || title.contains("speaker") || title.contains("audio")) {
+                    if (activeMuteOrSpeakerAction == null || title.contains("mute")) {
+                        activeMuteOrSpeakerAction = action
+                    }
                 }
             }
-        }
-        if (activeEndCallAction == null && !actions.isNullOrEmpty()) {
-            activeEndCallAction = actions.last()
-        }
-        if (activeMuteOrSpeakerAction == null && actions != null && actions.size >= 2) {
-            activeMuteOrSpeakerAction = actions.firstOrNull { it != activeEndCallAction }
         }
 
         val muteTitleLower = activeMuteOrSpeakerAction?.title?.toString()?.lowercase(java.util.Locale.ROOT) ?: ""
         val isSpeakerButton = muteTitleLower.contains("speaker") || muteTitleLower.contains("audio")
         val isCurrentlyMuted = muteTitleLower.contains("unmute")
 
-        IslandStateManager.onEndCall = {
+        IslandStateManager.onEndCall = request@{
+            val hangUp = activeEndCallIntent ?: return@request false
             try {
-                activeEndCallAction?.actionIntent?.send()
+                hangUp.send()
+                // Dispatch does not prove the call has ended. Wait for the tracked notification.
+                true
             } catch (e: Exception) {
-                Log.e("NotificationReceiver", "Error sending end call intent", e)
+                Log.w("NotificationReceiver", "Call app did not accept the hang-up action", e)
+                false
             }
-            callTimerJob?.cancel()
-            callTimerJob = null
-            systemCallKey = null
-            activeEndCallAction = null
-            activeMuteOrSpeakerAction = null
-            IslandStateManager.updateCallState(ActiveCallState(isActive = false))
         }
 
         IslandStateManager.onToggleCallMuteOrSpeaker = {
@@ -1125,6 +1125,17 @@ class NotificationReceiverService : NotificationListenerService() {
                 }
             }
         }
+    }
+
+    private fun clearOngoingCall() {
+        systemCallKey = null
+        callTimerJob?.cancel()
+        callTimerJob = null
+        activeEndCallIntent = null
+        activeMuteOrSpeakerAction = null
+        IslandStateManager.onEndCall = null
+        IslandStateManager.onToggleCallMuteOrSpeaker = null
+        IslandStateManager.updateCallState(ActiveCallState(isActive = false))
     }
 
     private fun isScreenRecordingSavedNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
@@ -1326,12 +1337,7 @@ class NotificationReceiverService : NotificationListenerService() {
             return
         } else if (systemCallKey == sbn.key) {
             // Call notification transitioned out of ongoing state
-            systemCallKey = null
-            callTimerJob?.cancel()
-            callTimerJob = null
-            activeEndCallAction = null
-            activeMuteOrSpeakerAction = null
-            IslandStateManager.updateCallState(ActiveCallState(isActive = false))
+            clearOngoingCall()
         }
 
         // 1C. Detect active device timer notifications
@@ -1504,13 +1510,8 @@ class NotificationReceiverService : NotificationListenerService() {
             activeResumeAction = null
             IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
         }
-        if (systemCallKey == sbn.key || (sbn.notification != null && isOngoingCallNotification(sbn, sbn.notification))) {
-            systemCallKey = null
-            callTimerJob?.cancel()
-            callTimerJob = null
-            activeEndCallAction = null
-            activeMuteOrSpeakerAction = null
-            IslandStateManager.updateCallState(ActiveCallState(isActive = false))
+        if (systemCallKey == sbn.key) {
+            clearOngoingCall()
         }
         if (systemTimerKey == sbn.key || (sbn.notification != null && isTimerNotification(sbn, sbn.notification))) {
             systemTimerKey = null

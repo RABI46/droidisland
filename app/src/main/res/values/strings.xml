@@ -449,6 +449,7 @@
     <string name="cd_dismiss">Dismiss</string>
     <string name="cd_download_icon">Download Icon</string>
     <string name="cd_end_call">End Call</string>
+    <string name="call_hang_up_unavailable">Hang up in the call app or from its notification.</string>
     <string name="cd_end_timer">End Timer</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Live Activity</string>

@@ -448,6 +448,7 @@
     <string name="cd_dismiss">Dispensar</string>
     <string name="cd_download_icon">Ícone de download</string>
     <string name="cd_end_call">Encerrar chamada</string>
+    <string name="call_hang_up_unavailable">Encerre a chamada no app de chamadas ou pela notificação.</string>
     <string name="cd_end_timer">Encerrar timer</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Atividade ao vivo</string>

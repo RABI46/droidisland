@@ -6820,8 +6820,14 @@ fun ExpandedCallView(
 
             BouncyFilledTonalButton(
                 onClick = {
-                    IslandStateManager.onEndCall?.invoke()
-                    onCollapse()
+                    if (IslandStateManager.onEndCall?.invoke() != true) {
+                        val opened = launchAppOrIntent(context, null, activeCall.contentIntent) ||
+                            launchAppOrIntent(context, activeCall.packageName)
+                        android.widget.Toast.makeText(
+                            context, R.string.call_hang_up_unavailable, android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        if (opened) onCollapse()
+                    }
                 },
                 modifier = Modifier.size(circleButtonSize),
                 shape = callPrimaryShape,
