@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tools_title">Quick tools</string>
+    <string name="quick_tools_back">Back</string>
+    <string name="quick_tools_close">Close</string>
+    <string name="quick_tools_active">On</string>
+    <string name="quick_tools_pause">Pause the island</string>
+    <string name="quick_tools_charge">Charge alert</string>
+    <string name="quick_tools_parking">Parking spot</string>
+    <string name="quick_tools_sleep">Sleep timer</string>
+    <string name="quick_tools_discreet">Discreet mode</string>
+    <string name="quick_tools_ticket">Pinned ticket</string>
+    <string name="quick_tools_calculator">Quick calculator</string>
+    <string name="quick_tools_checklist">Checklist</string>
+    <string name="quick_tools_pause_help">The island comes back by itself. Android notifications are not paused.</string>
+    <string name="quick_tools_remaining">Returns in about %1$d min</string>
+    <string name="quick_tools_resume">Show the island now</string>
+    <string name="quick_tools_pause_minutes">Pause for %1$d min</string>
+    <string name="quick_tools_discreet_help">Hide names, notification previews, and quick replies in the island.</string>
+    <string name="quick_tools_private_notification">Notification hidden</string>
+    <string name="quick_tools_private_call">Call in progress</string>
+</resources>

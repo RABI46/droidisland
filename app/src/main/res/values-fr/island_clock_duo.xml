@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_duo_title">Chrono et minuteur ensemble</string>
+    <string name="island_clock_duo_help">Affiche deux lignes dans l’îlot ouvert quand les deux outils sont actifs. La bulle compacte en garde un seul.</string>
+</resources>

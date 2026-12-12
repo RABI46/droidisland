@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_parking_title">Où j’ai garé la voiture ?</string>
+    <string name="quick_parking_help">Enregistre ta position. Elle reste sur ce téléphone. L’appli de carte la reçoit seulement quand tu ouvres l’itinéraire.</string>
+    <string name="quick_parking_save">Enregistrer cet endroit</string>
+    <string name="quick_parking_searching">Recherche de ta position…</string>
+    <string name="quick_parking_saved">Emplacement enregistré sur ce téléphone.</string>
+    <string name="quick_parking_permission_needed">Autorise la localisation pendant l’utilisation de DroidIsland pour enregistrer ta position.</string>
+    <string name="quick_parking_no_location">Pas de position récente. Active la localisation ou réessaie dehors.</string>
+    <string name="quick_parking_storage_error">Impossible de modifier l’emplacement enregistré.</string>
+    <string name="quick_parking_route">Retour à pied</string>
+    <string name="quick_parking_route_error">Aucune appli de carte ni navigateur n’a pu ouvrir l’itinéraire.</string>
+    <string name="quick_ticket_title">Ticket épinglé</string>
+    <string name="quick_ticket_help">Choisis un PDF ou une image de QR code pour l’ouvrir depuis l’îlot.</string>
+    <string name="quick_ticket_pinned">Ticket épinglé. DroidIsland conserve le lien, pas une copie.</string>
+    <string name="quick_ticket_choose">Choisir un ticket</string>
+    <string name="quick_ticket_replace">Remplacer le ticket</string>
+    <string name="quick_ticket_open">Ouvrir le ticket</string>
+    <string name="quick_ticket_bad_type">Choisis un PDF ou un fichier image.</string>
+    <string name="quick_ticket_access_error">Impossible de conserver l’accès à ce fichier. Essaie un autre dossier.</string>
+    <string name="quick_ticket_storage_error">Impossible de modifier le ticket épinglé.</string>
+    <string name="quick_ticket_open_error">Impossible d’ouvrir ce fichier. Vérifie qu’il existe encore et qu’une appli peut le lire.</string>
+    <string name="quick_pin_remove">Retirer</string>
+</resources>

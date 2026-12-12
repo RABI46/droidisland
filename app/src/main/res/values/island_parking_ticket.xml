@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_parking_title">Where did I park?</string>
+    <string name="quick_parking_help">Save your current spot. The location stays on this phone. Your map app receives it only when you open directions.</string>
+    <string name="quick_parking_save">Save this spot</string>
+    <string name="quick_parking_searching">Finding your location…</string>
+    <string name="quick_parking_saved">Parking spot saved on this phone.</string>
+    <string name="quick_parking_permission_needed">Allow location while using DroidIsland to save a spot.</string>
+    <string name="quick_parking_no_location">No recent location found. Turn on location or try again outdoors.</string>
+    <string name="quick_parking_storage_error">Could not update the saved parking spot.</string>
+    <string name="quick_parking_route">Walk back</string>
+    <string name="quick_parking_route_error">No map app or browser could open the route.</string>
+    <string name="quick_ticket_title">Pinned ticket</string>
+    <string name="quick_ticket_help">Choose a PDF or a QR code image to open quickly from the Island.</string>
+    <string name="quick_ticket_pinned">Ticket pinned. DroidIsland saves a link, not a copy.</string>
+    <string name="quick_ticket_choose">Choose a ticket</string>
+    <string name="quick_ticket_replace">Replace ticket</string>
+    <string name="quick_ticket_open">Open ticket</string>
+    <string name="quick_ticket_bad_type">Choose a PDF or an image file.</string>
+    <string name="quick_ticket_access_error">Could not keep access to this file. Choose a file from another folder.</string>
+    <string name="quick_ticket_storage_error">Could not update the pinned ticket.</string>
+    <string name="quick_ticket_open_error">Could not open this file. Check if it is still available and a viewer is installed.</string>
+    <string name="quick_pin_remove">Remove</string>
+</resources>

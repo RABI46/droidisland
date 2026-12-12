@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tools_title">Herramientas rápidas</string>
+    <string name="quick_tools_back">Volver</string>
+    <string name="quick_tools_close">Cerrar</string>
+    <string name="quick_tools_active">Activo</string>
+    <string name="quick_tools_pause">Pausar la isla</string>
+    <string name="quick_tools_charge">Aviso de carga</string>
+    <string name="quick_tools_parking">Lugar de aparcamiento</string>
+    <string name="quick_tools_sleep">Temporizador de sueño</string>
+    <string name="quick_tools_discreet">Modo discreto</string>
+    <string name="quick_tools_ticket">Billete fijado</string>
+    <string name="quick_tools_calculator">Calculadora rápida</string>
+    <string name="quick_tools_checklist">Lista de tareas</string>
+    <string name="quick_tools_pause_help">La isla vuelve sola. Las notificaciones de Android siguen activas.</string>
+    <string name="quick_tools_remaining">Vuelve en unos %1$d min</string>
+    <string name="quick_tools_resume">Mostrar la isla ahora</string>
+    <string name="quick_tools_pause_minutes">Ocultar %1$d min</string>
+    <string name="quick_tools_discreet_help">Oculta nombres, vistas previas y respuestas rápidas en la isla.</string>
+    <string name="quick_tools_private_notification">Notificación oculta</string>
+    <string name="quick_tools_private_call">Llamada en curso</string>
+</resources>

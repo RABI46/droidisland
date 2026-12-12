@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_charge_alert_title">Avviso di ricarica</string>
+    <string name="island_charge_alert_description">Ricevi una notifica per ricarica quando la batteria raggiunge la soglia impostata.</string>
+    <string name="island_charge_alert_percent">%1$d%%</string>
+    <string name="island_charge_alert_permission">Consenti le notifiche per ricevere gli avvisi di ricarica.</string>
+    <string name="island_charge_alert_settings">Impostazioni delle notifiche</string>
+    <string name="island_charge_alert_reached">La batteria ha raggiunto la soglia del %1$d%%.</string>
+    <string name="island_power_keep_running">Mantieni DroidIsland attivo per usare questo strumento.</string>
+    <string name="island_sleep_timer_title">Timer sospensione</string>
+    <string name="island_sleep_timer_description">Metti in pausa la riproduzione dopo il tempo scelto. Android può ritardare la pausa quando il telefono è in sospensione.</string>
+    <string name="island_sleep_timer_remaining">Mancano %1$s</string>
+    <string name="island_sleep_timer_paused">Pausa richiesta.</string>
+    <string name="island_sleep_timer_no_media">Nessun contenuto in riproduzione allo scadere del timer.</string>
+    <string name="island_sleep_timer_access">Consenti a DroidIsland di accedere alle notifiche per controllare la riproduzione.</string>
+</resources>

@@ -101,3 +101,6 @@ internal object IslandClockTools {
         _charge.update { updateChargeSession(it, plugged, connectedEvent, percent, SystemClock.elapsedRealtime()) }
     }
 }
+
+internal fun showExpandedClockDuo(selectedClock: ClockTarget?, stopwatchActive: Boolean, enabled: Boolean): Boolean =
+    enabled && selectedClock == ClockTarget.LOCAL_TIMER && stopwatchActive

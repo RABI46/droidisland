@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tools_title">Outils rapides</string>
+    <string name="quick_tools_back">Retour</string>
+    <string name="quick_tools_close">Fermer</string>
+    <string name="quick_tools_active">Actif</string>
+    <string name="quick_tools_pause">Pause de l’îlot</string>
+    <string name="quick_tools_charge">Alerte de charge</string>
+    <string name="quick_tools_parking">Place de stationnement</string>
+    <string name="quick_tools_sleep">Minuteur sommeil</string>
+    <string name="quick_tools_discreet">Mode discret</string>
+    <string name="quick_tools_ticket">Ticket épinglé</string>
+    <string name="quick_tools_calculator">Calcul express</string>
+    <string name="quick_tools_checklist">Mini-liste à cocher</string>
+    <string name="quick_tools_pause_help">L’îlot revient tout seul. Les notifications Android restent actives.</string>
+    <string name="quick_tools_remaining">Revient dans environ %1$d min</string>
+    <string name="quick_tools_resume">Réafficher l’îlot maintenant</string>
+    <string name="quick_tools_pause_minutes">Masquer %1$d min</string>
+    <string name="quick_tools_discreet_help">Masque les noms, les aperçus et les réponses rapides dans l’îlot.</string>
+    <string name="quick_tools_private_notification">Notification masquée</string>
+    <string name="quick_tools_private_call">Appel en cours</string>
+</resources>

@@ -58,7 +58,10 @@ import com.droidisland.app.R
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandOverlayRoot
 import com.droidisland.app.island.IslandClockTools
+import com.droidisland.app.island.quicktools.ChargeSleepTools
 import com.droidisland.app.droidbar.DroidbarOverlay
+import com.droidisland.app.island.quicktools.IslandToolModes
+import com.droidisland.app.island.quicktools.QuickToolsActivity
 import com.droidisland.app.island.IslandStateManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -298,6 +301,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_ON) {
+                ChargeSleepTools.onScreenOn()
                 IslandClockTools.setInteractive(true)
                 persistentTelemetryManager?.onScreenInteractiveChanged(true)
                 val locked = overlaysLocked()
@@ -388,12 +392,14 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_POWER_DISCONNECTED) {
+                ChargeSleepTools.onPowerDisconnected()
                 IslandClockTools.batterySample(false, false, null)
                 IslandStateManager.updatePersistentCharging(false, 0, null)
                 fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.CHARGING_DISCONNECTED)
                 return
             }
             if (action == Intent.ACTION_BATTERY_CHANGED) {
+                ChargeSleepTools.onBatteryIntent(intent)
                 val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                 val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
                 val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -523,6 +529,7 @@ class IslandOverlayService : Service() {
         IslandStateManager.autoDismissNotifications = currentSettings.autoDismissNotifications
         IslandStateManager.autoDismissNotificationSeconds = currentSettings.notificationAutoDismissSeconds
         val initialBattery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        ChargeSleepTools.attach(this, serviceScope, initialBattery)
         IslandClockTools.setInteractive(getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true)
         val initialStatus = initialBattery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val initialCharging = initialStatus == BatteryManager.BATTERY_STATUS_CHARGING || initialStatus == BatteryManager.BATTERY_STATUS_FULL
@@ -556,6 +563,21 @@ class IslandOverlayService : Service() {
         startAutoUpdateChecker()
         startSystemToolsScheduleChecker()
         initSystemToolsOverlaysObserver()
+        IslandToolModes.initialize(this)
+        serviceScope.launch {
+            IslandToolModes.state.collectLatest { modes ->
+                if (modes.hideIsland()) {
+                    IslandStateManager.setKeyboardFocused(false)
+                    IslandStateManager.collapse()
+                }
+                updateWindowState(IslandStateManager.isExpanded.value)
+                val remaining = modes.remaining()
+                if (modes.pauseDeadlineElapsed > 0) {
+                    if (remaining > 0) delay(remaining)
+                    IslandToolModes.expirePause(modes.pauseDeadlineElapsed)
+                }
+            }
+        }
 
         persistentTelemetryManager = PersistentWidgetTelemetryManager(this).apply { start(currentSettings) }
 
@@ -674,11 +696,15 @@ class IslandOverlayService : Service() {
             this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
         )
 
+        val toolsIntent = PendingIntent.getActivity(
+            this, 119, QuickToolsActivity.launchIntent(this), PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_island)
             .setContentTitle("Droidisland is active")
             .setContentText("Dynamic Island is running")
             .setContentIntent(pendingIntent)
+            .addAction(R.drawable.ic_notification_island, getString(R.string.quick_tools_title), toolsIntent)
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
@@ -998,9 +1024,10 @@ class IslandOverlayService : Service() {
         IslandStateManager.setDeviceLocked(isDeviceLocked)
         val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape || expanded) && !isDeviceLocked
 
-        if (!allowedInOrientation) {
+        if (!allowedInOrientation || IslandToolModes.state.value.hideIsland()) {
             collapseJob?.cancel()
             isCollapsing = false
+            wasExpanded = false
             applyLayoutParams(
                 view = view,
                 params = params,
@@ -1298,6 +1325,7 @@ class IslandOverlayService : Service() {
     }
 
 override fun onDestroy() {
+        ChargeSleepTools.detach(this)
         removeDroidbar()
         removePixelGridOverlay()
         removeLightingOverlay()

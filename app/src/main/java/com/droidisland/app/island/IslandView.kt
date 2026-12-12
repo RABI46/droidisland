@@ -71,6 +71,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -231,6 +232,10 @@ import com.droidisland.app.model.ActiveTimerState
 import com.droidisland.app.model.IslandPriority
 import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.island.quicktools.IslandToolModes
+import com.droidisland.app.island.quicktools.QuickToolsActivity
+import com.droidisland.app.island.quicktools.displayIslandCall
+import com.droidisland.app.island.quicktools.displayIslandNotification
 import com.droidisland.app.model.DesignLanguage
 import com.droidisland.app.model.MediaInfo
 import com.droidisland.app.model.NotificationInfo
@@ -399,6 +404,7 @@ fun extractMediaAccentColor(bitmap: Bitmap?): Color {
 
 private val LocalIslandHapticsEnabled = androidx.compose.runtime.compositionLocalOf { true }
 private val LocalIslandGlassEnabled = androidx.compose.runtime.compositionLocalOf { false }
+private val LocalIslandDiscreet = androidx.compose.runtime.compositionLocalOf { false }
 
 private fun glassButtonHighlightBorder(): BorderStroke = BorderStroke(
     width = 0.85.dp,
@@ -836,9 +842,11 @@ fun IslandOverlayRoot(
     onBoundsChange: (widthPx: Int, heightPx: Int) -> Unit = { _, _ -> },
     onCompactRectsChange: (rects: List<android.graphics.Rect>) -> Unit = {}
 ) {
+    val toolModes by IslandToolModes.state.collectAsState()
     androidx.compose.runtime.CompositionLocalProvider(
         LocalIslandHapticsEnabled provides settings.hapticsEnabled,
-        LocalIslandGlassEnabled provides settings.isGlass
+        LocalIslandGlassEnabled provides settings.isGlass,
+        LocalIslandDiscreet provides toolModes.discreet
     ) {
     val isExpanded by IslandStateManager.isExpanded.collectAsState()
     val isPopIn by IslandStateManager.isPopInActive.collectAsState()
@@ -847,7 +855,8 @@ fun IslandOverlayRoot(
     val conversations by IslandStateManager.conversations.collectAsState()
     val progressNotification by IslandStateManager.activeProgress.collectAsState()
     val recording by IslandStateManager.screenRecordingState.collectAsState()
-    val activeCall by IslandStateManager.activeCallState.collectAsState()
+    val observedCall by IslandStateManager.activeCallState.collectAsState()
+    val activeCall = displayIslandCall(observedCall, toolModes.discreet, stringResource(R.string.quick_tools_private_call))
     val activeTimer by IslandStateManager.activeTimerState.collectAsState()
     val temporaryCharging by IslandStateManager.activeCharging.collectAsState()
     val persistentChargingInfo by IslandStateManager.persistentCharging.collectAsState()
@@ -899,15 +908,16 @@ fun IslandOverlayRoot(
     val serviceDisplayRotation by IslandStateManager.displayRotation.collectAsState()
     val allowInOrientation = settings.isEnabled && (settings.showInLandscape || !isLandscape || isExpanded) && !isDeviceLocked
 
-    if (!allowInOrientation || !settings.isEnabled) {
+    if (!allowInOrientation || !settings.isEnabled || toolModes.hideIsland()) {
         return@CompositionLocalProvider
     }
 
     val currentMedia = media
     val currentLyrics by LyricsManager.currentLyrics.collectAsState()
     val hasAvailableLyrics = settings.showMediaLyrics && currentLyrics.isNotEmpty()
-    val currentNotif = notification
-    val currentProgress = progressNotification
+    val privateLabel = stringResource(R.string.quick_tools_private_notification)
+    val currentNotif = displayIslandNotification(notification, toolModes.discreet, privateLabel)
+    val currentProgress = displayIslandNotification(progressNotification, toolModes.discreet, privateLabel)
     val mediaArt = currentMedia?.albumArt ?: currentMedia?.appIcon
     val mediaAccentColor = remember(mediaArt) { extractMediaAccentColor(mediaArt) }
     val blurredMediaArt = remember(mediaArt, settings.blurredAlbumArtBackground) {
@@ -923,6 +933,7 @@ fun IslandOverlayRoot(
     val lapStopwatch by IslandClockTools.stopwatch.collectAsState()
     val selectedClock = clockTarget(settings.showTimer, activeTimer.isActive, localCountdown.active, lapStopwatch.active)
     val localClock = selectedClock?.takeUnless { it == ClockTarget.EXTERNAL_TIMER }
+    val showClockDuo = showExpandedClockDuo(selectedClock, lapStopwatch.active, rememberClockDuoEnabled().value)
     val isTimer = allowInOrientation && selectedClock != null
     val isProgress = allowInOrientation && currentProgress != null && settings.showLiveProgress
     val isNotification = allowInOrientation && currentNotif != null && settings.showNotifications
@@ -1613,7 +1624,9 @@ fun IslandOverlayRoot(
     }
 
     val mediaExtraLyricsHeight = if (hasAvailableLyrics) (24.dp * settings.expandedScale) else 0.dp
+    val expandedDuoHeight = (194.dp * settings.expandedScale).coerceAtLeast(150.dp)
     val expandedCard1FullHeight = when {
+        primaryPriority == IslandPriority.TIMER && showClockDuo -> expandedDuoHeight
         primaryPriority == IslandPriority.TIMER && localClock == ClockTarget.STOPWATCH -> (156.dp * settings.expandedScale).coerceAtLeast(120.dp)
         primaryPriority == IslandPriority.SCREEN_RECORDING || primaryPriority == IslandPriority.TIMER || primaryPriority == IslandPriority.CALL || primaryPriority == IslandPriority.FPS || primaryPriority == IslandPriority.RAM || primaryPriority == IslandPriority.WEATHER || primaryPriority == IslandPriority.NETWORK_SPEED || primaryPriority == IslandPriority.CHARGING || primaryPriority == IslandPriority.ALARM -> (78.dp * settings.expandedScale).coerceAtLeast(68.dp)
         primaryPriority == IslandPriority.PROGRESS -> (84.dp * settings.expandedScale).coerceAtLeast(74.dp)
@@ -1630,6 +1643,7 @@ fun IslandOverlayRoot(
     }
 
     fun getExpandedHeightForPriority(priority: IslandPriority?): Dp {
+        if (priority == IslandPriority.TIMER && showClockDuo) return expandedDuoHeight
         if (priority == IslandPriority.TIMER && localClock == ClockTarget.STOPWATCH) {
             return (156.dp * settings.expandedScale).coerceAtLeast(120.dp)
         }
@@ -2278,6 +2292,7 @@ fun IslandOverlayRoot(
                                     activeCall = activeCall,
                                     activeTimer = activeTimer,
                                     localClock = localClock.takeIf { allowInOrientation },
+                                    showClockDuo = showClockDuo,
                                     flashlightLevel = flashlightLevel,
                                     maxFlashlightLevel = maxFlashlightLevel,
                                     fpsInfo = fpsInfo,
@@ -2501,6 +2516,7 @@ fun IslandOverlayRoot(
                                     activeCall = activeCall,
                                     activeTimer = activeTimer,
                                     localClock = localClock.takeIf { allowInOrientation },
+                                    showClockDuo = showClockDuo,
                                     flashlightLevel = flashlightLevel,
                                     maxFlashlightLevel = maxFlashlightLevel,
                                     fpsInfo = fpsInfo,
@@ -2748,6 +2764,7 @@ fun IslandOverlayRoot(
                                     activeCall = activeCall,
                                     activeTimer = activeTimer,
                                     localClock = localClock.takeIf { allowInOrientation },
+                                    showClockDuo = showClockDuo,
                                     flashlightLevel = flashlightLevel,
                                     maxFlashlightLevel = maxFlashlightLevel,
                                     fpsInfo = fpsInfo,
@@ -3660,6 +3677,17 @@ fun IslandOverlayRoot(
             }
         }
         }
+        }
+        if (isExpanded && !isKeyboardFocused) {
+            BouncyFilledTonalButton(
+                onClick = {
+                    triggerHaptic()
+                    if (QuickToolsActivity.open(context)) IslandStateManager.collapse()
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
+            ) {
+                Text(stringResource(R.string.quick_tools_title))
+            }
         }
     }
     }
@@ -4714,6 +4742,7 @@ internal fun ExpandedCardContent(
     activeCall: ActiveCallState = ActiveCallState(),
     activeTimer: ActiveTimerState = ActiveTimerState(),
     localClock: ClockTarget? = null,
+    showClockDuo: Boolean = false,
     flashlightLevel: Int = 1,
     maxFlashlightLevel: Int = 1,
     fpsInfo: FpsInfo = FpsInfo(),
@@ -4743,16 +4772,20 @@ internal fun ExpandedCardContent(
         }
         IslandPriority.TIMER -> {
             if (localClock == null) ExpandedTimerView(activeTimer, onCollapse, scale, designLanguage = designLanguage)
-            else LocalClockFace(localClock, onCollapse, glassEnabled = LocalIslandGlassEnabled.current)
+            else LocalClockFace(
+                localClock, onCollapse, glassEnabled = LocalIslandGlassEnabled.current, showDuo = showClockDuo
+            )
         }
         IslandPriority.POP_NOTIFICATION -> {
-            ConversationPicker(notification, onCollapse, scale, notificationMaxLines, designLanguage)
+            if (LocalIslandDiscreet.current) DiscreetNotificationCard(onCollapse)
+            else ConversationPicker(notification, onCollapse, scale, notificationMaxLines, designLanguage)
         }
         IslandPriority.CHARGING -> {
             ExpandedChargingView(charging, onCollapse, scale, designLanguage = designLanguage)
         }
         IslandPriority.PROGRESS -> {
-            ExpandedProgressView(notification, onCollapse, scale, designLanguage = designLanguage)
+            if (LocalIslandDiscreet.current) DiscreetNotificationCard(onCollapse)
+            else ExpandedProgressView(notification, onCollapse, scale, designLanguage = designLanguage)
         }
         IslandPriority.MEDIA -> {
             ExpandedMediaView(
@@ -5849,6 +5882,22 @@ fun ExpandedChargingView(
                     maxLines = 1
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DiscreetNotificationCard(onCollapse: () -> Unit) {
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.quick_tools_private_notification),
+            modifier = Modifier.weight(1f),
+            color = Color(0xFFF4F4F5),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        BouncyIconButton(onClick = onCollapse) {
+            Icon(Icons.Rounded.Close, stringResource(R.string.cd_dismiss), tint = Color(0xFFF4F4F5))
         }
     }
 }

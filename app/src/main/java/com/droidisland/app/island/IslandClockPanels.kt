@@ -1,5 +1,7 @@
 package com.droidisland.app.island
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,11 +66,30 @@ internal fun alarmCountdownText(totalMinutes: Long, compact: Boolean): String {
     }
 }
 
+private const val clockDisplayFile = "island_clock_display"
+private const val expandedDuoKey = "expanded_duo"
+
+@Composable
+internal fun rememberClockDuoEnabled(): State<Boolean> {
+    val context = LocalContext.current.applicationContext
+    val prefs = remember(context) { context.getSharedPreferences(clockDisplayFile, Context.MODE_PRIVATE) }
+    return produceState(prefs.getBoolean(expandedDuoKey, true), prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == expandedDuoKey || key == null) value = prefs.getBoolean(expandedDuoKey, true)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        value = prefs.getBoolean(expandedDuoKey, true)
+        awaitDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+}
+
 @Composable
 internal fun IslandClockMenu(
     settings: IslandSettings,
     onSettings: ((IslandSettings) -> IslandSettings) -> Unit
 ) {
+    val context = LocalContext.current.applicationContext
+    val showDuo by rememberClockDuoEnabled()
     val chrono by IslandClockTools.stopwatch.collectAsState()
     val timer by IslandClockTools.countdown.collectAsState()
     val now = interactiveElapsed(chrono.startedAt != null || timer.deadline != null, until = timer.deadline.takeIf { chrono.startedAt == null })
@@ -157,6 +179,21 @@ internal fun IslandClockMenu(
         }
         OutlinedCard(Modifier.fillMaxWidth()) {
             ListItem(
+                headlineContent = { Text(stringResource(R.string.island_clock_duo_title)) },
+                supportingContent = { Text(stringResource(R.string.island_clock_duo_help)) },
+                trailingContent = {
+                    Switch(
+                        checked = showDuo,
+                        onCheckedChange = { enabled ->
+                            context.getSharedPreferences(clockDisplayFile, Context.MODE_PRIVATE)
+                                .edit().putBoolean(expandedDuoKey, enabled).apply()
+                        }
+                    )
+                }
+            )
+        }
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            ListItem(
                 headlineContent = { Text(stringResource(R.string.island_charge_tracking)) },
                 supportingContent = { Text(stringResource(R.string.island_charge_tracking_help)) },
                 trailingContent = {
@@ -183,63 +220,56 @@ internal fun IslandClockMenu(
 }
 
 @Composable
-internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit, glassEnabled: Boolean) {
+internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit, glassEnabled: Boolean, showDuo: Boolean = false) {
     val chrono by IslandClockTools.stopwatch.collectAsState()
     val countdown by IslandClockTools.countdown.collectAsState()
-    val stopwatch = kind == ClockTarget.STOPWATCH
+    val showStopwatch = showDuo || kind == ClockTarget.STOPWATCH
+    val showCountdown = showDuo || kind == ClockTarget.LOCAL_TIMER
+    val stopwatchRunning = showStopwatch && chrono.startedAt != null
+    val countdownDeadline = countdown.deadline.takeIf { showCountdown }
     val now = interactiveElapsed(
-        update = if (stopwatch) chrono.startedAt != null else countdown.deadline != null,
-        until = countdown.deadline.takeUnless { stopwatch }
+        update = stopwatchRunning || countdownDeadline != null,
+        until = countdownDeadline.takeUnless { stopwatchRunning }
     )
-    val remaining = countdown.remainingAt(now)
-    val paused = if (stopwatch) chrono.startedAt == null else countdown.pausedMs != null
-    val title = if (stopwatch) R.string.island_clock_stopwatch else if (remaining == 0L) R.string.island_clock_finished else R.string.island_clock_timer
     val colors = ClockOverlayPalette
-    val controlColors = IconButtonDefaults.iconButtonColors(
-        contentColor = colors.control,
-        disabledContentColor = colors.disabledControl
-    )
     val contentModifier = if (glassEnabled) {
         Modifier.background(colors.glassScrim, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp)
     } else Modifier
     Column(Modifier.fillMaxSize().then(contentModifier)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(title),
-                    color = colors.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = formatClock(if (stopwatch) chrono.elapsedMs(now) else remaining + 999),
-                    color = colors.time,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-            IconButton(onClick = if (stopwatch) IslandClockTools::toggleStopwatch else IslandClockTools::toggleTimer,
-                enabled = stopwatch || remaining > 0, colors = controlColors) {
-                Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    stringResource(if (paused) R.string.island_clock_resume else R.string.island_clock_pause))
-            }
-            if (stopwatch) {
-                IconButton(onClick = IslandClockTools::lap, enabled = chrono.startedAt != null, colors = controlColors) {
+        if (showStopwatch) {
+            ClockFaceRow(
+                title = stringResource(R.string.island_clock_stopwatch),
+                time = formatClock(chrono.elapsedMs(now)),
+                paused = !stopwatchRunning,
+                pauseEnabled = true,
+                onToggle = IslandClockTools::toggleStopwatch
+            ) { controlColors ->
+                IconButton(onClick = IslandClockTools::lap, enabled = stopwatchRunning, colors = controlColors) {
                     Icon(Icons.Rounded.Flag, stringResource(R.string.island_clock_lap))
                 }
-            } else {
+            }
+        }
+        if (showDuo) {
+            HorizontalDivider(color = colors.title.copy(alpha = 0.22f))
+        }
+        if (showCountdown) {
+            val remaining = countdown.remainingAt(now)
+            ClockFaceRow(
+                title = stringResource(if (remaining == 0L) R.string.island_clock_finished else R.string.island_clock_timer),
+                time = formatClock(remaining + 999L),
+                paused = countdown.pausedMs != null,
+                pauseEnabled = remaining > 0L,
+                onToggle = IslandClockTools::toggleTimer
+            ) { controlColors ->
                 IconButton(onClick = IslandClockTools::restartTimer, colors = controlColors) {
                     Icon(Icons.Rounded.Replay, stringResource(R.string.island_clock_restart))
                 }
-                IconButton(onClick = { IslandClockTools.stopTimer(); onCollapse() }, colors = controlColors) {
+                IconButton(onClick = { IslandClockTools.stopTimer(); if (!showDuo) onCollapse() }, colors = controlColors) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.island_clock_stop))
                 }
             }
         }
-        if (stopwatch) {
+        if (showStopwatch && chrono.lapDurations().isNotEmpty()) {
             val laps = chrono.lapDurations()
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                 laps.forEachIndexed { i, split ->
@@ -250,5 +280,45 @@ internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit, glassEnab
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ClockFaceRow(
+    title: String,
+    time: String,
+    paused: Boolean,
+    pauseEnabled: Boolean,
+    onToggle: () -> Unit,
+    actions: @Composable RowScope.(IconButtonColors) -> Unit
+) {
+    val colors = ClockOverlayPalette
+    val controlColors = IconButtonDefaults.iconButtonColors(
+        contentColor = colors.control,
+        disabledContentColor = colors.disabledControl
+    )
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = colors.title,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = time,
+                color = colors.time,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        IconButton(onClick = onToggle, enabled = pauseEnabled, colors = controlColors) {
+            val operation = stringResource(if (paused) R.string.island_clock_resume else R.string.island_clock_pause)
+            Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, "$title: $operation")
+        }
+        actions(controlColors)
     }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_charge_alert_title">Charge alert</string>
+    <string name="island_charge_alert_description">Get one notification per charging session when the battery reaches your target.</string>
+    <string name="island_charge_alert_percent">%1$d%%</string>
+    <string name="island_charge_alert_permission">Allow notifications to receive charge alerts.</string>
+    <string name="island_charge_alert_settings">Notification settings</string>
+    <string name="island_charge_alert_reached">The battery has reached your %1$d%% target.</string>
+    <string name="island_power_keep_running">Keep DroidIsland active to use this tool.</string>
+    <string name="island_sleep_timer_title">Sleep timer</string>
+    <string name="island_sleep_timer_description">Pause the active media player after a set time. Android may delay the action while the phone sleeps.</string>
+    <string name="island_sleep_timer_remaining">%1$s remaining</string>
+    <string name="island_sleep_timer_paused">Pause requested.</string>
+    <string name="island_sleep_timer_no_media">No media was playing when the timer ended.</string>
+    <string name="island_sleep_timer_access">Allow DroidIsland notification access to control media.</string>
+</resources>

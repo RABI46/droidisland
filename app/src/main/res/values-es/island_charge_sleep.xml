@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_charge_alert_title">Aviso de carga</string>
+    <string name="island_charge_alert_description">Recibe una notificación por carga cuando la batería llegue a tu objetivo.</string>
+    <string name="island_charge_alert_percent">%1$d %%</string>
+    <string name="island_charge_alert_permission">Permite las notificaciones para recibir los avisos de carga.</string>
+    <string name="island_charge_alert_settings">Ajustes de notificaciones</string>
+    <string name="island_charge_alert_reached">La batería ha alcanzado tu objetivo del %1$d %%.</string>
+    <string name="island_power_keep_running">Mantén DroidIsland activo para usar esta herramienta.</string>
+    <string name="island_sleep_timer_title">Temporizador de sueño</string>
+    <string name="island_sleep_timer_description">Pausa la reproducción al cabo del tiempo elegido. Android puede retrasar la pausa mientras el teléfono está en reposo.</string>
+    <string name="island_sleep_timer_remaining">Quedan %1$s</string>
+    <string name="island_sleep_timer_paused">Pausa solicitada.</string>
+    <string name="island_sleep_timer_no_media">No había contenido en reproducción al terminar el temporizador.</string>
+    <string name="island_sleep_timer_access">Permite a DroidIsland el acceso a las notificaciones para controlar la reproducción.</string>
+</resources>

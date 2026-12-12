@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_duo_title">Cronometro e timer insieme</string>
+    <string name="island_clock_duo_help">Mostra due righe nell’isola aperta quando entrambi gli strumenti sono attivi. In modalità compatta ne mostra uno solo.</string>
+</resources>

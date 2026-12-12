@@ -1590,6 +1590,15 @@ fun MainScreen(
                 com.droidisland.app.island.IslandClockMenu(settings, viewModel::updateSettings)
             }
 
+            item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { com.droidisland.app.island.quicktools.QuickToolsActivity.open(context) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.quick_tools_title))
+                }
+            }
+
             // SECTION 5B: SYSTEM ALERTS & INDICATORS (ALWAYS TOP PRIORITY)
             item {
                 SectionHeader(
