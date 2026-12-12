@@ -427,6 +427,20 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             return
         }
 
+        val showIntent = nextAlarm.showIntent
+        val creator = showIntent?.creatorPackage
+        val hasAlarmScreen = creator?.let { pkg ->
+            runCatching {
+                val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                    .setPackage(pkg)
+                context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null
+            }.getOrDefault(false)
+        } ?: false
+        if (!com.droidisland.app.island.isClockAlarmSource(creator, hasAlarmScreen)) {
+            IslandStateManager.updateAlarm(null)
+            return
+        }
+
         val now = System.currentTimeMillis()
         val triggerTime = nextAlarm.triggerTime
         val minutesLeft = com.droidisland.app.island.alarmCountdownMinutes(triggerTime, now)
@@ -438,7 +452,7 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
                     triggerTimeMs = triggerTime,
                     formattedTime = formatted,
                     remainingMinutes = minutesLeft,
-                    showIntent = nextAlarm.showIntent
+                    showIntent = showIntent
                 )
             )
         } else {

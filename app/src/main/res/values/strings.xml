@@ -459,6 +459,7 @@
     <string name="cd_next_track">Next Track</string>
     <string name="cd_notification_icon">Notification Icon</string>
     <string name="cd_open_alarms">Open Alarms</string>
+    <string name="island_shortcut_unavailable">Shortcut unavailable on this device.</string>
     <string name="cd_options">Options</string>
     <string name="cd_pick_icon">Pick icon</string>
     <string name="cd_play_pause">Play/Pause</string>

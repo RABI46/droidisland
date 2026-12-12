@@ -472,6 +472,7 @@
     <string name="cd_next_track">Piste suivante</string>
     <string name="cd_notification_icon">Icône de notification</string>
     <string name="cd_open_alarms">Ouvrir les alarmes</string>
+    <string name="island_shortcut_unavailable">Raccourci indisponible sur cet appareil.</string>
     <string name="cd_options">Options</string>
     <string name="cd_pick_icon">Choisir une icône</string>
     <string name="cd_play_pause">Lecture/Pause</string>

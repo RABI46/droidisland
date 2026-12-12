@@ -5694,6 +5694,16 @@ fun ExpandedMediaView(
     }
 }
 
+private inline fun openWidgetShortcut(
+    context: android.content.Context,
+    onCollapse: () -> Unit,
+    open: () -> Boolean
+) {
+    if (open()) onCollapse() else android.widget.Toast.makeText(
+        context, R.string.island_shortcut_unavailable, android.widget.Toast.LENGTH_SHORT
+    ).show()
+}
+
 @Composable
 fun ExpandedChargingView(
     charging: IslandStateManager.ChargingInfo?,
@@ -5701,6 +5711,8 @@ fun ExpandedChargingView(
     scale: Float = 1.0f,
     designLanguage: DesignLanguage = DesignLanguage.DROIDBUBBLE
 ) {
+    val context = LocalContext.current
+    val openBatteryLabel = stringResource(R.string.cd_open_battery)
     val mintChargingGreen = Color(0xFF7CE8A0)
     val wattage = charging?.wattage
     val observation = IslandClockTools.charge.collectAsState().value
@@ -5733,7 +5745,9 @@ fun ExpandedChargingView(
     val subtitleSize = (13f * scale).coerceIn(11.5f, 15f).sp
 
     Row(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clickable(onClickLabel = openBatteryLabel) {
+            openWidgetShortcut(context, onCollapse) { openIslandBattery(context) }
+        },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
@@ -7546,6 +7560,8 @@ fun ExpandedWeatherView(
     scale: Float = 1.0f,
     designLanguage: DesignLanguage = DesignLanguage.DROIDBUBBLE
 ) {
+    val context = LocalContext.current
+    val openWeatherLabel = stringResource(R.string.cd_weather)
     val weatherIcon = when {
         weatherInfo.condition.contains("Sun", ignoreCase = true) || weatherInfo.condition.contains("Clear", ignoreCase = true) -> Icons.Default.WbSunny
         weatherInfo.condition.contains("Rain", ignoreCase = true) || weatherInfo.condition.contains("Drizzle", ignoreCase = true) || weatherInfo.condition.contains("Shower", ignoreCase = true) -> Icons.Default.WaterDrop
@@ -7570,6 +7586,9 @@ fun ExpandedWeatherView(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .clickable(onClickLabel = openWeatherLabel) {
+                    openWidgetShortcut(context, onCollapse) { openIslandWeather(context) }
+                }
                 .padding(end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -8145,6 +8164,8 @@ fun ExpandedAlarmView(
     designLanguage: DesignLanguage = DesignLanguage.DROIDBUBBLE
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val openAlarmsLabel = stringResource(R.string.cd_open_alarms)
+    val openAlarms = { openWidgetShortcut(context, onCollapse) { openIslandAlarms(context, alarmInfo?.showIntent) } }
     val iconSize = (30.dp * scale).coerceIn(24.dp, 36.dp)
     val iconGap = (12.dp * scale).coerceIn(8.dp, 16.dp)
     val titleSize = (20f * scale).coerceIn(17f, 24f).sp
@@ -8172,6 +8193,7 @@ fun ExpandedAlarmView(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .clickable(onClickLabel = openAlarmsLabel, onClick = openAlarms)
                 .padding(end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -8209,27 +8231,7 @@ fun ExpandedAlarmView(
         }
 
         BouncyFilledTonalButton(
-            onClick = {
-                if (alarmInfo?.showIntent != null) {
-                    runCatching {
-                        alarmInfo.showIntent.send()
-                    }.onFailure {
-                        runCatching {
-                            val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).apply {
-                                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                            }
-                            context.startActivity(intent)
-                        }
-                    }
-                } else {
-                    runCatching {
-                        val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).apply {
-                            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                        }
-                        context.startActivity(intent)
-                    }
-                }
-            },
+            onClick = openAlarms,
             modifier = Modifier.size(circleButtonSize),
             shape = if (isM3) M3CookieShape else CircleShape,
             contentPadding = PaddingValues(0.dp),
