@@ -152,7 +152,7 @@ object IslandStateManager {
     data class AlarmInfo(
         val triggerTimeMs: Long = 0L,
         val formattedTime: String = "",
-        val timeRemainingFormatted: String = "",
+        val remainingMinutes: Long? = null,
         val showIntent: android.app.PendingIntent? = null
     )
 
@@ -254,6 +254,9 @@ object IslandStateManager {
     val isTimerActive: Boolean
         get() = _activeTimerState.value.isActive
 
+    val isLocalTimerActive get() = IslandClockTools.countdown.value.active
+    val isStopwatchActive get() = IslandClockTools.stopwatch.value.active
+
     val isRecordingActive: Boolean
         get() = _screenRecordingState.value.isRecording
 
@@ -305,7 +308,7 @@ object IslandStateManager {
         get() = _alarmInfo.value != null
 
     val isOccupied: Boolean
-        get() = isCallActive || isRecordingActive || isTimerActive || isNotificationActive || isMediaActive || isProgressActive || isChargingActive || isUnlockActive || isBluetoothActive || isFlashlightActive || isRingerModeActive || isAirplaneModeActive || isClipboardActive || isAlarmActive
+        get() = isCallActive || isRecordingActive || isTimerActive || isLocalTimerActive || isStopwatchActive || isNotificationActive || isMediaActive || isProgressActive || isChargingActive || isUnlockActive || isBluetoothActive || isFlashlightActive || isRingerModeActive || isAirplaneModeActive || isClipboardActive || isAlarmActive
 
     // Live priority determination: Call is top priority, then Media, Flashlight, Progress, Screen Recording, and Notification alerts last
     val currentPriority: IslandPriority
@@ -316,7 +319,7 @@ object IslandStateManager {
                 isFlashlightActive -> IslandPriority.FLASHLIGHT
                 isProgressActive -> IslandPriority.PROGRESS
                 _screenRecordingState.value.isRecording -> IslandPriority.SCREEN_RECORDING
-                isTimerActive -> IslandPriority.TIMER
+                (isTimerActive || isLocalTimerActive || isStopwatchActive) -> IslandPriority.TIMER
                 _activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
                 isAlarmActive -> IslandPriority.ALARM
                 else -> IslandPriority.IDLE

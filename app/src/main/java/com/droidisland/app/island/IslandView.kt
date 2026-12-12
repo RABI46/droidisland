@@ -919,7 +919,11 @@ fun IslandOverlayRoot(
     }
     val isCall = allowInOrientation && activeCall.isActive && settings.showCalls
     val isRecording = allowInOrientation && recording.isRecording && settings.showScreenRecording
-    val isTimer = allowInOrientation && activeTimer.isActive && settings.showTimer
+    val localCountdown by IslandClockTools.countdown.collectAsState()
+    val lapStopwatch by IslandClockTools.stopwatch.collectAsState()
+    val selectedClock = clockTarget(settings.showTimer, activeTimer.isActive, localCountdown.active, lapStopwatch.active)
+    val localClock = selectedClock?.takeUnless { it == ClockTarget.EXTERNAL_TIMER }
+    val isTimer = allowInOrientation && selectedClock != null
     val isProgress = allowInOrientation && currentProgress != null && settings.showLiveProgress
     val isNotification = allowInOrientation && currentNotif != null && settings.showNotifications
     val isMedia = allowInOrientation && currentMedia != null && (!settings.dismissMediaOnPause || currentMedia.isPlaying) && (currentMedia.isPlaying || currentMedia.title.isNotBlank()) && settings.showMedia
@@ -952,6 +956,9 @@ fun IslandOverlayRoot(
     val isTaskConfirmation = allowInOrientation && activeTaskConfirmation != null && !isCharging && !isUnlock
 
     val alarmInfo by IslandStateManager.alarmInfo.collectAsState()
+    val alarmCompactLabel = if (settings.alarmCompactCountdown) {
+        alarmInfo?.remainingMinutes?.let { alarmCountdownText(it, compact = true) }
+    } else null
 
     val isAlarm = allowInOrientation && settings.showAlarm && IslandStateManager.isAlarmActive
 
@@ -1607,6 +1614,7 @@ fun IslandOverlayRoot(
 
     val mediaExtraLyricsHeight = if (hasAvailableLyrics) (24.dp * settings.expandedScale) else 0.dp
     val expandedCard1FullHeight = when {
+        primaryPriority == IslandPriority.TIMER && localClock == ClockTarget.STOPWATCH -> (156.dp * settings.expandedScale).coerceAtLeast(120.dp)
         primaryPriority == IslandPriority.SCREEN_RECORDING || primaryPriority == IslandPriority.TIMER || primaryPriority == IslandPriority.CALL || primaryPriority == IslandPriority.FPS || primaryPriority == IslandPriority.RAM || primaryPriority == IslandPriority.WEATHER || primaryPriority == IslandPriority.NETWORK_SPEED || primaryPriority == IslandPriority.CHARGING || primaryPriority == IslandPriority.ALARM -> (78.dp * settings.expandedScale).coerceAtLeast(68.dp)
         primaryPriority == IslandPriority.PROGRESS -> (84.dp * settings.expandedScale).coerceAtLeast(74.dp)
         primaryPriority == IslandPriority.POP_NOTIFICATION -> (notifBaseHeight * settings.expandedScale).coerceAtLeast(136.dp)
@@ -1622,6 +1630,9 @@ fun IslandOverlayRoot(
     }
 
     fun getExpandedHeightForPriority(priority: IslandPriority?): Dp {
+        if (priority == IslandPriority.TIMER && localClock == ClockTarget.STOPWATCH) {
+            return (156.dp * settings.expandedScale).coerceAtLeast(120.dp)
+        }
         val baseH = when (priority) {
             IslandPriority.CALL,
             IslandPriority.SCREEN_RECORDING,
@@ -2266,6 +2277,7 @@ fun IslandOverlayRoot(
                                     recording = recording,
                                     activeCall = activeCall,
                                     activeTimer = activeTimer,
+                                    localClock = localClock.takeIf { allowInOrientation },
                                     flashlightLevel = flashlightLevel,
                                     maxFlashlightLevel = maxFlashlightLevel,
                                     fpsInfo = fpsInfo,
@@ -2488,6 +2500,7 @@ fun IslandOverlayRoot(
                                     recording = recording,
                                     activeCall = activeCall,
                                     activeTimer = activeTimer,
+                                    localClock = localClock.takeIf { allowInOrientation },
                                     flashlightLevel = flashlightLevel,
                                     maxFlashlightLevel = maxFlashlightLevel,
                                     fpsInfo = fpsInfo,
@@ -2734,6 +2747,7 @@ fun IslandOverlayRoot(
                                     recording = recording,
                                     activeCall = activeCall,
                                     activeTimer = activeTimer,
+                                    localClock = localClock.takeIf { allowInOrientation },
                                     flashlightLevel = flashlightLevel,
                                     maxFlashlightLevel = maxFlashlightLevel,
                                     fpsInfo = fpsInfo,
@@ -3034,6 +3048,7 @@ fun IslandOverlayRoot(
                                         notification = currentNotif,
                                         progress = currentProgress,
                                         activeCall = activeCall,
+                                        useLocalClock = localClock != null,
                                         onDismissNotification = {
                                             IslandStateManager.dismissCurrentNotification()
                                         }
@@ -3203,6 +3218,7 @@ fun IslandOverlayRoot(
                                         notification = currentNotif,
                                         progress = currentProgress,
                                         activeCall = activeCall,
+                                        useLocalClock = localClock != null,
                                         onDismissNotification = {
                                             IslandStateManager.dismissCurrentNotification()
                                         }
@@ -3527,6 +3543,8 @@ fun IslandOverlayRoot(
                                 recording = recording,
                                 activeCall = activeCall,
                                 activeTimer = activeTimer,
+                                localClock = localClock.takeIf { allowInOrientation },
+                                alarmCompactLabel = alarmCompactLabel,
                                 isCompactDual = isCompactDual,
                                 isLeftCutout = settings.isLeftCutout,
                                 isRightCutout = settings.isRightCutout,
@@ -3697,6 +3715,7 @@ fun openAppForPriority(
     notification: NotificationInfo?,
     progress: NotificationInfo?,
     activeCall: ActiveCallState? = null,
+    useLocalClock: Boolean = false,
     onDismissNotification: (() -> Unit)? = null
 ) {
     when (priority) {
@@ -3707,7 +3726,8 @@ fun openAppForPriority(
         }
         IslandPriority.TIMER -> {
             val t = IslandStateManager.activeTimerState.value
-            launchAppOrIntent(context, t.packageName.ifBlank { null }, t.contentIntent)
+            if (useLocalClock) IslandStateManager.expand(IslandPriority.TIMER)
+            else if (t.isActive) launchAppOrIntent(context, t.packageName.ifBlank { null }, t.contentIntent)
         }
         IslandPriority.POP_NOTIFICATION -> {
             if (IslandStateManager.conversations.value.size > 1) {
@@ -4166,14 +4186,16 @@ fun AuxiliaryBubbleContent(
 }
 
 @Composable
-fun CompactContent(
+internal fun CompactContent(
     priority: IslandPriority,
     media: MediaInfo?,
     notification: NotificationInfo?,
     recording: ScreenRecordingState,
     activeCall: ActiveCallState = ActiveCallState(),
     activeTimer: ActiveTimerState = ActiveTimerState(),
+    localClock: ClockTarget? = null,
     isCompactDual: Boolean = false,
+    alarmCompactLabel: String? = null,
     isLeftCutout: Boolean = false,
     isRightCutout: Boolean = false,
     isTeardropCutout: Boolean = false,
@@ -4426,7 +4448,16 @@ fun CompactContent(
 
             IslandPriority.TIMER -> {
                 val orangeTint = if (isM3) m3Primary else Color(0xFFFF9F0A)
-                val timerText = if (activeTimer.isFinished) "00:00" else formatTimerDuration(activeTimer.computeRemainingMs())
+                val timerText = if (localClock != null) {
+                    val timer by IslandClockTools.countdown.collectAsState()
+                    val chrono by IslandClockTools.stopwatch.collectAsState()
+                    val isChrono = localClock == ClockTarget.STOPWATCH
+                    val now = interactiveElapsed(
+                        update = if (isChrono) chrono.startedAt != null else timer.deadline != null,
+                        until = timer.deadline.takeUnless { isChrono }
+                    )
+                    formatClock(if (isChrono) chrono.elapsedMs(now) else timer.remainingAt(now) + 999)
+                } else if (activeTimer.isFinished) "00:00" else formatTimerDuration(activeTimer.computeRemainingMs())
                 Text(
                     text = timerText,
                     color = orangeTint,
@@ -4538,7 +4569,7 @@ fun CompactContent(
 
             IslandPriority.ALARM -> {
                 Text(
-                    text = alarmInfo?.formattedTime ?: "",
+                    text = alarmCompactLabel ?: alarmInfo?.formattedTime.orEmpty(),
                     color = if (isM3) m3Primary else Color(0xFFFF9F0A),
                     fontSize = if (isCompactDual) 10.5.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -4675,13 +4706,14 @@ fun CompactContent(
 }
 
 @Composable
-fun ExpandedCardContent(
+internal fun ExpandedCardContent(
     priority: IslandPriority,
     media: MediaInfo?,
     notification: NotificationInfo?,
     recording: ScreenRecordingState,
     activeCall: ActiveCallState = ActiveCallState(),
     activeTimer: ActiveTimerState = ActiveTimerState(),
+    localClock: ClockTarget? = null,
     flashlightLevel: Int = 1,
     maxFlashlightLevel: Int = 1,
     fpsInfo: FpsInfo = FpsInfo(),
@@ -4710,7 +4742,8 @@ fun ExpandedCardContent(
             ExpandedRecordingView(recording, onCollapse, scale, designLanguage = designLanguage)
         }
         IslandPriority.TIMER -> {
-            ExpandedTimerView(activeTimer, onCollapse, scale, designLanguage = designLanguage)
+            if (localClock == null) ExpandedTimerView(activeTimer, onCollapse, scale, designLanguage = designLanguage)
+            else LocalClockFace(localClock, onCollapse)
         }
         IslandPriority.POP_NOTIFICATION -> {
             ConversationPicker(notification, onCollapse, scale, notificationMaxLines, designLanguage)
@@ -5670,13 +5703,23 @@ fun ExpandedChargingView(
 ) {
     val mintChargingGreen = Color(0xFF7CE8A0)
     val wattage = charging?.wattage
+    val observation = IslandClockTools.charge.collectAsState().value
+    val chargeNow = interactiveElapsed(observation != null, intervalMs = 60_000)
+    val duration = observation?.observedMinutes(chargeNow)
+    val chargeDetails = when {
+        duration == null -> null
+        observation?.observedPlugIn == true && observation.pluggedAtPercent != null && observation.currentPercent != null ->
+            stringResource(R.string.island_charge_from, observation.pluggedAtPercent, observation.currentPercent, duration.toInt())
+        observation?.observedPlugIn == true -> stringResource(R.string.island_charge_since, duration.toInt())
+        else -> stringResource(R.string.island_charge_observed, duration.toInt())
+    }
     val chargingLabel = if (wattage != null && wattage >= 0.5) {
         "${wattage.roundToInt().coerceAtLeast(1)}W"
     } else {
         stringResource(R.string.cd_charging)
     }
 
-    val targetProgress = ((charging?.percentage ?: 100).toFloat() / 100f).coerceIn(0f, 1f)
+    val targetProgress = ((observation?.currentPercent ?: 0).toFloat() / 100f).coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 260f),
@@ -5776,7 +5819,7 @@ fun ExpandedChargingView(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "${charging?.percentage ?: 100}%",
+                    text = observation?.currentPercent?.let { "$it%" } ?: "—",
                     color = mintChargingGreen,
                     fontSize = numberSize,
                     fontWeight = FontWeight.Bold,
@@ -5785,7 +5828,7 @@ fun ExpandedChargingView(
                 )
 
                 Text(
-                    text = chargingLabel,
+                    text = listOfNotNull(chargeDetails, chargingLabel.takeIf { wattage != null || chargeDetails == null }).joinToString(" · "),
                     color = Color(0xFFA1A1AA),
                     fontSize = subtitleSize,
                     fontWeight = FontWeight.Medium,
@@ -8109,8 +8152,8 @@ fun ExpandedAlarmView(
     val subColor = if (isM3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
 
     val timeText = alarmInfo?.formattedTime?.ifBlank { stringResource(R.string.cd_upcoming_alarm) } ?: stringResource(R.string.cd_upcoming_alarm)
-    val subText = if (alarmInfo != null && alarmInfo.timeRemainingFormatted.isNotBlank()) {
-        stringResource(R.string.island_alarm_summary, alarmInfo.timeRemainingFormatted)
+    val subText = if (alarmInfo?.remainingMinutes != null) {
+        alarmCountdownText(alarmInfo.remainingMinutes, compact = false)
     } else {
         stringResource(R.string.island_next_alarm)
     }

@@ -57,6 +57,7 @@ import com.droidisland.app.util.StartupGuard
 import com.droidisland.app.R
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandOverlayRoot
+import com.droidisland.app.island.IslandClockTools
 import com.droidisland.app.droidbar.DroidbarOverlay
 import com.droidisland.app.island.IslandStateManager
 import android.hardware.camera2.CameraCharacteristics
@@ -288,6 +289,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_OFF) {
+                IslandClockTools.setInteractive(false)
                 persistentTelemetryManager?.onScreenInteractiveChanged(false)
                 IslandStateManager.setDeviceLocked(true)
                 IslandStateManager.setKeyboardFocused(false)
@@ -296,6 +298,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_ON) {
+                IslandClockTools.setInteractive(true)
                 persistentTelemetryManager?.onScreenInteractiveChanged(true)
                 val locked = overlaysLocked()
                 IslandStateManager.setDeviceLocked(locked)
@@ -358,6 +361,11 @@ class IslandOverlayService : Service() {
                 } else {
                     100
                 }
+                IslandClockTools.batterySample(
+                    plugged = true,
+                    connectedEvent = action == Intent.ACTION_POWER_CONNECTED,
+                    percent = pct.takeIf { level in 0..scale && scale > 0 }
+                )
                 val wattage = BatteryUtils.getChargingWattage(ctx, batteryIntent)
                 if (currentSettings.showCharging) {
                     IslandStateManager.triggerChargingEvent(pct, wattage)
@@ -380,6 +388,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_POWER_DISCONNECTED) {
+                IslandClockTools.batterySample(false, false, null)
                 IslandStateManager.updatePersistentCharging(false, 0, null)
                 fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.CHARGING_DISCONNECTED)
                 return
@@ -394,6 +403,9 @@ class IslandOverlayService : Service() {
                 } else {
                     100
                 }
+                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
+                IslandClockTools.batterySample(plugged > 0 || (plugged < 0 && isCharging), false,
+                    pct.takeIf { level in 0..scale && scale > 0 })
                 val prevPct = lastBatteryPercentage
                 lastBatteryPercentage = pct
                 evaluateBatteryThresholdAutomations(prevPct, pct)
@@ -511,8 +523,14 @@ class IslandOverlayService : Service() {
         IslandStateManager.autoDismissNotifications = currentSettings.autoDismissNotifications
         IslandStateManager.autoDismissNotificationSeconds = currentSettings.notificationAutoDismissSeconds
         val initialBattery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        IslandClockTools.setInteractive(getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true)
         val initialStatus = initialBattery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val initialCharging = initialStatus == BatteryManager.BATTERY_STATUS_CHARGING || initialStatus == BatteryManager.BATTERY_STATUS_FULL
+        val pluggedAtStartup = initialBattery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) ?: -1
+        val initialLevel = initialBattery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val initialScale = initialBattery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        IslandClockTools.batterySample(pluggedAtStartup > 0 || (pluggedAtStartup < 0 && initialCharging), false,
+            if (initialScale > 0 && initialLevel in 0..initialScale) (100f * initialLevel / initialScale).roundToInt() else null)
         if (initialCharging) {
             val level = initialBattery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = initialBattery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -855,7 +873,7 @@ class IslandOverlayService : Service() {
                     IslandStateManager.alarmInfo,
                     IslandStateManager.activeTaskConfirmation,
                     IslandStateManager.activeClipboardEvent,
-                    IslandStateManager.activeTimerState
+                    kotlinx.coroutines.flow.combine(IslandStateManager.activeTimerState, IslandClockTools.countdown, IslandClockTools.stopwatch) { _, _, _ -> Unit }
                 ) { _, _, _, _, _ -> Unit }
             ) { expanded, _, _, _ -> expanded }.collectLatest { expanded ->
                 updateWindowState(expanded)
@@ -1028,7 +1046,8 @@ class IslandOverlayService : Service() {
                     (currentSettings.showNotifications && IslandStateManager.isNotificationActive) ||
                     (currentSettings.showLiveProgress && IslandStateManager.isProgressActive) ||
                     (currentSettings.showScreenRecording && IslandStateManager.isRecordingActive) ||
-                    (currentSettings.showTimer && IslandStateManager.isTimerActive) ||
+                    (currentSettings.showTimer && (IslandStateManager.isTimerActive || IslandStateManager.isLocalTimerActive)) ||
+                    IslandStateManager.isStopwatchActive ||
                     isFlashlight ||
                     isCharging ||
                     isUnlock ||

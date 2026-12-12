@@ -1,0 +1,103 @@
+package com.droidisland.app.island
+
+import android.os.SystemClock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+internal data class LapStopwatch(
+    val startedAt: Long? = null,
+    private val accumulatedMs: Long = 0,
+    private val laps: List<Long> = emptyList(),
+    val active: Boolean = false,
+) {
+    fun elapsedMs(now: Long): Long = accumulatedMs + (startedAt?.let { (now - it).coerceAtLeast(0) } ?: 0)
+    fun toggle(now: Long) = if (startedAt == null) copy(startedAt = now, active = true)
+        else copy(startedAt = null, accumulatedMs = elapsedMs(now))
+    fun markLap(now: Long): LapStopwatch {
+        val elapsed = elapsedMs(now)
+        return if (startedAt == null || elapsed <= (laps.lastOrNull() ?: 0)) this
+            else copy(laps = laps + elapsed)
+    }
+    fun lapDurations() = laps.mapIndexed { i, total -> total - (laps.getOrNull(i - 1) ?: 0) }
+}
+
+internal fun parseTimerMinutes(value: String): Long? =
+    value.trim().toLongOrNull()?.takeIf { it in 1L..1440L }?.times(60_000L)
+
+internal data class LocalCountdown(
+    val lastDurationMs: Long = 0,
+    val deadline: Long? = null,
+    val pausedMs: Long? = null,
+) {
+    val active get() = deadline != null || pausedMs != null
+    fun remainingAt(now: Long): Long = pausedMs ?: ((deadline ?: now) - now).coerceAtLeast(0)
+    fun start(duration: Long, now: Long) =
+        if (duration in 1L..86_400_000L) LocalCountdown(duration, now + duration) else this
+    fun restart(now: Long) = start(lastDurationMs, now)
+    fun pauseOrResume(now: Long): LocalCountdown {
+        if (!active || remainingAt(now) == 0L) return this
+        return if (deadline != null) copy(deadline = null, pausedMs = remainingAt(now))
+        else copy(deadline = now + (pausedMs ?: 0), pausedMs = null)
+    }
+    fun stop() = LocalCountdown(lastDurationMs = lastDurationMs)
+}
+
+internal data class ChargeObservation(
+    val observedSince: Long,
+    val observedPlugIn: Boolean,
+    val pluggedAtPercent: Int?,
+    val currentPercent: Int?,
+) {
+    fun observedMinutes(now: Long) = (now - observedSince).coerceAtLeast(0) / 60_000L
+}
+
+internal fun updateChargeSession(
+    previous: ChargeObservation?,
+    plugged: Boolean,
+    observedConnection: Boolean,
+    currentPercent: Int?,
+    elapsedRealtimeMs: Long,
+): ChargeObservation? {
+    if (!plugged) return null
+    val current = currentPercent?.takeIf { it in 0..100 }
+    if (previous == null || (observedConnection && !previous.observedPlugIn)) {
+        return ChargeObservation(elapsedRealtimeMs, observedConnection, current.takeIf { observedConnection }, current)
+    }
+    return previous.copy(currentPercent = current)
+}
+
+internal fun alarmCountdownMinutes(triggerMs: Long?, nowMs: Long): Long? =
+    triggerMs?.let { it - nowMs }?.takeIf { it in 1L..43_200_000L }?.div(60_000L)
+
+internal enum class ClockTarget { EXTERNAL_TIMER, LOCAL_TIMER, STOPWATCH }
+
+internal fun clockTarget(showTimers: Boolean, externalTimer: Boolean, localTimer: Boolean, stopwatch: Boolean) =
+    when {
+        showTimers && externalTimer -> ClockTarget.EXTERNAL_TIMER
+        showTimers && localTimer -> ClockTarget.LOCAL_TIMER
+        stopwatch -> ClockTarget.STOPWATCH
+        else -> null
+    }
+
+internal object IslandClockTools {
+    private val _stopwatch = MutableStateFlow(LapStopwatch())
+    val stopwatch = _stopwatch.asStateFlow()
+    private val _countdown = MutableStateFlow(LocalCountdown())
+    val countdown = _countdown.asStateFlow()
+    private val _charge = MutableStateFlow<ChargeObservation?>(null)
+    val charge = _charge.asStateFlow()
+    private val _screenInteractive = MutableStateFlow(true)
+    val screenInteractive = _screenInteractive.asStateFlow()
+    fun setInteractive(value: Boolean) { _screenInteractive.value = value }
+    fun toggleStopwatch() { _stopwatch.update { it.toggle(SystemClock.elapsedRealtime()) } }
+    fun lap() { _stopwatch.update { it.markLap(SystemClock.elapsedRealtime()) } }
+    fun resetStopwatch() { _stopwatch.value = LapStopwatch() }
+    fun startTimer(ms: Long) { _countdown.update { it.start(ms, SystemClock.elapsedRealtime()) } }
+    fun toggleTimer() { _countdown.update { it.pauseOrResume(SystemClock.elapsedRealtime()) } }
+    fun restartTimer() { _countdown.update { it.restart(SystemClock.elapsedRealtime()) } }
+    fun stopTimer() { _countdown.update { it.stop() } }
+    fun batterySample(plugged: Boolean, connectedEvent: Boolean, percent: Int?) {
+        _charge.update { updateChargeSession(it, plugged, connectedEvent, percent, SystemClock.elapsedRealtime()) }
+    }
+}

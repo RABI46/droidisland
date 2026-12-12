@@ -429,18 +429,15 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
 
         val now = System.currentTimeMillis()
         val triggerTime = nextAlarm.triggerTime
-        val diffMs = triggerTime - now
+        val minutesLeft = com.droidisland.app.island.alarmCountdownMinutes(triggerTime, now)
         // User requirement: Trigger ONLY when within the next 12 hours
-        if (diffMs in 1L..(12L * 60 * 60 * 1000L)) {
+        if (minutesLeft != null) {
             val formatted = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(triggerTime))
-            val hours = diffMs / (1000 * 60 * 60)
-            val mins = (diffMs % (1000 * 60 * 60)) / (1000 * 60)
-            val timeRemaining = if (hours > 0) "in ${hours}h ${mins}m" else "in ${mins}m"
             IslandStateManager.updateAlarm(
                 IslandStateManager.AlarmInfo(
                     triggerTimeMs = triggerTime,
                     formattedTime = formatted,
-                    timeRemainingFormatted = timeRemaining,
+                    remainingMinutes = minutesLeft,
                     showIntent = nextAlarm.showIntent
                 )
             )

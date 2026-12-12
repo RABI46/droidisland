@@ -51,3 +51,8 @@
 ### Integration
 - [ ] Run `gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`. Run relevant instrumentation on an emulator if available and state clearly if physical Galaxy A14 has not been tested.
 - [ ] Verify manifest permissions unchanged, check branch diff and resources, push the feature branch only. Report exact test counts and what remains unverified. No release without a separate user request.
+
+## Implementation rulings
+- The three clock displays share the existing Timer slot. Detected timers have precedence, then the local countdown, then the stopwatch. The two local tools remain separate and controllable from the app. This prevents existing priority/custom-order regressions and keeps existing timer commands scoped.
+- The active local session is process-local; only the last duration and the alarm display preference are saved across restarts. The local timer shows completion visually; it does not schedule an Android wake-up alarm.
+- Charge observations are limited to what the app actually sees. If it starts mid-charge, it shows observation time, not an asserted plug-in time.

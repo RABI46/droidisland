@@ -1585,6 +1585,10 @@ fun MainScreen(
                 }
             }
 
+            item {
+                com.droidisland.app.island.IslandClockMenu(settings, viewModel::updateSettings)
+            }
+
             // SECTION 5B: SYSTEM ALERTS & INDICATORS (ALWAYS TOP PRIORITY)
             item {
                 SectionHeader(
