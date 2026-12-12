@@ -1,8 +1,10 @@
 package com.droidisland.app.island
 
 import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
 import com.droidisland.app.model.IslandSettings
@@ -180,7 +183,7 @@ internal fun IslandClockMenu(
 }
 
 @Composable
-internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit) {
+internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit, glassEnabled: Boolean) {
     val chrono by IslandClockTools.stopwatch.collectAsState()
     val countdown by IslandClockTools.countdown.collectAsState()
     val stopwatch = kind == ClockTarget.STOPWATCH
@@ -191,26 +194,47 @@ internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit) {
     val remaining = countdown.remainingAt(now)
     val paused = if (stopwatch) chrono.startedAt == null else countdown.pausedMs != null
     val title = if (stopwatch) R.string.island_clock_stopwatch else if (remaining == 0L) R.string.island_clock_finished else R.string.island_clock_timer
-    Column(Modifier.fillMaxSize()) {
+    val colors = ClockOverlayPalette
+    val controlColors = IconButtonDefaults.iconButtonColors(
+        contentColor = colors.control,
+        disabledContentColor = colors.disabledControl
+    )
+    val contentModifier = if (glassEnabled) {
+        Modifier.background(colors.glassScrim, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp)
+    } else Modifier
+    Column(Modifier.fillMaxSize().then(contentModifier)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(title), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                Text(formatClock(if (stopwatch) chrono.elapsedMs(now) else remaining + 999), fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(title),
+                    color = colors.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = formatClock(if (stopwatch) chrono.elapsedMs(now) else remaining + 999),
+                    color = colors.time,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
             IconButton(onClick = if (stopwatch) IslandClockTools::toggleStopwatch else IslandClockTools::toggleTimer,
-                enabled = stopwatch || remaining > 0) {
+                enabled = stopwatch || remaining > 0, colors = controlColors) {
                 Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                     stringResource(if (paused) R.string.island_clock_resume else R.string.island_clock_pause))
             }
             if (stopwatch) {
-                IconButton(onClick = IslandClockTools::lap, enabled = chrono.startedAt != null) {
+                IconButton(onClick = IslandClockTools::lap, enabled = chrono.startedAt != null, colors = controlColors) {
                     Icon(Icons.Rounded.Flag, stringResource(R.string.island_clock_lap))
                 }
             } else {
-                IconButton(onClick = IslandClockTools::restartTimer) {
+                IconButton(onClick = IslandClockTools::restartTimer, colors = controlColors) {
                     Icon(Icons.Rounded.Replay, stringResource(R.string.island_clock_restart))
                 }
-                IconButton(onClick = { IslandClockTools.stopTimer(); onCollapse() }) {
+                IconButton(onClick = { IslandClockTools.stopTimer(); onCollapse() }, colors = controlColors) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.island_clock_stop))
                 }
             }
@@ -219,7 +243,10 @@ internal fun LocalClockFace(kind: ClockTarget, onCollapse: () -> Unit) {
             val laps = chrono.lapDurations()
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                 laps.forEachIndexed { i, split ->
-                    Text(stringResource(R.string.island_clock_lap_detail, i + 1, formatClock(split)))
+                    Text(
+                        text = stringResource(R.string.island_clock_lap_detail, i + 1, formatClock(split)),
+                        color = colors.title
+                    )
                 }
             }
         }

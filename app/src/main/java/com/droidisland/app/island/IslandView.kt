@@ -4743,7 +4743,7 @@ internal fun ExpandedCardContent(
         }
         IslandPriority.TIMER -> {
             if (localClock == null) ExpandedTimerView(activeTimer, onCollapse, scale, designLanguage = designLanguage)
-            else LocalClockFace(localClock, onCollapse)
+            else LocalClockFace(localClock, onCollapse, glassEnabled = LocalIslandGlassEnabled.current)
         }
         IslandPriority.POP_NOTIFICATION -> {
             ConversationPicker(notification, onCollapse, scale, notificationMaxLines, designLanguage)
