@@ -37,18 +37,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 private val AppShapes = Shapes(
-  extraSmall = RoundedCornerShape(10.dp),
-  small = RoundedCornerShape(14.dp),
-  medium = RoundedCornerShape(20.dp),
-  large = RoundedCornerShape(26.dp),
-  extraLarge = RoundedCornerShape(34.dp),
+  extraSmall = RoundedCornerShape(8.dp),
+  small = RoundedCornerShape(12.dp),
+  medium = RoundedCornerShape(16.dp),
+  large = RoundedCornerShape(20.dp),
+  extraLarge = RoundedCornerShape(28.dp),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DroidislandTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
-  // Use the notebook palette by default, regardless of the wallpaper.
+  // Use Porcelaine & Indigo by default, regardless of the wallpaper.
   dynamicColor: Boolean = false,
   fontFamily: androidx.compose.ui.text.font.FontFamily = GoogleSansFlex,
   content: @Composable () -> Unit,

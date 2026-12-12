@@ -691,6 +691,8 @@
         <item quantity="one">%1$d ausstehend</item>
         <item quantity="other">%1$d ausstehend</item>
     </plurals>
+    <string name="home_tools_title">Deine Werkzeuge</string>
+    <string name="home_island_title">Die Insel</string>
     <string name="home_island_description">Insel, Darstellung und Medien</string>
     <string name="home_droidbar_description">Seitenleiste und App-Verknüpfungen</string>
     <string name="home_tasks_description">Aktionen erstellen und verwalten</string>

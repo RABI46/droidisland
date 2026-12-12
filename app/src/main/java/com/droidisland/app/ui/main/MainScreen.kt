@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Add
@@ -747,11 +748,12 @@ fun MainScreen(
                                         )
                                     }
                                     if (smoothProgress > 0.1f) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.doodle_rule),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(width = 82.dp, height = (smoothProgress * 8f).dp)
+                                        Spacer(
+                                            modifier = Modifier
+                                                .padding(top = 5.dp)
+                                                .size(width = 34.dp, height = 3.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(MaterialTheme.colorScheme.tertiary)
                                                 .alpha(smoothProgress)
                                         )
                                     }
@@ -800,7 +802,7 @@ fun MainScreen(
                                         }
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.doodle_heart),
+                                        imageVector = Icons.Default.FavoriteBorder,
                                         contentDescription = stringResource(R.string.about_support_button)
                                     )
                                 }
@@ -937,8 +939,7 @@ fun MainScreen(
 
                                         item {
                                             SectionHeader(
-                                                title = stringResource(R.string.nav_utilities),
-                                                icon = Icons.Default.Widgets
+                                                title = stringResource(R.string.home_tools_title)
                                             )
                                         }
 
@@ -2348,22 +2349,6 @@ private const val PROGRESSIVE_BOTTOM_BLUR_AGSL = """
     }
 """
 
-// Keep system arrows and specialised glyphs; redraw only recognisable everyday icons.
-@Composable
-private fun notebookPainter(icon: androidx.compose.ui.graphics.vector.ImageVector): Painter {
-    val drawable = when (icon) {
-        Icons.Default.Settings, Icons.Default.Tune -> R.drawable.doodle_tools
-        Icons.Default.Smartphone -> R.drawable.doodle_phone
-        Icons.Default.CloudDownload -> R.drawable.doodle_download
-        Icons.Default.Widgets -> R.drawable.doodle_bubble
-        Icons.Default.VerticalSplit -> R.drawable.doodle_side
-        Icons.Default.Bolt -> R.drawable.doodle_bolt
-        Icons.Default.Notifications, Icons.Default.NotificationsActive -> R.drawable.doodle_bell
-        else -> null
-    }
-    return if (drawable != null) painterResource(drawable) else rememberVectorPainter(icon)
-}
-
 @Composable
 fun CookieIconBox(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -2372,7 +2357,7 @@ fun CookieIconBox(
     modifier: Modifier = Modifier
 ) {
     CookieIconBox(
-        painter = notebookPainter(icon),
+        painter = rememberVectorPainter(icon),
         contentDescription = contentDescription,
         isChecked = isChecked,
         modifier = modifier
@@ -2386,27 +2371,15 @@ fun CookieIconBox(
     isChecked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = MaterialTheme.colorScheme.primaryContainer
-    val iconTint = MaterialTheme.colorScheme.onPrimaryContainer
-    val cookieRotation by animateFloatAsState(
-        targetValue = if (isChecked) 45f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.45f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "cookieRotation"
-    )
+    val containerColor = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+    val iconTint = if (isChecked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
     Box(
-        modifier = modifier.size(38.dp),
+        modifier = modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { rotationZ = cookieRotation },
-            shape = M3Cookie6Shape,
-            color = containerColor
-        ) {}
         Icon(
             painter = painter,
             contentDescription = contentDescription,
@@ -2431,10 +2404,10 @@ fun ShortFloatingBottomNav(
 
     Surface(
         modifier = modifier,
-        shape = CircleShape,
+        shape = RoundedCornerShape(20.dp),
         color = barBackground,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
+        shadowElevation = 6.dp,
         border = BorderStroke(1.dp, barBorder)
     ) {
         Row(
@@ -2468,11 +2441,11 @@ fun ShortFloatingBottomNav(
                 Surface(
                     modifier = Modifier
                         .height(48.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(14.dp))
                         .selectable(selected = isSelected, role = androidx.compose.ui.semantics.Role.Tab) {
                             onSelectTab(idx)
                         },
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(16.dp),
                     color = itemBg,
                     contentColor = itemFg
                 ) {
@@ -2484,7 +2457,7 @@ fun ShortFloatingBottomNav(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            painter = notebookPainter(icon),
+                            imageVector = icon,
                             contentDescription = label,
                             tint = itemFg,
                             modifier = Modifier.size(22.dp)
@@ -2551,7 +2524,7 @@ fun SectionHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = notebookPainter(icon),
+                        imageVector = icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(16.dp)
@@ -2670,16 +2643,16 @@ fun SettingsCardItem(
     content: @Composable () -> Unit
 ) {
     val effectiveShape = if (isActive) {
-        RoundedCornerShape(20.dp)
+        RoundedCornerShape(14.dp)
     } else {
         getGroupedShape(position)
     }
 
     val animatedColor by animateColorAsState(
         targetValue = if (isActive) {
-            MaterialTheme.colorScheme.surfaceContainerHighest
+            MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerLowest
         },
         label = "itemBgColor"
     )
@@ -2688,7 +2661,8 @@ fun SettingsCardItem(
         modifier = modifier.fillMaxWidth(),
         shape = effectiveShape,
         color = animatedColor,
-        tonalElevation = if (isActive) 3.dp else 1.dp
+        tonalElevation = 0.dp,
+        border = if (isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
     ) {
         content()
     }

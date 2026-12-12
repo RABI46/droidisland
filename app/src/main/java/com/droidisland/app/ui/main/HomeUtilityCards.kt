@@ -40,30 +40,37 @@ internal fun HomeUtilityCards(
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HomeUtilityCard(
-            title = stringResource(R.string.app_name),
+            title = stringResource(R.string.home_island_title),
             subtitle = stringResource(R.string.home_island_description),
             icon = Icons.Default.Widgets,
             containerColor = colors.primaryContainer,
             contentColor = colors.onPrimaryContainer,
-            accentColor = colors.onPrimaryContainer,
+            iconBackground = colors.primary,
+            iconColor = colors.onPrimary,
+            outline = Color.Transparent,
+            featured = true,
             onClick = onDroidIsland
         )
         HomeUtilityCard(
             title = stringResource(R.string.nav_droidbar),
             subtitle = stringResource(R.string.home_droidbar_description),
             icon = Icons.Default.VerticalSplit,
-            containerColor = colors.surfaceContainerHigh,
+            containerColor = colors.surfaceContainerLowest,
             contentColor = colors.onSurface,
-            accentColor = colors.primary,
+            iconBackground = colors.secondaryContainer,
+            iconColor = colors.onSecondaryContainer,
+            outline = colors.outlineVariant,
             onClick = onDroidbar
         )
         HomeUtilityCard(
             title = stringResource(R.string.nav_tasks),
             subtitle = stringResource(R.string.home_tasks_description),
             icon = Icons.Default.Bolt,
-            containerColor = colors.surfaceContainer,
+            containerColor = colors.surfaceContainerLowest,
             contentColor = colors.onSurface,
-            accentColor = colors.primary,
+            iconBackground = colors.tertiaryContainer,
+            iconColor = colors.onTertiaryContainer,
+            outline = colors.outlineVariant,
             onClick = onTasks
         )
     }
@@ -76,43 +83,50 @@ private fun HomeUtilityCard(
     icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
-    accentColor: Color,
+    iconBackground: Color,
+    iconColor: Color,
+    outline: Color,
+    featured: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(if (featured) 20.dp else 16.dp),
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.18f))
+        border = if (featured) null else BorderStroke(1.dp, outline)
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.heightIn(min = if (featured) 92.dp else 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(if (featured) 48.dp else 42.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(accentColor.copy(alpha = 0.10f)),
+                    .background(iconBackground),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = accentColor)
+                Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = iconColor)
             }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    title,
+                    style = if (featured) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = accentColor
+                tint = contentColor
             )
         }
     }

@@ -687,7 +687,9 @@
     <string name="action_category_logic">Logique et variables</string>
     <string name="action_category_system">Système et appareil</string>
     <string name="action_category_flow">Flux et logique</string>
-    <string name="home_island_description">Bulle, apparence et lecteur</string>
-    <string name="home_droidbar_description">Barre latérale et raccourcis</string>
-    <string name="home_tasks_description">Créer et gérer tes actions</string>
+    <string name="home_tools_title">Tes outils</string>
+    <string name="home_island_title">L’îlot</string>
+    <string name="home_island_description">La bulle et ce qu’elle affiche</string>
+    <string name="home_droidbar_description">Tes raccourcis à portée de main</string>
+    <string name="home_tasks_description">Tes automatismes</string>
 </resources>

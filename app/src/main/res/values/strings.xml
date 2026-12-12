@@ -690,7 +690,9 @@
         <item quantity="one">%1$d Pending</item>
         <item quantity="other">%1$d Pending</item>
     </plurals>
-    <string name="home_island_description">Bubble, appearance and media</string>
-    <string name="home_droidbar_description">Sidebar and app shortcuts</string>
-    <string name="home_tasks_description">Create and manage your actions</string>
+    <string name="home_tools_title">Your tools</string>
+    <string name="home_island_title">The island</string>
+    <string name="home_island_description">Your bubble and what it shows</string>
+    <string name="home_droidbar_description">Your shortcuts, close at hand</string>
+    <string name="home_tasks_description">Your automations</string>
 </resources>

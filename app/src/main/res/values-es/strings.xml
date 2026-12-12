@@ -691,6 +691,8 @@
         <item quantity="one">%1$d pendiente</item>
         <item quantity="other">%1$d pendientes</item>
     </plurals>
+    <string name="home_tools_title">Tus herramientas</string>
+    <string name="home_island_title">La isla</string>
     <string name="home_island_description">Isla, apariencia y multimedia</string>
     <string name="home_droidbar_description">Barra lateral y accesos directos</string>
     <string name="home_tasks_description">Crea y gestiona tus acciones</string>
