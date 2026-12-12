@@ -60,6 +60,8 @@ class NotificationReceiverService : NotificationListenerService() {
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var settingsRepository: SettingsRepository
     private var currentSettings = IslandSettings()
+    private var callSettingsLoaded = false
+    private var listenerConnected = false
 
     private var mediaSessionManager: MediaSessionManager? = null
     private var activeMediaController: MediaController? = null
@@ -79,7 +81,11 @@ class NotificationReceiverService : NotificationListenerService() {
                 if (!it.showNotifications || it.blockedPackages != currentSettings.blockedPackages) {
                     IslandStateManager.updateNotification(null)
                 }
+                val refreshCall = !callSettingsLoaded || it.showCalls != currentSettings.showCalls ||
+                    it.blockedPackages != currentSettings.blockedPackages
                 currentSettings = it
+                callSettingsLoaded = true
+                if (refreshCall && listenerConnected) restoreOngoingCall()
                 IslandStateManager.prioritizeNavigation(it.activeScene == IslandScene.TRIP)
                 if (!it.showMediaLyrics) com.droidisland.app.island.LyricsManager.clear()
                 IslandStateManager.dismissMediaOnPause = it.dismissMediaOnPause
@@ -229,6 +235,8 @@ class NotificationReceiverService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        listenerConnected = true
+        restoreOngoingCall()
         try {
             mediaSessionManager = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val componentName = ComponentName(this, NotificationReceiverService::class.java)
@@ -250,6 +258,7 @@ class NotificationReceiverService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        listenerConnected = false
         clearOngoingCall()
         IslandStateManager.updateNotification(null)
         try {
@@ -271,6 +280,8 @@ class NotificationReceiverService : NotificationListenerService() {
         IslandStateManager.updateNotification(null)
         IslandStateManager.updateProgress(null)
         if (instance === this) {
+            listenerConnected = false
+            clearOngoingCall()
             instance = null
         }
         for ((ctrl, cb) in controllerCallbacks) {
@@ -970,41 +981,39 @@ class NotificationReceiverService : NotificationListenerService() {
         val template = extras.getString(Notification.EXTRA_TEMPLATE) ?: ""
         val isCallCategory = notification.category == Notification.CATEGORY_CALL || template.contains("CallStyle")
 
-        val actions = notification.actions
-        val actionTitles = actions?.mapNotNull { it?.title?.toString()?.lowercase(java.util.Locale.ROOT) } ?: emptyList()
-
-        val hasAnswerOrDecline = actionTitles.any {
-            it.contains("answer") || it.contains("accept") || it.contains("decline") || it.contains("reject")
-        }
-        if (hasAnswerOrDecline) {
-            // Incoming (ringing) call -> user opted for active/ongoing calls only
-            return false
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val callType = extras.getInt(Notification.EXTRA_CALL_TYPE, -1)
-            if (callType == Notification.CallStyle.CALL_TYPE_INCOMING || callType == Notification.CallStyle.CALL_TYPE_SCREENING) {
-                return false
+        val phase = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            when (extras.getInt(Notification.EXTRA_CALL_TYPE, -1)) {
+                Notification.CallStyle.CALL_TYPE_ONGOING -> CallNotificationPhase.ONGOING
+                Notification.CallStyle.CALL_TYPE_INCOMING -> CallNotificationPhase.INCOMING
+                Notification.CallStyle.CALL_TYPE_SCREENING -> CallNotificationPhase.SCREENING
+                else -> null
             }
-            if (callType == Notification.CallStyle.CALL_TYPE_ONGOING) {
-                return true
-            }
-        }
-
-        val hasHangupAction = findHangUpAction(actionTitles) != null
-
+        } else null
         val pkg = sbn.packageName.lowercase(java.util.Locale.ROOT)
         val isDialerPkg = pkg.contains("dialer") || pkg.contains("incallui") || pkg.contains("telecom") || pkg.contains("phone") ||
-                pkg == "com.whatsapp" || pkg == "org.telegram.messenger" || pkg == "com.discord" || pkg == "com.viber.voip" || pkg == "com.facebook.orca"
+            pkg == "com.whatsapp" || pkg == "org.telegram.messenger" || pkg == "com.discord" || pkg == "com.viber.voip" || pkg == "com.facebook.orca"
+        return isOngoingCallDetails(
+            phase = phase,
+            actionTitles = notification.actions.orEmpty().mapNotNull { it?.title?.toString() },
+            isCallCategory = isCallCategory,
+            isDialer = isDialerPkg,
+            text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+            subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        )
+    }
 
-        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "").lowercase(java.util.Locale.ROOT)
-        val subText = (extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: "").lowercase(java.util.Locale.ROOT)
-        val isIncomingText = text.contains("incoming call") || subText.contains("incoming call") || text.contains("ringing")
-        if (isIncomingText) return false
-
-        val isOngoingCallText = text.contains("ongoing call") || text.contains("call in progress") || subText.contains("ongoing call")
-
-        return (isCallCategory && (hasHangupAction || isDialerPkg || isOngoingCallText)) || (isDialerPkg && hasHangupAction)
+    private fun restoreOngoingCall(excludingKey: String? = null) {
+        if (!listenerConnected || !callSettingsLoaded || !currentSettings.showCalls) {
+            clearOngoingCall()
+            return
+        }
+        val call = runCatching { activeNotifications.orEmpty() }.getOrDefault(emptyArray())
+            .asSequence()
+            .filter { it.key != excludingKey && it.packageName != packageName &&
+                it.packageName !in currentSettings.blockedPackages }
+            .filter { sbn -> sbn.notification?.let { isOngoingCallNotification(sbn, it) } == true }
+            .maxByOrNull { it.postTime }
+        if (call != null) handleOngoingCallNotification(call) else clearOngoingCall()
     }
 
     private fun handleOngoingCallNotification(sbn: StatusBarNotification) {
@@ -1331,13 +1340,13 @@ class NotificationReceiverService : NotificationListenerService() {
 
         // 1B. Detect active ongoing phone call notifications
         if (isOngoingCallNotification(sbn, notification)) {
-            if (currentSettings.showCalls) {
+            if (callSettingsLoaded && currentSettings.showCalls) {
                 handleOngoingCallNotification(sbn)
             }
             return
         } else if (systemCallKey == sbn.key) {
-            // Call notification transitioned out of ongoing state
-            clearOngoingCall()
+            // Another active call may remain (e.g. while switching between calls).
+            restoreOngoingCall(excludingKey = sbn.key)
         }
 
         // 1C. Detect active device timer notifications
@@ -1511,7 +1520,7 @@ class NotificationReceiverService : NotificationListenerService() {
             IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
         }
         if (systemCallKey == sbn.key) {
-            clearOngoingCall()
+            restoreOngoingCall(excludingKey = sbn.key)
         }
         if (systemTimerKey == sbn.key || (sbn.notification != null && isTimerNotification(sbn, sbn.notification))) {
             systemTimerKey = null

@@ -68,7 +68,7 @@ internal fun updateChargeSession(
 }
 
 internal fun alarmCountdownMinutes(triggerMs: Long?, nowMs: Long): Long? =
-    triggerMs?.let { it - nowMs }?.takeIf { it in 1L..43_200_000L }?.div(60_000L)
+    triggerMs?.let { it - nowMs }?.takeIf { it in 1L..43_200_000L }?.let { ((it - 1) / 60_000L) + 1 }
 
 internal enum class ClockTarget { EXTERNAL_TIMER, LOCAL_TIMER, STOPWATCH }
 

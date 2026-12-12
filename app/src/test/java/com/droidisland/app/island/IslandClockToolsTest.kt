@@ -53,4 +53,9 @@ class IslandClockToolsTest {
         assertNull(alarmCountdownMinutes(1, 1))
         assertNull(alarmCountdownMinutes(43_200_001, 0))
     }
+    @Test fun scheduledAlarmDoesNotShowZeroMinutesBeforeRinging() {
+        assertEquals(1L, alarmCountdownMinutes(1, 0))
+        assertEquals(1L, alarmCountdownMinutes(59_999, 0))
+        assertEquals(2L, alarmCountdownMinutes(60_001, 0))
+    }
 }
