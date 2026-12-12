@@ -34,6 +34,7 @@ import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandStateManager
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
+import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.model.MediaInfo
 import com.droidisland.app.model.NotificationAction
@@ -74,8 +75,12 @@ class NotificationReceiverService : NotificationListenerService() {
         instance = this
         settingsRepository = SettingsRepository(this)
         serviceScope.launch {
-            settingsRepository.settingsFlow.collectLatest {
+            settingsRepository.effectiveSettingsFlow.collectLatest {
+                if (!it.showNotifications || it.blockedPackages != currentSettings.blockedPackages) {
+                    IslandStateManager.updateNotification(null)
+                }
                 currentSettings = it
+                IslandStateManager.prioritizeNavigation(it.activeScene == IslandScene.TRIP)
                 if (!it.showMediaLyrics) com.droidisland.app.island.LyricsManager.clear()
                 IslandStateManager.dismissMediaOnPause = it.dismissMediaOnPause
                 refreshMedia()
@@ -192,31 +197,32 @@ class NotificationReceiverService : NotificationListenerService() {
             // Intentionally no-op: dismissing only dismisses the island card, not the system notification itself
         }
 
-        IslandStateManager.onSendReply = { key, replyText ->
-            val notif = IslandStateManager.activeNotification.value
-            if (notif != null && notif.key == key) {
-                val replyAction = notif.actions.firstOrNull { it.isReply }
-                if (replyAction?.actionIntent != null && replyAction.remoteInputKey != null) {
-                    val intent = Intent()
-                    val bundle = Bundle()
-                    bundle.putCharSequence(replyAction.remoteInputKey, replyText)
-                    val remoteInput = android.app.RemoteInput.Builder(replyAction.remoteInputKey).build()
-                    android.app.RemoteInput.addResultsToIntent(arrayOf(remoteInput), intent, bundle)
-                    try {
-                        val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            ActivityOptions.makeBasic().apply {
-                                pendingIntentBackgroundActivityStartMode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                            }.toBundle()
-                        } else null
-                        if (options != null) {
-                            replyAction.actionIntent.send(this@NotificationReceiverService, 0, intent, null, null, null, options)
-                        } else {
-                            replyAction.actionIntent.send(this@NotificationReceiverService, 0, intent)
-                        }
-                    } catch (e: Exception) {
-                        Log.e("NotificationReceiver", "Error sending reply", e)
-                    }
+        IslandStateManager.onSendReply = reply@{ key, replyText ->
+            val notif = IslandStateManager.conversations.value.firstOrNull { it.key == key }
+                ?: IslandStateManager.activeNotification.value?.takeIf { it.key == key }
+                ?: return@reply false
+            val action = notif.actions.firstOrNull { it.isReply } ?: return@reply false
+            val pending = action.actionIntent ?: return@reply false
+            val inputKey = action.remoteInputKey ?: return@reply false
+            val intent = Intent()
+            val input = android.app.RemoteInput.Builder(inputKey).build()
+            android.app.RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply {
+                putCharSequence(inputKey, replyText)
+            })
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val options = ActivityOptions.makeBasic().apply {
+                        pendingIntentBackgroundActivityStartMode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    }.toBundle()
+                    pending.send(this@NotificationReceiverService, 0, intent, null, null, null, options)
+                } else {
+                    pending.send(this@NotificationReceiverService, 0, intent)
                 }
+                true
+            } catch (_: PendingIntent.CanceledException) {
+                false
+            } catch (_: SecurityException) {
+                false
             }
         }
     }
@@ -244,6 +250,7 @@ class NotificationReceiverService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        IslandStateManager.updateNotification(null)
         try {
             mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener)
             for ((ctrl, cb) in controllerCallbacks) {
@@ -259,6 +266,9 @@ class NotificationReceiverService : NotificationListenerService() {
     override fun onDestroy() {
         com.droidisland.app.island.LyricsManager.clear()
         super.onDestroy()
+        IslandStateManager.onSendReply = null
+        IslandStateManager.updateNotification(null)
+        IslandStateManager.updateProgress(null)
         if (instance === this) {
             instance = null
         }
@@ -1450,6 +1460,11 @@ class NotificationReceiverService : NotificationListenerService() {
             }
         }
 
+        val isMessage = notification.category == Notification.CATEGORY_MESSAGE ||
+            notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
+        if (!hasProgress && (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 &&
+            (isMessage || IslandStateManager.conversations.value.any { it.packageName == packageName })) return
+
         val notifInfo = NotificationInfo(
             key = sbn.key,
             packageName = packageName,
@@ -1458,12 +1473,16 @@ class NotificationReceiverService : NotificationListenerService() {
             text = text ?: "",
             iconBitmap = iconBitmap,
             contentIntent = notification.contentIntent,
-            actions = actions.take(3),
+            actions = if (isMessage) actions.sortedByDescending { it.isReply }.take(3) else actions.take(3),
             timestamp = sbn.postTime,
             progress = progress,
             maxProgress = maxProgress,
             isIndeterminate = isIndeterminate || (isNavigation && maxProgress <= 0),
-            isOngoing = isOngoing
+            isOngoing = isOngoing,
+            isNavigation = isNavigation,
+            conversationId = if (!hasProgress && isMessage) {
+                notification.shortcutId?.takeIf { it.isNotBlank() }?.let { "${sbn.uid}:$packageName:$it" } ?: sbn.key
+            } else null
         )
 
         if (hasProgress) {

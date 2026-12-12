@@ -60,6 +60,7 @@ object IslandStateManager {
     fun setDeviceLocked(locked: Boolean) {
         if (_isDeviceLocked.value != locked) {
             _isDeviceLocked.value = locked
+            if (locked) updateNotification(null)
             if (locked && _isExpanded.value) {
                 collapse()
             }
@@ -91,6 +92,10 @@ object IslandStateManager {
 
     private val _activeMedia = MutableStateFlow<MediaInfo?>(null)
     val activeMedia: StateFlow<MediaInfo?> = _activeMedia.asStateFlow()
+
+    private val burst = ConversationBurst()
+    private val _conversations = MutableStateFlow<List<NotificationInfo>>(emptyList())
+    val conversations = _conversations.asStateFlow()
 
     private val _activeNotification = MutableStateFlow<NotificationInfo?>(null)
     val activeNotification: StateFlow<NotificationInfo?> = _activeNotification.asStateFlow()
@@ -225,7 +230,7 @@ object IslandStateManager {
     var onDismissNotification: ((String) -> Unit)? = null
 
     // Callback to send direct reply to notification
-    var onSendReply: ((key: String, replyText: String) -> Unit)? = null
+    var onSendReply: ((key: String, replyText: String) -> Boolean)? = null
 
     private val _isFlashlightOn = MutableStateFlow(false)
     val isFlashlightOn: StateFlow<Boolean> = _isFlashlightOn.asStateFlow()
@@ -486,12 +491,16 @@ object IslandStateManager {
         }
     }
 
+    @Synchronized
     fun updateNotification(notification: NotificationInfo?) {
         if (notification != null && notification.hasProgress) {
             updateProgress(notification)
             return
         }
         autoDismissNotificationJob?.cancel()
+        if (_isDeviceLocked.value && notification != null) return
+        burst.post(notification, android.os.SystemClock.elapsedRealtime())
+        _conversations.value = burst.entries
         _activeNotification.value = notification
         if (notification == null) {
             _isPopInActive.value = false
@@ -504,20 +513,46 @@ object IslandStateManager {
             }
         } else {
             triggerPopIn()
-            if (autoDismissNotifications) {
-                val notifKey = notification.key
-                autoDismissNotificationJob = scope.launch {
-                    delay(autoDismissNotificationSeconds * 1000L)
-                    if (_activeNotification.value?.key == notifKey && (!_isExpanded.value || _expandedPriority.value != IslandPriority.POP_NOTIFICATION)) {
-                        dismissCurrentNotification()
-                    }
-                }
+            scheduleNotificationDismissal()
+        }
+    }
+
+    private fun scheduleNotificationDismissal() {
+        autoDismissNotificationJob?.cancel()
+        val key = _activeNotification.value?.key ?: return
+        if (!autoDismissNotifications) return
+        autoDismissNotificationJob = scope.launch {
+            delay(autoDismissNotificationSeconds * 1000L)
+            val reading = _isExpanded.value && _expandedPriority.value == IslandPriority.POP_NOTIFICATION
+            if (autoDismissNotifications && !reading && !_isKeyboardFocused.value && _activeNotification.value?.key == key) {
+                dismissCurrentNotification()
             }
         }
     }
 
+    private var navigationProgress: NotificationInfo? = null
+    private var otherProgress: NotificationInfo? = null
+    private var lastWasNavigation = false
+    private var tripActive = false
+
+    @Synchronized
+    fun prioritizeNavigation(enabled: Boolean) {
+        tripActive = enabled
+        refreshProgress()
+    }
+
+    private fun refreshProgress() {
+        _activeProgress.value = if (tripActive || lastWasNavigation) navigationProgress ?: otherProgress
+            else otherProgress ?: navigationProgress
+    }
+
+    @Synchronized
     fun updateProgress(progress: NotificationInfo?) {
-        _activeProgress.value = progress
+        lastWasNavigation = progress?.isNavigation == true
+        if (progress == null || navigationProgress?.key == progress.key) navigationProgress = null
+        if (progress == null || otherProgress?.key == progress.key) otherProgress = null
+        if (lastWasNavigation) navigationProgress = progress else otherProgress = progress
+        refreshProgress()
         if (progress == null) {
             if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
                 if (!isOccupied) {
@@ -529,16 +564,21 @@ object IslandStateManager {
         }
     }
 
+    @Synchronized
     fun removeNotification(key: String) {
+        burst.remove(key)
+        _conversations.value = burst.entries
         var removed = false
         if (_activeNotification.value?.key == key) {
-            autoDismissNotificationJob?.cancel()
-            _activeNotification.value = null
+            _activeNotification.value = burst.entries.firstOrNull()
+            scheduleNotificationDismissal()
             _isPopInActive.value = false
             removed = true
         }
-        if (_activeProgress.value?.key == key) {
-            _activeProgress.value = null
+        if (navigationProgress?.key == key || otherProgress?.key == key) {
+            if (navigationProgress?.key == key) navigationProgress = null
+            if (otherProgress?.key == key) otherProgress = null
+            refreshProgress()
             removed = true
         }
         if (removed && _isExpanded.value && !isOccupied) {
@@ -555,9 +595,12 @@ object IslandStateManager {
         }
     }
 
+    @Synchronized
     fun dismissCurrentNotification(): Boolean {
         autoDismissNotificationJob?.cancel()
-        val notif = _activeNotification.value ?: return false
+        if (_activeNotification.value == null) return false
+        burst.post(null, 0L)
+        _conversations.value = emptyList()
         // Dismiss card only, without cancelling actual system notification
         _activeNotification.value = null
         _isPopInActive.value = false
@@ -571,10 +614,11 @@ object IslandStateManager {
         return true
     }
 
+    @Synchronized
     fun dismissProgress(): Boolean {
         val prog = _activeProgress.value ?: return false
-        // Dismiss card only, without cancelling actual system notification
-        _activeProgress.value = null
+        // Dismiss only the displayed activity. A route or download may still be active.
+        removeNotification(prog.key)
         if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
             if (!isOccupied) {
                 collapse()
@@ -611,9 +655,11 @@ object IslandStateManager {
     }
 
     fun collapse() {
+        val wasExpanded = _isExpanded.value
         _isExpanded.value = false
         _expandedPriority.value = null
         _isKeyboardFocused.value = false
+        if (wasExpanded && _activeNotification.value != null) scheduleNotificationDismissal()
     }
 
     fun toggleExpand(priority: IslandPriority? = null) {

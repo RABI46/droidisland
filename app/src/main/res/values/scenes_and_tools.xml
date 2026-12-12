@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_mobile">Mobile network</string>
+    <string name="network_generic">Network</string>
+    <string name="weather_unavailable">Weather unavailable</string>
+    <string name="weather_last_known">%1$s · Last known report %2$s</string>
+    <string name="weather_observed">%1$s · Updated %2$s</string>
+    <string name="scenes_title">Scenes</string>
+    <string name="scene_trip">Trip</string>
+    <string name="scene_work">Work</string>
+    <string name="scene_night">Night</string>
+    <string name="scenes_description">Choose a scene for your bubble and bar. End it to return to your personal settings.</string>
+    <string name="scene_trip_description">Navigation takes priority. The bar offers your saved route and music controls.</string>
+    <string name="scene_work_description">Message previews are hidden. The bar offers a timer, notes and calculator.</string>
+    <string name="scene_night_description">Message previews, vibrations and music animations are reduced. The bar offers brightness, timer and volume.</string>
+    <string name="scene_start_trip">Start trip scene</string>
+    <string name="scene_end">End scene</string>
+    <string name="camera_align">Align with my camera</string>
+    <string name="camera_manual">Drag across the top of the screen to place the ring over your camera.</string>
+    <string name="camera_detected">Detected a camera cutout. Drag across the top to fine-tune its position.</string>
+    <string name="camera_apply">Apply alignment</string>
+    <string name="conversation_count">%1$d conversations</string>
+    <string name="simulate_title">Simulate automation</string>
+    <string name="simulate_description">Choose an example trigger to preview the steps. Simulation uses temporary variables and does not run device actions.</string>
+    <string name="simulate_manual">Manual trigger</string>
+    <string name="simulate_before">Battery before · %1$d%%</string>
+    <string name="simulate_after">Battery after · %1$d%%</string>
+    <string name="simulate_no_match">This change does not trigger the automation.</string>
+    <string name="simulate_limit">Preview limit reached. Only the first steps are shown.</string>
+    <string name="simulate_write_settings">Needs permission to modify system settings.</string>
+    <string name="simulate_accessibility">Needs the accessibility service.</string>
+    <string name="simulate_notifications">Enable app and channel notifications to post this alert.</string>
+    <string name="simulate_listener">Access to notifications is needed to remove alerts from other apps.</string>
+    <string name="simulate_bluetooth">Needs permission to connect to nearby Bluetooth devices.</string>
+    <string name="simulate_panel">Opens an Android settings panel.</string>
+    <string name="simulate_app_missing">This app is not available on the device.</string>
+    <string name="reply_unavailable">This reply is no longer available.</string>
+</resources>

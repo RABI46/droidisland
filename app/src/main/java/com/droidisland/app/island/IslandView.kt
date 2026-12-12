@@ -137,7 +137,6 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import com.droidisland.app.model.FpsInfo
 import com.droidisland.app.model.RamInfo
-import com.droidisland.app.model.HourlyWeather
 import com.droidisland.app.model.WeatherInfo
 import com.droidisland.app.model.NetworkSpeedInfo
 import com.droidisland.app.model.DEFAULT_MEDIA_LAYERS
@@ -230,6 +229,7 @@ import androidx.compose.ui.unit.sp
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
 import com.droidisland.app.model.IslandPriority
+import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.model.DesignLanguage
 import com.droidisland.app.model.MediaInfo
@@ -844,6 +844,7 @@ fun IslandOverlayRoot(
     val isPopIn by IslandStateManager.isPopInActive.collectAsState()
     val media by IslandStateManager.activeMedia.collectAsState()
     val notification by IslandStateManager.activeNotification.collectAsState()
+    val conversations by IslandStateManager.conversations.collectAsState()
     val progressNotification by IslandStateManager.activeProgress.collectAsState()
     val recording by IslandStateManager.screenRecordingState.collectAsState()
     val activeCall by IslandStateManager.activeCallState.collectAsState()
@@ -994,6 +995,14 @@ fun IslandOverlayRoot(
         if (isRam && IslandPriority.RAM !in this) add(IslandPriority.RAM)
         if (isWeather && IslandPriority.WEATHER !in this) add(IslandPriority.WEATHER)
         if (isNetworkSpeed && IslandPriority.NETWORK_SPEED !in this) add(IslandPriority.NETWORK_SPEED)
+        if (settings.activeScene == IslandScene.TRIP && isProgress && progressNotification?.isNavigation == true) {
+            remove(IslandPriority.PROGRESS)
+            add(0, IslandPriority.PROGRESS)
+            if (isCall) {
+                remove(IslandPriority.CALL)
+                add(0, IslandPriority.CALL)
+            }
+        }
     }
 
     val activeCount = orderedActivePriorities.size
@@ -1590,7 +1599,7 @@ fun IslandOverlayRoot(
     val notifText = currentNotif?.text ?: ""
     val isLongNotif = notifText.length > 55 || notifText.contains('\n')
     val notifExtraHeight = ((settings.notificationMaxLines - 2).coerceAtLeast(0) * 18).dp
-    val notifBaseHeight = when {
+    val notifBaseHeight = (if (conversations.size > 1) 44.dp else 0.dp) + when {
         isKeyboardFocused -> 188.dp + notifExtraHeight
         isLongNotif -> 168.dp + notifExtraHeight
         else -> 144.dp + notifExtraHeight
@@ -3701,6 +3710,10 @@ fun openAppForPriority(
             launchAppOrIntent(context, t.packageName.ifBlank { null }, t.contentIntent)
         }
         IslandPriority.POP_NOTIFICATION -> {
+            if (IslandStateManager.conversations.value.size > 1) {
+                IslandStateManager.expand(IslandPriority.POP_NOTIFICATION)
+                return
+            }
             if (notification != null) {
                 launchAppOrIntent(context, notification.packageName, notification.contentIntent)
                 onDismissNotification?.invoke()
@@ -4110,7 +4123,7 @@ fun AuxiliaryBubbleContent(
         IslandPriority.WEATHER -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "${weatherInfo.temperatureC}°",
+                    text = weatherInfo.temperatureC?.let { "$it°" } ?: "—",
                     color = if (isM3) m3Primary else Color(0xFFFF9F0A),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
@@ -4427,8 +4440,11 @@ fun CompactContent(
             IslandPriority.FLASHLIGHT -> Unit
 
             IslandPriority.POP_NOTIFICATION -> {
+                val threads by IslandStateManager.conversations.collectAsState()
                 Text(
-                    text = notification?.title ?: "Notification",
+                    text = if (threads.size > 1) {
+                        stringResource(R.string.conversation_count, threads.size)
+                    } else notification?.title ?: stringResource(R.string.cd_notification_icon),
                     color = if (isM3) m3OnSurface else Color(0xFFE5E5EA),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
@@ -4499,7 +4515,7 @@ fun CompactContent(
 
             IslandPriority.WEATHER -> {
                 Text(
-                    text = "${weatherInfo.temperatureC}°",
+                    text = weatherInfo.temperatureC?.let { "$it°" } ?: "—",
                     color = if (isM3) m3Primary else Color.White,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -4697,7 +4713,7 @@ fun ExpandedCardContent(
             ExpandedTimerView(activeTimer, onCollapse, scale, designLanguage = designLanguage)
         }
         IslandPriority.POP_NOTIFICATION -> {
-            ExpandedNotificationView(notification, onCollapse, scale, maxLines = notificationMaxLines, designLanguage = designLanguage)
+            ConversationPicker(notification, onCollapse, scale, notificationMaxLines, designLanguage)
         }
         IslandPriority.CHARGING -> {
             ExpandedChargingView(charging, onCollapse, scale, designLanguage = designLanguage)
@@ -5793,7 +5809,7 @@ fun ExpandedNotificationView(
     var replyText by remember { mutableStateOf("") }
 
     val replyAction = remember(notification) {
-        notification?.actions?.firstOrNull { it.isReply || it.title.contains("Reply", ignoreCase = true) }
+        notification?.actions?.firstOrNull { it.isReply }
     }
 
     fun openNotification() {
@@ -5827,9 +5843,12 @@ fun ExpandedNotificationView(
 
     fun sendReply(text: String) {
         if (text.isBlank() || notification == null) return
-        IslandStateManager.onSendReply?.invoke(notification.key, text.trim())
+        if (IslandStateManager.onSendReply?.invoke(notification.key, text.trim()) != true) {
+            android.widget.Toast.makeText(context, R.string.reply_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         IslandStateManager.setKeyboardFocused(false)
-        IslandStateManager.dismissCurrentNotification()
+        IslandStateManager.removeNotification(notification.key)
         onCollapse()
     }
 
@@ -5908,7 +5927,7 @@ fun ExpandedNotificationView(
                 BouncyIconButton(
                     onClick = {
                         IslandStateManager.setKeyboardFocused(false)
-                        IslandStateManager.dismissCurrentNotification()
+                        notification?.key?.let(IslandStateManager::removeNotification)
                         onCollapse()
                     },
                     modifier = Modifier.size(28.dp)
@@ -6054,9 +6073,9 @@ fun ExpandedNotificationView(
             val openActionLabel = stringResource(R.string.action_open)
             val actionItems = remember(notification, replyAction) {
                 val list = mutableListOf<NotificationActionItem>()
-                val notifActions = notification?.actions ?: emptyList()
-                notifActions.take(2).forEach { action ->
-                    val isThisReply = action == replyAction || action.isReply || action.title.contains("Reply", ignoreCase = true)
+                val otherActions = notification?.actions.orEmpty().filterNot { it.isReply }
+                (listOfNotNull(replyAction) + otherActions).take(2).forEach { action ->
+                    val isThisReply = action.isReply
                     list.add(
                         NotificationActionItem(
                             title = action.title,
@@ -6067,7 +6086,7 @@ fun ExpandedNotificationView(
                                     IslandStateManager.setKeyboardFocused(true)
                                 } else {
                                     runCatching { action.actionIntent?.send() }
-                                    IslandStateManager.dismissCurrentNotification()
+                                    notification?.key?.let(IslandStateManager::removeNotification)
                                     onCollapse()
                                 }
                             }
@@ -7522,7 +7541,7 @@ fun ExpandedWeatherView(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "${weatherInfo.temperatureC}°C",
+                    text = weatherInfo.temperatureC?.let { "$it°C" } ?: "—",
                     color = weatherTextColor,
                     fontSize = tempSize,
                     fontWeight = FontWeight.Bold,
@@ -7531,7 +7550,19 @@ fun ExpandedWeatherView(
                 )
 
                 Text(
-                    text = "${weatherInfo.cityName.ifBlank { "Local Weather" }} • ${weatherInfo.condition.ifBlank { "Clear" }}",
+                    text = if (weatherInfo.temperatureC == null) {
+                        stringResource(R.string.weather_unavailable)
+                    } else {
+                        val time = java.text.DateFormat.getDateTimeInstance(
+                            java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
+                        ).format(java.util.Date(weatherInfo.observedAtMillis))
+                        val place = listOf(weatherInfo.cityName, weatherInfo.condition)
+                            .filter(String::isNotBlank).joinToString(" · ")
+                        stringResource(
+                            if (weatherInfo.cached) R.string.weather_last_known else R.string.weather_observed,
+                            place, time
+                        )
+                    },
                     color = weatherSubColor,
                     fontSize = subtitleSize,
                     fontWeight = FontWeight.Medium,
@@ -7614,8 +7645,9 @@ fun ExpandedNetworkSpeedView(
                     maxLines = 1
                 )
 
+                val network = networkSpeedInfo.networkLabel.ifBlank { stringResource(R.string.network_generic) }
                 Text(
-                    text = "↑ ${networkSpeedInfo.uploadSpeedFormatted} • ${networkSpeedInfo.networkLabel.ifBlank { "Network" }}",
+                    text = "↑ ${networkSpeedInfo.uploadSpeedFormatted} • $network",
                     color = netSubColor,
                     fontSize = subtitleSize,
                     fontWeight = FontWeight.Medium,

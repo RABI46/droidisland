@@ -64,6 +64,7 @@ import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.os.Looper
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.tasks.matchesBatteryTransition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -181,16 +182,7 @@ class IslandOverlayService : Service() {
             if (!shortcut.automationEnabled || shortcut.triggers.isEmpty()) continue
             val matched = shortcut.triggers.any { trigger ->
                 if (trigger !is com.droidisland.app.tasks.TaskTrigger.DeviceEvent) return@any false
-                val target = trigger.batteryThreshold.coerceIn(1, 100)
-                when (trigger.eventType) {
-                    com.droidisland.app.tasks.DeviceEventType.BATTERY_AT_LEVEL ->
-                        currentPct == target && previousPct != target
-                    com.droidisland.app.tasks.DeviceEventType.BATTERY_BELOW_LEVEL ->
-                        currentPct <= target && (previousPct == null || previousPct > target)
-                    com.droidisland.app.tasks.DeviceEventType.BATTERY_ABOVE_LEVEL ->
-                        currentPct >= target && (previousPct == null || previousPct < target)
-                    else -> false
-                }
+                trigger.matchesBatteryTransition(previousPct, currentPct)
             }
             if (matched) {
                 com.droidisland.app.tasks.TaskExecutor.execute(this@IslandOverlayService, shortcut)
@@ -296,6 +288,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_OFF) {
+                persistentTelemetryManager?.onScreenInteractiveChanged(false)
                 IslandStateManager.setDeviceLocked(true)
                 IslandStateManager.setKeyboardFocused(false)
                 IslandStateManager.collapse()
@@ -303,6 +296,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_ON) {
+                persistentTelemetryManager?.onScreenInteractiveChanged(true)
                 val locked = overlaysLocked()
                 IslandStateManager.setDeviceLocked(locked)
                 if (!locked) {
@@ -508,7 +502,7 @@ class IslandOverlayService : Service() {
         settingsRepository = SettingsRepository(this)
         currentSettings = runBlocking(Dispatchers.IO) {
             try {
-                settingsRepository.settingsFlow.first()
+                settingsRepository.effectiveSettingsFlow.first()
             } catch (_: Exception) {
                 IslandSettings()
             }
@@ -783,7 +777,7 @@ class IslandOverlayService : Service() {
             fitsSystemWindows = false
 
             setContent {
-                val liveSettings by settingsRepository.settingsFlow.collectAsState(initial = currentSettings)
+                val liveSettings by settingsRepository.effectiveSettingsFlow.collectAsState(initial = currentSettings)
 
                 val activeFont = remember(liveSettings.fontKey) {
                     com.droidisland.app.theme.getIslandFontFamily(liveSettings.fontKey)
@@ -885,7 +879,7 @@ class IslandOverlayService : Service() {
 
         // Listen for settings changes
         serviceScope.launch {
-            settingsRepository.settingsFlow.collectLatest { settings ->
+            settingsRepository.effectiveSettingsFlow.collectLatest { settings ->
                 currentSettings = settings
                 persistentTelemetryManager?.updateSettings(settings)
                 IslandStateManager.dismissMediaOnPause = settings.dismissMediaOnPause
@@ -905,7 +899,7 @@ class IslandOverlayService : Service() {
         // Recreate the edge window only when needed. A hidden app gets no touch window.
         serviceScope.launch {
             combine(
-                settingsRepository.settingsFlow,
+                settingsRepository.effectiveSettingsFlow,
                 ContextBarStore.get(applicationContext).rules,
                 IslandAccessibilityService.foregroundPackage,
                 IslandStateManager.isDeviceLocked,
@@ -1192,7 +1186,7 @@ class IslandOverlayService : Service() {
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setContent {
-                val liveSettings by settingsRepository.settingsFlow.collectAsState(initial = currentSettings)
+                val liveSettings by settingsRepository.effectiveSettingsFlow.collectAsState(initial = currentSettings)
                 val overlayColorScheme = remember {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         dynamicDarkColorScheme(this@IslandOverlayService)

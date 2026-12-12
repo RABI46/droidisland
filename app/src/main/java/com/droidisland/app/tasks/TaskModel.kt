@@ -145,6 +145,17 @@ sealed class TaskTrigger {
     }
 }
 
+internal fun TaskTrigger.DeviceEvent.matchesBatteryTransition(previous: Int?, current: Int): Boolean {
+    if (previous == current) return false
+    val target = batteryThreshold.coerceIn(1, 100)
+    return when (eventType) {
+        DeviceEventType.BATTERY_AT_LEVEL -> current == target
+        DeviceEventType.BATTERY_BELOW_LEVEL -> current <= target && (previous == null || previous > target)
+        DeviceEventType.BATTERY_ABOVE_LEVEL -> current >= target && (previous == null || previous < target)
+        else -> false
+    }
+}
+
 sealed class TaskAction {
     data class OpenApp(val packageName: String, val appLabel: String) : TaskAction()
     data class Wifi(val type: ToggleActionType) : TaskAction()

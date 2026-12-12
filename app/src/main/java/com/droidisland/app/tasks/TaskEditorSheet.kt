@@ -88,6 +88,9 @@ fun TaskEditorScreen(
     var triggers by remember { mutableStateOf(initialShortcut?.triggers ?: emptyList()) }
     var actions by remember { mutableStateOf(initialShortcut?.actions ?: emptyList()) }
 
+    var simulating by remember { mutableStateOf(false) }
+    if (simulating) SimulationDialog(actions, triggers) { simulating = false }
+
     var showIconPicker by remember { mutableStateOf(false) }
     var showAddTriggerSheet by remember { mutableStateOf(false) }
     var showAddActionDialog by remember { mutableStateOf(false) }
@@ -146,6 +149,9 @@ fun TaskEditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { simulating = true }, enabled = actions.isNotEmpty()) {
+                        Icon(Icons.Default.Preview, contentDescription = stringResource(R.string.simulate_title))
+                    }
                     val canSave = name.isNotBlank() && actions.isNotEmpty()
                     val saveBtnContainer by animateColorAsState(
                         targetValue = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,

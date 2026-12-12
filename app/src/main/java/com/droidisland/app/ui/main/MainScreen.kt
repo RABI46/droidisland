@@ -950,6 +950,9 @@ fun MainScreen(
                                             )
                                         }
 
+                                        item {
+                                            SceneSelector(settings.activeScene) { scene -> viewModel.updateSettings { it.copy(activeScene = scene) } }
+                                        }
                                         item { InstallationCheckCard(settings) }
 
                                         item {
@@ -2803,6 +2806,17 @@ fun DimensionsPage(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item {
+                CameraAlignment(settings) { placement ->
+                    onUpdateSettings { it.copy(
+                        isLeftCutout = placement.mode == CutoutModeOption.LEFT,
+                        isRightCutout = placement.mode == CutoutModeOption.RIGHT,
+                        isTeardropCutout = false,
+                        horizontalOffsetDp = placement.offsetX,
+                        topOffsetDp = placement.top,
+                    ) }
+                }
+            }
             item {
                 val currentCutoutMode = when {
                     settings.isTeardropCutout -> CutoutModeOption.TEARDROP

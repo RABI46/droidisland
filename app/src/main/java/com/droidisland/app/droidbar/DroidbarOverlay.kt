@@ -47,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirplanemodeActive
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
@@ -100,6 +102,8 @@ import com.droidisland.app.island.M3Cookie6Shape
 import com.droidisland.app.island.M3CookieShape
 import com.droidisland.app.island.M3FlowerShape
 import com.droidisland.app.island.M3SquircleShape
+import com.droidisland.app.data.SettingsRepository
+import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.service.IslandAccessibilityService
 import com.droidisland.app.tasks.TaskExecutor
@@ -169,8 +173,18 @@ fun DroidbarOverlay(
     val contextRules by remember(context) { ContextBarStore.get(context) }.rules.collectAsState()
     val contextGroup = contextRules.groupFor(foregroundApp)?.takeUnless { it == BarGroup.HIDDEN }
     var preferNormalBar by remember(foregroundApp) { mutableStateOf(false) }
-    val contextTools = contextGroup?.takeUnless { preferNormalBar }?.let(contextRules::tilesFor)
-    val contextSwitchCount = if (contextGroup == null) 0 else 1
+    val sceneTools = when (settings.activeScene) {
+        IslandScene.TRIP -> listOfNotNull(
+            BarTool.FAVORITE_ROUTE.takeIf { contextRules.favoriteAddress.isNotBlank() },
+            BarTool.PLAY_PAUSE, BarTool.NEXT_TRACK, BarTool.VOLUME
+        )
+        IslandScene.WORK -> listOf(BarTool.TIMER, BarTool.NOTE, BarTool.CALCULATOR)
+        IslandScene.NIGHT -> listOf(BarTool.BRIGHTNESS, BarTool.TIMER, BarTool.VOLUME)
+        null -> null
+    }
+    val contextTools = sceneTools ?: contextGroup?.takeUnless { preferNormalBar }?.let(contextRules::tilesFor)
+    val settingsRepo = remember(context) { SettingsRepository(context.applicationContext) }
+    val contextSwitchCount = if (contextGroup != null && sceneTools == null) 1 else 0
 
     val tasksRepo = remember { TasksRepository.getInstance(context) }
     val allShortcuts by tasksRepo.shortcuts.collectAsState()
@@ -324,7 +338,7 @@ fun DroidbarOverlay(
             (if (settings.droidbarShowAirplaneMode) 1 else 0) +
             (if (settings.droidbarShowBluetooth) 1 else 0)
 
-    val controlCount = (contextTools?.size ?: normalControlCount) + contextSwitchCount
+    val controlCount = (contextTools?.size ?: normalControlCount) + contextSwitchCount + 1
     val hasControls = controlCount > 0
     val shortcutCount = if (contextTools == null) droidbarShortcuts.size else 0
     val hasShortcuts = shortcutCount > 0
@@ -907,7 +921,26 @@ fun DroidbarOverlay(
                             }
                         }
                     }
-                    if (contextGroup != null) {
+                    controlTiles.add(0) {
+                        val (bounce, press) = rememberBounceScale()
+                        DroidbarControlTile(
+                            icon = if (settings.activeScene == null) Icons.Default.DirectionsCar else Icons.Default.Undo,
+                            contentDescription = stringResource(if (settings.activeScene == null) R.string.scene_start_trip else R.string.scene_end),
+                            isActive = settings.activeScene != null,
+                            shape = elementShape,
+                            bounceScale = bounce,
+                            onClick = {
+                                press()
+                                performTapHaptic()
+                                coroutineScope.launch {
+                                    settingsRepo.updateSettings { base ->
+                                        base.copy(activeScene = if (base.activeScene == null) IslandScene.TRIP else null)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    if (contextGroup != null && sceneTools == null) {
                         controlTiles.add {
                             val (bounce, press) = rememberBounceScale()
                             DroidbarControlTile(

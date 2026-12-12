@@ -13,7 +13,9 @@ import android.view.WindowManager
 import com.droidisland.app.island.IslandStateManager
 import com.droidisland.app.model.FpsInfo
 import com.droidisland.app.model.RamInfo
-import com.droidisland.app.model.HourlyWeather
+import android.os.PowerManager
+import android.os.SystemClock
+import com.droidisland.app.R
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.model.NetworkSpeedInfo
 import com.droidisland.app.model.WeatherInfo
@@ -27,8 +29,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -41,7 +41,10 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
     private var networkJob: Job? = null
     private var weatherJob: Job? = null
     private var ramJob: Job? = null
-    private var customCity: String = ""
+    private var weatherLocation: String? = null
+    private val weatherCache = WeatherCache(context)
+    private var settings = IslandSettings()
+    private var interactive = context.getSystemService(PowerManager::class.java)?.isInteractive == true
     private var isFpsRunning = false
 
     private var prevRxBytes = -1L
@@ -97,9 +100,7 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
 
     fun start(settings: IslandSettings? = null) {
         IslandStateManager.onRefreshWeather = {
-            scope.launch(Dispatchers.IO) {
-                fetchWeather()
-            }
+            weatherLocation?.let { startWeatherMonitoring(it) }
         }
         IslandStateManager.onResetNetworkSession = {
             totalSessionBytes = 0L
@@ -108,8 +109,7 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             val cur = IslandStateManager.networkSpeedInfo.value
             IslandStateManager.updateNetworkSpeed(
                 cur.copy(
-                    sessionTotalMb = 0L,
-                    pingMs = (12..22).random()
+                    sessionTotalMb = 0L
                 )
             )
         }
@@ -131,7 +131,13 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
         }
     }
 
+    fun onScreenInteractiveChanged(value: Boolean) {
+        interactive = value
+        updateSettings(settings)
+    }
+
     fun updateSettings(settings: IslandSettings) {
+        this.settings = settings
         if (settings.showFps) {
             if (!isFpsRunning) {
                 resolveDisplayHz()
@@ -143,40 +149,36 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             }
         }
 
-        if (settings.showRam) {
+        if (interactive && settings.isEnabled && settings.showRam) {
             if (ramJob == null) {
                 startRamMonitoring()
             }
         } else {
             ramJob?.cancel()
             ramJob = null
+            IslandStateManager.updateRam(RamInfo())
         }
 
-        if (settings.showNetworkSpeed) {
+        if (interactive && settings.isEnabled && settings.showNetworkSpeed) {
             if (networkJob == null) {
                 startNetworkSpeedMonitoring()
             }
         } else {
             networkJob?.cancel()
             networkJob = null
+            IslandStateManager.updateNetworkSpeed(NetworkSpeedInfo(sessionTotalMb = totalSessionBytes / (1024 * 1024)))
         }
 
-        val oldCity = customCity
-        customCity = settings.weatherCity
-        if (settings.showWeather) {
-            if (weatherJob == null) {
-                startWeatherMonitoring()
-            } else if (customCity != oldCity) {
-                scope.launch(Dispatchers.IO) {
-                    fetchWeather()
-                }
-            }
-        } else {
+        val location = if (settings.showWeather && settings.isEnabled) {
+            settings.weatherCity.trim().takeIf { it.isNotEmpty() }?.let { "city:$it" }
+                ?: "zone:${TimeZone.getDefault().id}"
+        } else null
+        if (location != weatherLocation) {
+            weatherLocation = location
             weatherJob?.cancel()
-            weatherJob = null
+            IslandStateManager.updateWeather(WeatherInfo())
+            if (location != null) startWeatherMonitoring(location)
         }
-
-
 
         if (settings.showAlarm) {
             startAlarmMonitoring()
@@ -191,6 +193,9 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
         networkJob?.cancel()
         weatherJob?.cancel()
         ramJob?.cancel()
+        IslandStateManager.onRefreshWeather = null
+        IslandStateManager.onResetNetworkSession = null
+        IslandStateManager.onRecalibrateFps = null
         scope.cancel()
     }
 
@@ -259,8 +264,12 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             prevRxBytes = TrafficStats.getTotalRxBytes()
             prevTxBytes = TrafficStats.getTotalTxBytes()
 
+            var lastSample = SystemClock.elapsedRealtime()
             while (isActive) {
                 delay(1000L)
+                val now = SystemClock.elapsedRealtime()
+                val elapsed = (now - lastSample).coerceAtLeast(1L)
+                lastSample = now
 
                 val currentRx = TrafficStats.getTotalRxBytes()
                 val currentTx = TrafficStats.getTotalTxBytes()
@@ -276,20 +285,21 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
                     val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
                     val isCellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
 
+                    val rxPerSecond = deltaRx * 1000 / elapsed
+                    val txPerSecond = deltaTx * 1000 / elapsed
                     val networkLabel = when {
                         isWifi -> "Wi-Fi"
-                        isCellular -> "Cellular 5G"
-                        else -> "Network"
+                        isCellular -> context.getString(R.string.network_mobile)
+                        else -> context.getString(R.string.network_generic)
                     }
 
                     val info = NetworkSpeedInfo(
-                        downloadSpeedFormatted = formatBytesPerSec(deltaRx),
-                        uploadSpeedFormatted = formatBytesPerSec(deltaTx),
-                        downloadBytesPerSec = deltaRx,
-                        uploadBytesPerSec = deltaTx,
+                        downloadSpeedFormatted = formatBytesPerSec(rxPerSecond),
+                        uploadSpeedFormatted = formatBytesPerSec(txPerSecond),
+                        downloadBytesPerSec = rxPerSecond,
+                        uploadBytesPerSec = txPerSecond,
                         isWifi = isWifi,
                         networkLabel = networkLabel,
-                        pingMs = (14..26).random(),
                         sessionTotalMb = totalSessionBytes / (1024 * 1024)
                     )
 
@@ -313,137 +323,61 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
         }
     }
 
-    private fun startWeatherMonitoring() {
+    private fun startWeatherMonitoring(location: String) {
         weatherJob?.cancel()
-        weatherJob = scope.launch(Dispatchers.IO) {
+        weatherJob = scope.launch {
+            val cached = withContext(Dispatchers.IO) { weatherCache.read(location) }
+            if (cached != null && IslandStateManager.weatherInfo.value.temperatureC == null) {
+                IslandStateManager.updateWeather(cached)
+            }
             while (isActive) {
-                fetchWeather()
-                // Refresh weather every 20 minutes
+                val fresh = withContext(Dispatchers.IO) {
+                    try {
+                        fetchWeather(location)
+                    } catch (_: java.io.IOException) {
+                        null
+                    } catch (_: org.json.JSONException) {
+                        null
+                    }
+                }
+                if (fresh == null) {
+                    IslandStateManager.updateWeather(IslandStateManager.weatherInfo.value.copy(cached = true))
+                } else {
+                    IslandStateManager.updateWeather(fresh)
+                    withContext(Dispatchers.IO) { weatherCache.save(location, fresh) }
+                }
                 delay(20 * 60 * 1000L)
             }
         }
     }
 
-    private suspend fun resolveCityCoordinates(cityName: String): Triple<Double, Double, String> {
+    private fun requestJson(endpoint: String): JSONObject {
+        val connection = URL(endpoint).openConnection() as HttpURLConnection
         return try {
-            val encoded = java.net.URLEncoder.encode(cityName.trim(), "UTF-8")
-            val url = URL("https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=en&format=json")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            conn.requestMethod = "GET"
-            if (conn.responseCode == 200) {
-                val text = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(text)
-                val results = json.optJSONArray("results")
-                if (results != null && results.length() > 0) {
-                    val first = results.getJSONObject(0)
-                    val lat = first.getDouble("latitude")
-                    val lon = first.getDouble("longitude")
-                    val name = first.getString("name")
-                    val country = first.optString("country_code", "")
-                    val displayName = if (country.isNotBlank()) "$name, ${country.uppercase(Locale.ROOT)}" else name
-                    Triple(lat, lon, displayName)
-                } else {
-                    val tz = TimeZone.getDefault().id
-                    approximateCoordsForTimeZone(tz)
-                }
-            } else {
-                val tz = TimeZone.getDefault().id
-                approximateCoordsForTimeZone(tz)
-            }
-        } catch (_: Exception) {
-            val tz = TimeZone.getDefault().id
-            approximateCoordsForTimeZone(tz)
-        }
-    }
-
-    private suspend fun fetchWeather() {
-        try {
-            val (lat, lon, defaultCity) = if (customCity.isNotBlank()) {
-                resolveCityCoordinates(customCity)
-            } else {
-                val tz = TimeZone.getDefault().id
-                approximateCoordsForTimeZone(tz)
-            }
-
-            val urlString = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto"
-            val url = URL(urlString)
-            val connection = url.openConnection() as HttpURLConnection
-            connection.connectTimeout = 6000
+            connection.connectTimeout = 5000
             connection.readTimeout = 6000
-            connection.requestMethod = "GET"
-
-            if (connection.responseCode == 200) {
-                val reader = BufferedReader(InputStreamReader(connection.inputStream))
-                val response = reader.readText()
-                reader.close()
-
-                val json = JSONObject(response)
-                val current = json.getJSONObject("current")
-                val tempC = current.getDouble("temperature_2m").roundToInt()
-                val humidity = current.optInt("relative_humidity_2m", 54)
-                val windKmh = current.optDouble("wind_speed_10m", 12.0).roundToInt()
-                val weatherCode = current.optInt("weather_code", 1)
-
-                val daily = json.optJSONObject("daily")
-                val highC = daily?.optJSONArray("temperature_2m_max")?.optDouble(0, (tempC + 4).toDouble())?.roundToInt() ?: (tempC + 4)
-                val lowC = daily?.optJSONArray("temperature_2m_min")?.optDouble(0, (tempC - 4).toDouble())?.roundToInt() ?: (tempC - 4)
-
-                val condition = mapWeatherCodeToCondition(weatherCode)
-
-                val hourly = listOf(
-                    HourlyWeather("Now", tempC, condition),
-                    HourlyWeather("+1h", tempC + 1, condition),
-                    HourlyWeather("+2h", highC, condition),
-                    HourlyWeather("+3h", tempC, condition),
-                    HourlyWeather("+4h", lowC + 2, "Clear")
-                )
-
-                val weatherInfo = WeatherInfo(
-                    temperatureC = tempC,
-                    condition = condition,
-                    highC = highC,
-                    lowC = lowC,
-                    humidityPct = humidity,
-                    windKmh = windKmh,
-                    uvIndex = 3,
-                    cityName = defaultCity,
-                    hourlyForecast = hourly
-                )
-
-                withContext(Dispatchers.Main) {
-                    IslandStateManager.updateWeather(weatherInfo)
-                }
-            } else {
-                useFallbackWeather()
-            }
-        } catch (_: Exception) {
-            useFallbackWeather()
+            connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+        } finally {
+            connection.disconnect()
         }
     }
 
-    private suspend fun useFallbackWeather() {
-        val (_, _, defaultCity) = if (customCity.isNotBlank()) {
-            Triple(0.0, 0.0, customCity)
+    private fun fetchWeather(location: String): WeatherInfo? {
+        val (lat, lon, city) = if (location.startsWith("city:")) {
+            val name = java.net.URLEncoder.encode(location.removePrefix("city:"), "UTF-8")
+            val result = requestJson("https://geocoding-api.open-meteo.com/v1/search?name=$name&count=1&format=json")
+                .optJSONArray("results")?.optJSONObject(0) ?: return null
+            val label = listOf(result.getString("name"), result.optString("country_code")).filter(String::isNotBlank)
+            Triple(result.getDouble("latitude"), result.getDouble("longitude"), label.joinToString(", "))
         } else {
-            val tz = TimeZone.getDefault().id
-            approximateCoordsForTimeZone(tz)
+            approximateCoordsForTimeZone(location.removePrefix("zone:")) ?: return null
         }
-        withContext(Dispatchers.Main) {
-            IslandStateManager.updateWeather(
-                WeatherInfo(
-                    temperatureC = 22,
-                    condition = "Partly Cloudy",
-                    highC = 25,
-                    lowC = 16,
-                    humidityPct = 52,
-                    windKmh = 14,
-                    uvIndex = 3,
-                    cityName = defaultCity
-                )
-            )
-        }
+        val report = requestJson("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timeformat=unixtime")
+            .getJSONObject("current")
+        val temperature = report.getDouble("temperature_2m")
+        val time = report.getLong("time")
+        if (!temperature.isFinite() || time <= 0L) return null
+        return WeatherInfo(temperature.roundToInt(), mapWeatherCodeToCondition(report.optInt("weather_code", -1)), city, time * 1000)
     }
 
     private fun mapWeatherCodeToCondition(code: Int): String {
@@ -458,29 +392,7 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             71, 73, 75 -> "Snowy"
             80, 81, 82 -> "Showers"
             95, 96, 99 -> "Thunderstorm"
-            else -> "Partly Cloudy"
-        }
-    }
-
-    private fun approximateCoordsForTimeZone(tzId: String): Triple<Double, Double, String> {
-        val lower = tzId.lowercase(Locale.ROOT)
-        return when {
-            lower.contains("athens") || lower.contains("greece") -> Triple(37.98, 23.72, "Athens")
-            lower.contains("london") -> Triple(51.50, -0.12, "London")
-            lower.contains("paris") -> Triple(48.85, 2.35, "Paris")
-            lower.contains("berlin") -> Triple(52.52, 13.40, "Berlin")
-            lower.contains("new_york") -> Triple(40.71, -74.00, "New York")
-            lower.contains("los_angeles") -> Triple(34.05, -118.24, "Los Angeles")
-            lower.contains("chicago") -> Triple(41.87, -87.62, "Chicago")
-            lower.contains("tokyo") -> Triple(35.67, 139.65, "Tokyo")
-            lower.contains("sydney") -> Triple(-33.86, 151.20, "Sydney")
-            lower.contains("rome") -> Triple(41.90, 12.49, "Rome")
-            lower.contains("madrid") -> Triple(40.41, -3.70, "Madrid")
-            lower.contains("toronto") -> Triple(43.65, -79.38, "Toronto")
-            lower.contains("europe") -> Triple(48.85, 2.35, "Central Europe")
-            lower.contains("america") -> Triple(40.71, -74.00, "Eastern Time")
-            lower.contains("asia") -> Triple(35.67, 139.65, "Tokyo")
-            else -> Triple(37.98, 23.72, "Local Weather")
+            else -> ""
         }
     }
 
@@ -545,5 +457,24 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
                 delay(30_000L)
             }
         }
+    }
+}
+
+internal fun approximateCoordsForTimeZone(tzId: String): Triple<Double, Double, String>? {
+    val lower = tzId.lowercase(Locale.ROOT)
+    return when {
+        lower.contains("athens") || lower.contains("greece") -> Triple(37.98, 23.72, "Athens")
+        lower.contains("london") -> Triple(51.50, -0.12, "London")
+        lower.contains("paris") -> Triple(48.85, 2.35, "Paris")
+        lower.contains("berlin") -> Triple(52.52, 13.40, "Berlin")
+        lower.contains("new_york") -> Triple(40.71, -74.00, "New York")
+        lower.contains("los_angeles") -> Triple(34.05, -118.24, "Los Angeles")
+        lower.contains("chicago") -> Triple(41.87, -87.62, "Chicago")
+        lower.contains("tokyo") -> Triple(35.67, 139.65, "Tokyo")
+        lower.contains("sydney") -> Triple(-33.86, 151.20, "Sydney")
+        lower.contains("rome") -> Triple(41.90, 12.49, "Rome")
+        lower.contains("madrid") -> Triple(40.41, -3.70, "Madrid")
+        lower.contains("toronto") -> Triple(43.65, -79.38, "Toronto")
+        else -> null
     }
 }

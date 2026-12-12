@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.model.IslandScene
+import com.droidisland.app.model.forActiveScene
 import com.droidisland.app.model.DEFAULT_FEATURE_PRIORITIES
 import com.droidisland.app.model.DEFAULT_MEDIA_LAYERS
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,7 @@ private val Context.dataStore by preferencesDataStore(name = "island_settings")
 class SettingsRepository(private val context: Context) {
 
     private object PreferencesKeys {
+        val ACTIVE_SCENE = stringPreferencesKey("active_scene")
         val IS_ENABLED = booleanPreferencesKey("is_enabled")
         val WIDTH_DP = intPreferencesKey("width_dp")
         val HEIGHT_DP = intPreferencesKey("height_dp")
@@ -127,6 +130,7 @@ class SettingsRepository(private val context: Context) {
         }
 
         IslandSettings(
+            activeScene = IslandScene.fromName(preferences[PreferencesKeys.ACTIVE_SCENE]),
             isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
             widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
             heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
@@ -246,6 +250,8 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    val effectiveSettingsFlow = settingsFlow.map(IslandSettings::forActiveScene)
+
     suspend fun updateSettings(update: (IslandSettings) -> IslandSettings) {
         context.dataStore.edit { preferences ->
             val resolvedSpeed = preferences[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] ?: run {
@@ -257,6 +263,7 @@ class SettingsRepository(private val context: Context) {
             }
 
             val current = IslandSettings(
+                activeScene = IslandScene.fromName(preferences[PreferencesKeys.ACTIVE_SCENE]),
                 isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
                 widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
                 heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
@@ -377,6 +384,8 @@ class SettingsRepository(private val context: Context) {
 
             val newSettings = update(current)
 
+            newSettings.activeScene?.let { preferences[PreferencesKeys.ACTIVE_SCENE] = it.name }
+                ?: preferences.remove(PreferencesKeys.ACTIVE_SCENE)
             preferences[PreferencesKeys.IS_ENABLED] = newSettings.isEnabled
             preferences[PreferencesKeys.WIDTH_DP] = newSettings.widthDp
             preferences[PreferencesKeys.HEIGHT_DP] = newSettings.heightDp

@@ -51,7 +51,9 @@ data class NotificationInfo(
     val progress: Int = -1,
     val maxProgress: Int = 0,
     val isIndeterminate: Boolean = false,
-    val isOngoing: Boolean = false
+    val isOngoing: Boolean = false,
+    val isNavigation: Boolean = false,
+    val conversationId: String? = null
 ) {
     val hasProgress: Boolean
         get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)

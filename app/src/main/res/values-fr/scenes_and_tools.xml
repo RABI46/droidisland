@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_mobile">Réseau mobile</string>
+    <string name="network_generic">Réseau</string>
+    <string name="weather_unavailable">Météo indisponible</string>
+    <string name="weather_last_known">%1$s · Dernier relevé connu le %2$s</string>
+    <string name="weather_observed">%1$s · Relevé du %2$s</string>
+    <string name="scenes_title">Scènes</string>
+    <string name="scene_trip">Trajet</string>
+    <string name="scene_work">Travail</string>
+    <string name="scene_night">Nuit</string>
+    <string name="scenes_description">Choisis une scène pour la bulle et la barre. Termine-la pour retrouver tes réglages.</string>
+    <string name="scene_trip_description">Le guidage est prioritaire. La barre propose ton itinéraire favori et les commandes audio.</string>
+    <string name="scene_work_description">Les aperçus de messages sont masqués. La barre propose le minuteur, les notes et la calculatrice.</string>
+    <string name="scene_night_description">Les aperçus de messages, les vibrations et les animations musicales sont réduits. La barre propose la luminosité, le minuteur et le volume.</string>
+    <string name="scene_start_trip">Activer la scène Trajet</string>
+    <string name="scene_end">Terminer la scène</string>
+    <string name="camera_align">Aligner la bulle sur ma caméra</string>
+    <string name="camera_manual">Glisse le doigt en haut de l’écran pour placer le repère sur ta caméra.</string>
+    <string name="camera_detected">Encoche détectée. Glisse le doigt en haut de l’écran pour affiner la position.</string>
+    <string name="camera_apply">Appliquer la position</string>
+    <string name="conversation_count">%1$d conversations</string>
+    <string name="simulate_title">Simuler une automatisation</string>
+    <string name="simulate_description">Choisis un déclencheur pour voir les étapes. La simulation utilise des variables temporaires et laisse les réglages du téléphone intacts.</string>
+    <string name="simulate_manual">Déclenchement manuel</string>
+    <string name="simulate_before">Batterie avant · %1$d%%</string>
+    <string name="simulate_after">Batterie après · %1$d%%</string>
+    <string name="simulate_no_match">Ce changement ne déclenche pas la routine.</string>
+    <string name="simulate_limit">Limite de simulation atteinte. Seules les premières étapes sont affichées.</string>
+    <string name="simulate_write_settings">Autorisation de modifier les réglages système requise.</string>
+    <string name="simulate_accessibility">Service d’accessibilité requis.</string>
+    <string name="simulate_notifications">Active les notifications de l’application et de la catégorie pour publier cette alerte.</string>
+    <string name="simulate_listener">L’accès aux notifications est requis pour effacer les alertes des autres applications.</string>
+    <string name="simulate_bluetooth">Autorisation de se connecter aux appareils Bluetooth à proximité requise.</string>
+    <string name="simulate_panel">Ouvre un panneau des réglages Android.</string>
+    <string name="simulate_app_missing">Cette application est indisponible sur le téléphone.</string>
+    <string name="reply_unavailable">Cette réponse ne peut plus être envoyée.</string>
+</resources>

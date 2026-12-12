@@ -122,7 +122,8 @@ data class IslandSettings(
     val droidbarShowBluetooth: Boolean = false,
     val droidbarEdgeSide: String = "RIGHT",
     val droidbarLayoutMode: String = "LIST",
-    val droidbarThreeColumnGridEnabled: Boolean = false
+    val droidbarThreeColumnGridEnabled: Boolean = false,
+    val activeScene: IslandScene? = null
 ) {
     val isGlass: Boolean get() = designLanguage == DesignLanguage.GLASS || glassEnabled
     val isMaterial3: Boolean get() = designLanguage == DesignLanguage.MATERIAL3

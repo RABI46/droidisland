@@ -36,6 +36,48 @@ object TaskExecutor {
 
     private class StopShortcutSignal : Exception()
 
+    internal data class Simulation(val actions: List<TaskAction>, val truncated: Boolean)
+
+    private class SimulationLimit : Exception()
+
+    private class RunState(
+        val getGlobalVariable: (String) -> String,
+        val setGlobalVariable: (String, String) -> Unit,
+        val shortcuts: () -> List<TaskShortcut>,
+        val preview: MutableList<TaskAction>? = null,
+    ) {
+        private var blocks = 0
+
+        fun enterBlock() {
+            if (preview != null && ++blocks > 512) throw SimulationLimit()
+        }
+
+        fun record(action: TaskAction) {
+            preview?.let {
+                if (it.size >= 100) throw SimulationLimit()
+                it += action
+            }
+        }
+    }
+
+    /** The interpreter uses copies of global variables and skips every Android side effect. */
+    internal suspend fun simulate(
+        actions: List<TaskAction>,
+        shortcuts: List<TaskShortcut>,
+        globals: Map<String, String>,
+    ): Simulation {
+        val variables = globals.toMutableMap()
+        val trace = mutableListOf<TaskAction>()
+        val state = RunState({ variables[it] ?: "0" }, { key, value -> variables[key] = value }, { shortcuts }, trace)
+        try {
+            executeBlockRange(null, state, mutableMapOf(), actions, 0, actions.size)
+        } catch (_: StopShortcutSignal) {
+        } catch (_: SimulationLimit) {
+            return Simulation(trace, true)
+        }
+        return Simulation(trace, false)
+    }
+
     fun execute(context: Context, shortcut: TaskShortcut) {
         val appContext = context.applicationContext
         val repository = TasksRepository.getInstance(appContext)
@@ -46,7 +88,7 @@ object TaskExecutor {
             try {
                 executeBlockRange(
                     context = appContext,
-                    repository = repository,
+                    repository = RunState(repository::getGlobalVariable, repository::setGlobalVariable, { repository.shortcuts.value }),
                     localVars = localVars,
                     actions = shortcut.actions,
                     startIndex = 0,
@@ -62,14 +104,15 @@ object TaskExecutor {
     }
 
     private suspend fun executeBlockRange(
-        context: Context,
-        repository: TasksRepository,
+        context: Context?,
+        repository: RunState,
         localVars: MutableMap<String, String>,
         actions: List<TaskAction>,
         startIndex: Int,
         endIndex: Int,
         depth: Int = 0
     ) {
+        repository.enterBlock()
         var i = startIndex
         while (i < endIndex) {
             val action = actions[i]
@@ -117,8 +160,9 @@ object TaskExecutor {
                     i++
                 }
                 else -> {
+                    repository.record(action)
                     executeSingleAction(context, repository, localVars, action, depth)
-                    if (action !is TaskAction.WaitBlock &&
+                    if (repository.preview == null && action !is TaskAction.WaitBlock &&
                         action !is TaskAction.SetVariable &&
                         action !is TaskAction.AddToVariable &&
                         action !is TaskAction.MathOperation
@@ -146,7 +190,7 @@ object TaskExecutor {
         return -1
     }
 
-    private fun getVariableValue(name: String, localVars: Map<String, String>, repository: TasksRepository): String {
+    private fun getVariableValue(name: String, localVars: Map<String, String>, repository: RunState): String {
         val key = name.trim().removePrefix("{").removeSuffix("}").removePrefix("$").trim()
         if (localVars.containsKey(key)) {
             return localVars[key] ?: "0"
@@ -159,7 +203,7 @@ object TaskExecutor {
         value: String,
         scope: VariableScope,
         localVars: MutableMap<String, String>,
-        repository: TasksRepository
+        repository: RunState
     ) {
         val key = name.trim().removePrefix("{").removeSuffix("}").removePrefix("$").trim()
         if (key.isEmpty()) return
@@ -169,7 +213,7 @@ object TaskExecutor {
         }
     }
 
-    private fun interpolateText(text: String, localVars: Map<String, String>, repository: TasksRepository): String {
+    private fun interpolateText(text: String, localVars: Map<String, String>, repository: RunState): String {
         var result = text
         val braceRegex = Regex("\\{([A-Za-z0-9_]+)\\}")
         result = braceRegex.replace(result) { match ->
@@ -184,14 +228,13 @@ object TaskExecutor {
         return result
     }
 
-    private fun resolveNumber(expr: String, localVars: Map<String, String>, repository: TasksRepository): Double {
+    private fun resolveNumber(expr: String, localVars: Map<String, String>, repository: RunState): Double {
         val trimmed = expr.trim()
         if (trimmed.isEmpty()) return 0.0
-        trimmed.toDoubleOrNull()?.let { return it }
-        val interpolated = interpolateText(trimmed, localVars, repository).trim()
-        interpolated.toDoubleOrNull()?.let { return it }
-        val directVal = getVariableValue(trimmed, localVars, repository)
-        return directVal.toDoubleOrNull() ?: 0.0
+        val number = trimmed.toDoubleOrNull()
+            ?: interpolateText(trimmed, localVars, repository).trim().toDoubleOrNull()
+            ?: getVariableValue(trimmed, localVars, repository).toDoubleOrNull()
+        return number?.takeIf { it.isFinite() } ?: 0.0
     }
 
     private fun formatNumber(value: Double): String {
@@ -205,8 +248,8 @@ object TaskExecutor {
     }
 
     private suspend fun executeSingleAction(
-        context: Context,
-        repository: TasksRepository,
+        context: Context?,
+        repository: RunState,
         localVars: MutableMap<String, String>,
         action: TaskAction,
         depth: Int = 0
@@ -249,6 +292,42 @@ object TaskExecutor {
                     repository = repository
                 )
             }
+            is TaskAction.RunShortcut -> {
+                if (depth < 8) {
+                    val target = repository.shortcuts().firstOrNull {
+                        if (action.shortcutId.isNotBlank()) it.id == action.shortcutId
+                        else action.shortcutName.isNotBlank() && it.name == action.shortcutName
+                    }
+                    if (target != null) {
+                        try {
+                            executeBlockRange(
+                                context = context,
+                                repository = repository,
+                                localVars = mutableMapOf(),
+                                actions = target.actions,
+                                startIndex = 0,
+                                endIndex = target.actions.size,
+                                depth = depth + 1
+                            )
+                        } catch (_: StopShortcutSignal) {
+                        }
+                    }
+                }
+            }
+            is TaskAction.StopShortcut -> {
+                throw StopShortcutSignal()
+            }
+            else -> if (context != null) executeDeviceAction(context, repository, localVars, action)
+        }
+    }
+
+    private suspend fun executeDeviceAction(
+        context: Context,
+        repository: RunState,
+        localVars: MutableMap<String, String>,
+        action: TaskAction,
+    ) {
+        when (action) {
             is TaskAction.WaitBlock -> {
                 val rawDuration = resolveNumber(action.durationValue, localVars, repository).coerceAtLeast(0.0)
                 val delayMs = if (action.isMilliseconds) {
@@ -644,31 +723,6 @@ object TaskExecutor {
                     }
                 }
             }
-            is TaskAction.RunShortcut -> {
-                if (depth < 8) {
-                    val target = repository.shortcuts.value.firstOrNull {
-                        (action.shortcutId.isNotBlank() && it.id == action.shortcutId) ||
-                            (action.shortcutName.isNotBlank() && it.name == action.shortcutName)
-                    }
-                    if (target != null) {
-                        try {
-                            executeBlockRange(
-                                context = context,
-                                repository = repository,
-                                localVars = mutableMapOf(),
-                                actions = target.actions,
-                                startIndex = 0,
-                                endIndex = target.actions.size,
-                                depth = depth + 1
-                            )
-                        } catch (_: StopShortcutSignal) {
-                        }
-                    }
-                }
-            }
-            is TaskAction.StopShortcut -> {
-                throw StopShortcutSignal()
-            }
             is TaskAction.Vibrate -> {
                 runCatching {
                     val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -711,7 +765,7 @@ object TaskExecutor {
                     IslandAccessibilityService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                 }
             }
-            is TaskAction.RepeatStart, is TaskAction.RepeatEnd -> {}
+            else -> error("Interpreter action reached the device executor")
         }
     }
 }
