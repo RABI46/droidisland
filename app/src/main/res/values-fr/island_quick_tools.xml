@@ -19,4 +19,6 @@
     <string name="quick_tools_discreet_help">Masque les noms, les aperçus et les réponses rapides dans l’îlot.</string>
     <string name="quick_tools_private_notification">Notification masquée</string>
     <string name="quick_tools_private_call">Appel en cours</string>
+    <string name="quick_tools_charge_alert_armed">Alerte réglée à %1$d %%</string>
+    <string name="quick_tools_activity_line">%1$s · %2$s</string>
 </resources>

@@ -234,6 +234,9 @@ import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.island.quicktools.IslandToolModes
 import com.droidisland.app.island.quicktools.QuickToolsActivity
+import com.droidisland.app.island.quicktools.QuickTool
+import com.droidisland.app.island.quicktools.quickToolActivityLabel
+import com.droidisland.app.island.quicktools.rememberQuickToolActivityStatus
 import com.droidisland.app.island.quicktools.displayIslandCall
 import com.droidisland.app.island.quicktools.displayIslandNotification
 import com.droidisland.app.model.DesignLanguage
@@ -852,6 +855,7 @@ fun IslandOverlayRoot(
     val isPopIn by IslandStateManager.isPopInActive.collectAsState()
     val media by IslandStateManager.activeMedia.collectAsState()
     val notification by IslandStateManager.activeNotification.collectAsState()
+    val installationPreview by IslandStateManager.installationPreview.collectAsState()
     val conversations by IslandStateManager.conversations.collectAsState()
     val progressNotification by IslandStateManager.activeProgress.collectAsState()
     val recording by IslandStateManager.screenRecordingState.collectAsState()
@@ -916,7 +920,7 @@ fun IslandOverlayRoot(
     val currentLyrics by LyricsManager.currentLyrics.collectAsState()
     val hasAvailableLyrics = settings.showMediaLyrics && currentLyrics.isNotEmpty()
     val privateLabel = stringResource(R.string.quick_tools_private_notification)
-    val currentNotif = displayIslandNotification(notification, toolModes.discreet, privateLabel)
+    val currentNotif = displayIslandNotification(notification, toolModes.discreet, privateLabel) ?: installationPreview
     val currentProgress = displayIslandNotification(progressNotification, toolModes.discreet, privateLabel)
     val mediaArt = currentMedia?.albumArt ?: currentMedia?.appIcon
     val mediaAccentColor = remember(mediaArt) { extractMediaAccentColor(mediaArt) }
@@ -936,7 +940,7 @@ fun IslandOverlayRoot(
     val showClockDuo = showExpandedClockDuo(selectedClock, lapStopwatch.active, rememberClockDuoEnabled().value)
     val isTimer = allowInOrientation && selectedClock != null
     val isProgress = allowInOrientation && currentProgress != null && settings.showLiveProgress
-    val isNotification = allowInOrientation && currentNotif != null && settings.showNotifications
+    val isNotification = allowInOrientation && currentNotif != null && (settings.showNotifications || installationPreview != null)
     val isMedia = allowInOrientation && currentMedia != null && (!settings.dismissMediaOnPause || currentMedia.isPlaying) && (currentMedia.isPlaying || currentMedia.title.isNotBlank()) && settings.showMedia
     val isFlashlight = allowInOrientation && settings.showFlashlight && isFlashlightOn
     val isPersistentCharging = allowInOrientation && isPersistentChargingActive
@@ -1006,6 +1010,10 @@ fun IslandOverlayRoot(
         if (isRecording && IslandPriority.SCREEN_RECORDING !in this) add(IslandPriority.SCREEN_RECORDING)
         if (isTimer && IslandPriority.TIMER !in this) add(IslandPriority.TIMER)
         if (isNotification && IslandPriority.POP_NOTIFICATION !in this) add(IslandPriority.POP_NOTIFICATION)
+        if (installationPreview != null && isNotification && !isCall) {
+            remove(IslandPriority.POP_NOTIFICATION)
+            add(0, IslandPriority.POP_NOTIFICATION)
+        }
         if (isFlashlight && IslandPriority.FLASHLIGHT !in this) add(IslandPriority.FLASHLIGHT)
         if (isPersistentCharging && IslandPriority.CHARGING !in this) add(IslandPriority.CHARGING)
         if (isAlarm && IslandPriority.ALARM !in this) add(IslandPriority.ALARM)
@@ -3679,14 +3687,32 @@ fun IslandOverlayRoot(
         }
         }
         if (isExpanded && !isKeyboardFocused) {
-            BouncyFilledTonalButton(
-                onClick = {
-                    triggerHaptic()
-                    if (QuickToolsActivity.open(context)) IslandStateManager.collapse()
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
+            val quickToolStatus = rememberQuickToolActivityStatus()
+            val activeTools = QuickTool.entries.mapNotNull { tool ->
+                quickToolActivityLabel(tool, quickToolStatus)?.let { tool to it }
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(stringResource(R.string.quick_tools_title))
+                // Compact labels in one entry point; no sensitive tool content leaves its own screen.
+                BouncyFilledTonalButton(onClick = {
+                    triggerHaptic()
+                    if (QuickToolsActivity.open(context)) {
+                        IslandStateManager.collapse()
+                    }
+                }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.quick_tools_title))
+                        activeTools.forEach { (tool, label) ->
+                            Text(
+                                stringResource(R.string.quick_tools_activity_line, stringResource(tool.title), label),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -6176,7 +6202,9 @@ fun ExpandedNotificationView(
         } else {
             // Action Buttons: Taller, dynamically dividing available width equally, spaced by 4dp,
             // with inner corners facing adjacent buttons being squarish
-            val openActionLabel = stringResource(R.string.action_open)
+            val openActionLabel = stringResource(
+                if (notification?.key == INSTALLATION_PREVIEW_KEY) R.string.action_close else R.string.action_open
+            )
             val actionItems = remember(notification, replyAction) {
                 val list = mutableListOf<NotificationActionItem>()
                 val otherActions = notification?.actions.orEmpty().filterNot { it.isReply }

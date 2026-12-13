@@ -29,11 +29,26 @@ import com.droidisland.app.theme.DroidislandTheme
 import kotlinx.coroutines.delay
 
 class QuickToolsActivity : ComponentActivity() {
+    private var requestedTool by mutableStateOf<QuickTool?>(null)
+    private var requestSequence by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IslandToolModes.initialize(this)
         enableEdgeToEdge()
-        setContent { DroidislandTheme { QuickToolsSheet(onClose = ::finish) } }
+        requestedTool = requestedToolFrom(intent)
+        setContent {
+            DroidislandTheme {
+                QuickToolsSheet(onClose = ::finish, requestedTool = requestedTool, requestSequence = requestSequence)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedTool = requestedToolFrom(intent)
+        requestSequence++
     }
 
     override fun onStart() {
@@ -47,14 +62,22 @@ class QuickToolsActivity : ComponentActivity() {
     }
 
     companion object {
-        internal fun launchIntent(context: Context): Intent =
-            Intent(context, QuickToolsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        private const val REQUESTED_TOOL = "quick_tool"
 
-        internal fun open(context: Context): Boolean = runCatching { context.startActivity(launchIntent(context)) }.isSuccess
+        private fun requestedToolFrom(intent: Intent): QuickTool? =
+            QuickTool.entries.firstOrNull { it.name == intent.getStringExtra(REQUESTED_TOOL) }
+
+        internal fun launchIntent(context: Context, tool: QuickTool? = null): Intent =
+            Intent(context, QuickToolsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .apply { if (tool != null) putExtra(REQUESTED_TOOL, tool.name) }
+
+        internal fun open(context: Context, tool: QuickTool? = null): Boolean =
+            runCatching { context.startActivity(launchIntent(context, tool)) }.isSuccess
     }
 }
 
-private enum class QuickTool(val title: Int) {
+internal enum class QuickTool(val title: Int) {
     PAUSE(R.string.quick_tools_pause),
     CHARGE(R.string.quick_tools_charge),
     PARKING(R.string.quick_tools_parking),
@@ -66,10 +89,15 @@ private enum class QuickTool(val title: Int) {
 }
 
 @Composable
-internal fun QuickToolsSheet(onClose: () -> Unit) {
-    var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun QuickToolsSheet(
+    onClose: () -> Unit,
+    requestedTool: QuickTool? = null,
+    requestSequence: Int = 0
+) {
+    var selectedName by rememberSaveable(requestedTool, requestSequence) { mutableStateOf(requestedTool?.name) }
     val selected = QuickTool.entries.firstOrNull { it.name == selectedName }
     val modes by IslandToolModes.state.collectAsState()
+    val status = rememberQuickToolActivityStatus()
     BackHandler(enabled = selected != null) { selectedName = null }
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     Box(Modifier.fillMaxSize()) {
@@ -103,8 +131,8 @@ internal fun QuickToolsSheet(onClose: () -> Unit) {
                         items(QuickTool.entries, key = { it.name }) { tool ->
                             OutlinedButton(onClick = { selectedName = tool.name }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(tool.title), Modifier.weight(1f))
-                                if (tool == QuickTool.PAUSE && modes.remaining() > 0L || tool == QuickTool.DISCREET && modes.discreet) {
-                                    Text(stringResource(R.string.quick_tools_active))
+                                quickToolActivityLabel(tool, status)?.let { label ->
+                                    Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
                                 }
                             }
                         }

@@ -697,4 +697,9 @@
     <string name="home_island_description">Your bubble and what it shows</string>
     <string name="home_droidbar_description">Your shortcuts, close at hand</string>
     <string name="home_tasks_description">Your automations</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">New themes, colors and notification styles. Current features stay free.</string>
+    <string name="home_plus_status">Store preview. Purchases are not available yet.</string>
+    <string name="home_plus_close">Close</string>
+    <string name="home_donate_unavailable">No browser available to open GitHub Sponsors.</string>
 </resources>

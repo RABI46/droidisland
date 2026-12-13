@@ -694,4 +694,9 @@
     <string name="home_island_description">La bulle et ce qu’elle affiche</string>
     <string name="home_droidbar_description">Tes raccourcis à portée de main</string>
     <string name="home_tasks_description">Tes automatismes</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">De nouveaux thèmes, couleurs et styles de notification. Les fonctions actuelles restent gratuites.</string>
+    <string name="home_plus_status">Aperçu de la boutique. Les achats ne sont pas encore disponibles.</string>
+    <string name="home_plus_close">Fermer</string>
+    <string name="home_donate_unavailable">Aucun navigateur disponible pour ouvrir GitHub Sponsors.</string>
 </resources>

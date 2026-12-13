@@ -5,21 +5,15 @@
     <string name="installation_check_bubble_enabled">Bubble enabled</string>
     <string name="installation_check_bubble_alerts">Alerts in the bubble</string>
     <string name="installation_check_lock_screen">The bubble is set to hide on the lock screen.</string>
-    <string name="installation_check_hide_preview">Hide preview</string>
-    <string name="installation_check_preview">Preview the bubble</string>
+    <string name="installation_check_preview">Test an alert in the island</string>
     <string name="installation_check_sample_title">DroidIsland test</string>
-    <string name="installation_check_preview_note">This is a fictional example in the app, not an overlay test.</string>
-    <string name="installation_check_post_sample">Post an Android test notification</string>
-    <string name="installation_check_channel_blocked">The test notification channel is blocked.</string>
-    <string name="installation_check_post_blocked">Android notifications for DroidIsland are disabled.</string>
-    <string name="installation_check_open_settings">Open notification settings</string>
+    <string name="installation_check_preview_note">Displays a sample in DroidIsland only, not in the Android notification tray.</string>
     <string name="installation_check_settings_failed">Could not open Android settings.</string>
-    <string name="installation_check_channel">Installation check</string>
     <string name="installation_check_sample_body">Local test only. No real message was read.</string>
-    <string name="installation_check_post_requested">Android was asked to post the notification. Check the notification shade. Silent mode or lock-screen settings may still hide the alert.</string>
-    <string name="installation_check_post_failed">The test notification could not be posted. Check notification settings.</string>
     <string name="installation_check_state">%1$s: %2$s</string>
     <string name="installation_check_on">On</string>
     <string name="installation_check_off">Off</string>
     <string name="installation_check_open_permission">Open Android settings</string>
+    <string name="installation_check_preview_unavailable">The island is unavailable. Enable it and end any island pause before trying again.</string>
+    <string name="installation_check_preview_busy">The island is busy. Close it or wait for the current alert or call to end.</string>
 </resources>

@@ -19,4 +19,6 @@
     <string name="quick_tools_discreet_help">Hide names, notification previews, and quick replies in the island.</string>
     <string name="quick_tools_private_notification">Notification hidden</string>
     <string name="quick_tools_private_call">Call in progress</string>
+    <string name="quick_tools_charge_alert_armed">Alert armed at %1$d %%</string>
+    <string name="quick_tools_activity_line">%1$s · %2$s</string>
 </resources>

@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+internal const val INSTALLATION_PREVIEW_KEY = "droidisland:installation-preview"
+
 object IslandStateManager {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -60,7 +62,10 @@ object IslandStateManager {
     fun setDeviceLocked(locked: Boolean) {
         if (_isDeviceLocked.value != locked) {
             _isDeviceLocked.value = locked
-            if (locked) updateNotification(null)
+            if (locked) {
+                clearInstallationPreview()
+                updateNotification(null)
+            }
             if (locked && _isExpanded.value) {
                 collapse()
             }
@@ -99,6 +104,32 @@ object IslandStateManager {
 
     private val _activeNotification = MutableStateFlow<NotificationInfo?>(null)
     val activeNotification: StateFlow<NotificationInfo?> = _activeNotification.asStateFlow()
+
+    private val _installationPreview = MutableStateFlow<NotificationInfo?>(null)
+    internal val installationPreview = _installationPreview.asStateFlow()
+    private var installationPreviewJob: Job? = null
+
+    internal fun showInstallationPreview(sample: NotificationInfo) {
+        _installationPreview.value = sample
+        expand(IslandPriority.POP_NOTIFICATION)
+        installationPreviewJob?.cancel()
+        installationPreviewJob = scope.launch {
+            delay(6000)
+            clearInstallationPreview()
+        }
+    }
+
+    internal fun clearInstallationPreview() {
+        if (_installationPreview.value == null) return
+        dropInstallationPreview()
+        collapse()
+    }
+
+    private fun dropInstallationPreview() {
+        _installationPreview.value = null
+        installationPreviewJob?.cancel()
+        installationPreviewJob = null
+    }
 
     private val _activeProgress = MutableStateFlow<NotificationInfo?>(null)
     val activeProgress: StateFlow<NotificationInfo?> = _activeProgress.asStateFlow()
@@ -502,6 +533,7 @@ object IslandStateManager {
         }
         autoDismissNotificationJob?.cancel()
         if (_isDeviceLocked.value && notification != null) return
+        if (notification != null) clearInstallationPreview()
         burst.post(notification, android.os.SystemClock.elapsedRealtime())
         _conversations.value = burst.entries
         _activeNotification.value = notification
@@ -569,6 +601,10 @@ object IslandStateManager {
 
     @Synchronized
     fun removeNotification(key: String) {
+        if (_installationPreview.value?.key == key) {
+            clearInstallationPreview()
+            return
+        }
         burst.remove(key)
         _conversations.value = burst.entries
         var removed = false
@@ -600,6 +636,10 @@ object IslandStateManager {
 
     @Synchronized
     fun dismissCurrentNotification(): Boolean {
+        if (_installationPreview.value != null) {
+            clearInstallationPreview()
+            return true
+        }
         autoDismissNotificationJob?.cancel()
         if (_activeNotification.value == null) return false
         burst.post(null, 0L)
@@ -641,6 +681,7 @@ object IslandStateManager {
     }
 
     fun updateCallState(state: ActiveCallState) {
+        if (state.isActive) clearInstallationPreview()
         val wasActive = _activeCallState.value.isActive
         _activeCallState.value = state
         if (wasActive && !state.isActive && _isExpanded.value && (_expandedPriority.value == IslandPriority.CALL || !isOccupied)) {
@@ -658,6 +699,7 @@ object IslandStateManager {
     }
 
     fun collapse() {
+        dropInstallationPreview()
         val wasExpanded = _isExpanded.value
         _isExpanded.value = false
         _expandedPriority.value = null

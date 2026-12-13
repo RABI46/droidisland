@@ -698,4 +698,9 @@
     <string name="home_island_description">Insel, Darstellung und Medien</string>
     <string name="home_droidbar_description">Seitenleiste und App-Verknüpfungen</string>
     <string name="home_tasks_description">Aktionen erstellen und verwalten</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">Neue Designs, Farben und Benachrichtigungsstile. Bestehende Funktionen bleiben kostenlos.</string>
+    <string name="home_plus_status">Shop-Vorschau. Käufe sind noch nicht verfügbar.</string>
+    <string name="home_plus_close">Schließen</string>
+    <string name="home_donate_unavailable">Kein Browser für GitHub Sponsors verfügbar.</string>
 </resources>

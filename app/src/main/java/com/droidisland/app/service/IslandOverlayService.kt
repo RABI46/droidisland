@@ -63,6 +63,7 @@ import com.droidisland.app.droidbar.DroidbarOverlay
 import com.droidisland.app.island.quicktools.IslandToolModes
 import com.droidisland.app.island.quicktools.QuickToolsActivity
 import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.island.INSTALLATION_PREVIEW_KEY
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Handler
@@ -94,6 +95,12 @@ class IslandOverlayService : Service() {
         const val UPDATE_NOTIFICATION_ID = 2002
 
         private var serviceInstance: IslandOverlayService? = null
+
+        // Called only by the installation dialog in this process. No broadcast or system alert.
+        internal fun showInstallationPreview(): Int? {
+            val service = serviceInstance ?: return R.string.installation_check_preview_unavailable
+            return service.renderInstallationPreview()
+        }
 
         fun onAccessibilityServiceChanged(accessibilityService: IslandAccessibilityService?) {
             serviceInstance?.handleAccessibilityServiceChanged(accessibilityService)
@@ -744,6 +751,28 @@ class IslandOverlayService : Service() {
         }
     }
 
+    private fun renderInstallationPreview(): Int? {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (!currentSettings.isEnabled || composeView?.isAttachedToWindow != true ||
+            overlaysLocked() || (landscape && !currentSettings.showInLandscape) ||
+            IslandToolModes.state.value.hideIsland()
+        ) return R.string.installation_check_preview_unavailable
+        if (IslandStateManager.isCallActive || IslandStateManager.activeNotification.value != null ||
+            IslandStateManager.isExpanded.value
+        ) return R.string.installation_check_preview_busy
+
+        IslandStateManager.showInstallationPreview(
+            NotificationInfo(
+                key = INSTALLATION_PREVIEW_KEY,
+                packageName = "",
+                appName = "DroidIsland",
+                title = getString(R.string.installation_check_sample_title),
+                text = getString(R.string.installation_check_sample_body)
+            )
+        )
+        return null
+    }
+
     private fun overlaysLocked(): Boolean {
         val keyguard = getSystemService(KeyguardManager::class.java)
         val power = getSystemService(android.os.PowerManager::class.java)
@@ -1028,6 +1057,7 @@ class IslandOverlayService : Service() {
             collapseJob?.cancel()
             isCollapsing = false
             wasExpanded = false
+            IslandStateManager.clearInstallationPreview()
             applyLayoutParams(
                 view = view,
                 params = params,
@@ -1173,6 +1203,7 @@ class IslandOverlayService : Service() {
     }
 
     private fun removeOverlay() {
+        IslandStateManager.clearInstallationPreview()
         touchManager?.detach()
         touchManager = null
         composeView?.let { view ->

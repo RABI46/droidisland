@@ -698,4 +698,9 @@
     <string name="home_island_description">Ilha, aparência e mídia</string>
     <string name="home_droidbar_description">Barra lateral e atalhos</string>
     <string name="home_tasks_description">Crie e gerencie suas ações</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">Novos temas, cores e estilos de notificação. Os recursos atuais continuam gratuitos.</string>
+    <string name="home_plus_status">Prévia da loja. As compras ainda não estão disponíveis.</string>
+    <string name="home_plus_close">Fechar</string>
+    <string name="home_donate_unavailable">Nenhum navegador disponível para abrir o GitHub Sponsors.</string>
 </resources>

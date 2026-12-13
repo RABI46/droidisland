@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Add
@@ -213,7 +212,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -249,6 +247,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -439,6 +438,7 @@ fun MainScreen(
     var showFocusPrivacyGesturesPage by remember { mutableStateOf(false) }
     var selectedRootTab by remember { mutableIntStateOf(0) }
     var showFeedbackSheet by remember { mutableStateOf(false) }
+    var showPlusPreview by rememberSaveable { mutableStateOf(false) }
     var feedbackType by remember { mutableStateOf(FeedbackType.BUG) }
     var feedbackTitle by remember { mutableStateOf("") }
     var feedbackDescription by remember { mutableStateOf("") }
@@ -783,29 +783,6 @@ fun MainScreen(
                                         )
                                     }
                                 }
-                                FilledTonalIconButton(
-                                    onClick = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE))
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .align(Alignment.CenterEnd)
-                                        .graphicsLayer {
-                                            alpha = 0.7f + 0.3f * smoothProgress
-                                            val scale = 0.9f + 0.1f * smoothProgress
-                                            scaleX = scale
-                                            scaleY = scale
-                                        }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.FavoriteBorder,
-                                        contentDescription = stringResource(R.string.about_support_button)
-                                    )
-                                }
                             }
                         } else {
                             Spacer(
@@ -897,6 +874,19 @@ fun MainScreen(
                                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
+                                        item {
+                                            HomeSupportActions(
+                                                onDonate = {
+                                                    try {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE)))
+                                                    } catch (_: android.content.ActivityNotFoundException) {
+                                                        Toast.makeText(context, R.string.home_donate_unavailable, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                onOpenPlus = { showPlusPreview = true },
+                                            )
+                                        }
+
                                         item {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -1591,12 +1581,7 @@ fun MainScreen(
             }
 
             item {
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { com.droidisland.app.island.quicktools.QuickToolsActivity.open(context) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.quick_tools_title))
-                }
+                com.droidisland.app.island.quicktools.QuickToolActivityPanel()
             }
 
             // SECTION 5B: SYSTEM ALERTS & INDICATORS (ALWAYS TOP PRIORITY)
@@ -1945,6 +1930,7 @@ fun MainScreen(
     }
 
     if (showSettingsBackup) SettingsBackupDialog(onDismiss = { showSettingsBackup = false })
+    if (showPlusPreview) PlusPreviewDialog(onDismiss = { showPlusPreview = false })
 
     // Feedback Bottom Sheet Dialog
     if (showFeedbackSheet) {
