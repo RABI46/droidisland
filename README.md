@@ -10,9 +10,9 @@ A small collection of overlay tools for Android, built with Kotlin, Jetpack Comp
 
 Package id is `com.droidisland.app`.
 
-## Prochaine mise à jour — branche de développement
+## DroidIsland 1.6.0
 
-Sur la base de DroidIsland 1.5.1, cette branche prépare cinq évolutions (pas encore une publication APK) :
+Sur la base de DroidIsland 1.5.1, cette version ajoute cinq évolutions :
 
 - **Outils rapides** : personnaliser l’ordre et la visibilité ; les outils actifs restent accessibles. Appui long sur l’îlot au repos, ou bouton Outils rapides dans l’îlot déployé.
 - **Pomodoro** : sessions travail/pause, trois préréglages et durées personnalisables, cycles, pause/reprise et remise à zéro. Le temps est calculé localement tant que le processus reste vivant ; pas d’alarme exacte garantie ni de session restaurée après arrêt du processus.
