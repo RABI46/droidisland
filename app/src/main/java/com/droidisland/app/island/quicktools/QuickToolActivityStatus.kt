@@ -4,7 +4,8 @@ internal data class QuickToolActivityStatus(
     val pauseRemainingMs: Long = 0L,
     val sleepRemainingMs: Long = 0L,
     val chargeThreshold: Int? = null,
-    val discreet: Boolean = false
+    val discreet: Boolean = false,
+    val pomodoro: PomodoroStatus? = null
 )
 
 internal fun quickToolActivityStatus(

@@ -61,7 +61,7 @@ internal fun rememberQuickToolActivityStatus(): QuickToolActivityStatus {
             delay(untilNextDeadline.coerceAtMost(1_000L))
         }
     }
-    return quickToolActivityStatus(modes, power, now, canPost)
+    return quickToolActivityStatus(modes, power, now, canPost).copy(pomodoro = rememberPomodoroSession())
 }
 
 /** The summary deliberately takes only status flags/times, never ticket, parking, or checklist data. */
@@ -75,6 +75,7 @@ internal fun quickToolActivityLabel(tool: QuickTool, status: QuickToolActivitySt
             stringResource(R.string.island_sleep_timer_remaining, formatClock((it + 999L) / 1000L * 1000L))
         }
         QuickTool.CHARGE -> status.chargeThreshold?.let { stringResource(R.string.quick_tools_charge_alert_armed, it) }
+        QuickTool.POMODORO -> status.pomodoro?.let { pomodoroLabel(it) }
         QuickTool.DISCREET -> if (status.discreet) stringResource(R.string.quick_tools_active) else null
         else -> null
     }
@@ -82,18 +83,35 @@ internal fun quickToolActivityLabel(tool: QuickTool, status: QuickToolActivitySt
 @Composable
 internal fun QuickToolActivityPanel() {
     val context = LocalContext.current
-    QuickToolActivityPanel(rememberQuickToolActivityStatus()) { tool -> QuickToolsActivity.open(context, tool) }
+    QuickToolActivityPanel(
+        rememberQuickToolActivityStatus(),
+        onOpen = { tool -> QuickToolsActivity.open(context, tool) },
+        onCustomize = { QuickToolsActivity.open(context) }
+    )
 }
 
 @Composable
-internal fun QuickToolActivityPanel(status: QuickToolActivityStatus, onOpen: (QuickTool) -> Unit) {
-    val rows = QuickTool.entries.map { it to quickToolActivityLabel(it, status) }
-        .sortedByDescending { (_, label) -> label != null }
+internal fun QuickToolActivityPanel(
+    status: QuickToolActivityStatus,
+    onCustomize: (() -> Unit)? = null,
+    onOpen: (QuickTool) -> Unit
+) {
+    val layout = rememberQuickToolLayout()
+    val labeled = QuickTool.entries.map { it to quickToolActivityLabel(it, status) }
+    val byName = labeled.associateBy { it.first.name }
+    val active = labeled.filter { it.second != null }.map { it.first.name }.toSet()
+    val rows = layout.visibleNames(QuickTool.entries.map { it.name }, active)
+        .mapNotNull { byName[it] }.sortedByDescending { (_, label) -> label != null }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(stringResource(R.string.quick_tools_title), style = MaterialTheme.typography.titleMedium)
+        if (onCustomize != null) {
+            androidx.compose.material3.TextButton(onClick = onCustomize) {
+                Text(stringResource(R.string.quick_tools_customize))
+            }
+        }
         rows.forEach { (tool, label) ->
             OutlinedCard(onClick = { onOpen(tool) }, modifier = Modifier.fillMaxWidth()) {
                 ListItem(

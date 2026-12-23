@@ -5,6 +5,7 @@ import com.droidisland.app.model.IslandSettings
 import java.nio.charset.CharacterCodingException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -27,6 +28,58 @@ class SettingsBackupTest {
         val backup = content.byteInputStream().use { SettingsBackup.read(it) }
         assertEquals(original, backup.applyTo(IslandSettings()))
         assertEquals(content, backup.encode())
+    }
+
+    @Test
+    fun jsonRoundTripAndLegacyImport() {
+        val snapshot = SettingsBackup.captureJson(original)
+        val json = snapshot.encodeJson()
+        assertTrue(json.contains("\"version\": 2"))
+        assertTrue(json.contains("\"widthDp\": 202"))
+        assertTrue(json.contains("\"designLanguage\": \"GLASS\""))
+        assertEquals(snapshot, SettingsBackup.read(json.byteInputStream()))
+        assertEquals(original, SettingsBackup.decode(content).applyTo(IslandSettings()))
+        assertEquals(snapshot, SettingsBackup.decode("  \n$json  "))
+        val current = original.copy(isEnabled = false, weatherCity = "Private")
+        assertFalse(SettingsBackup.captureJson(current).encodeJson().contains("Private"))
+        assertEquals(current, SettingsBackup.decode(json).applyTo(current))
+    }
+
+    @Test
+    fun jsonRestoresCurvesButLegacyKeepsCurrentCurves() {
+        val custom = original.copy(expandDamping = 0.9f, expandStiffness = 600f,
+            appearDamping = 0.8f, appearStiffness = 450f, splitDamping = 0.7f, splitStiffness = 500f)
+        val json = SettingsBackup.captureJson(custom).encodeJson()
+        assertEquals(custom, SettingsBackup.decode(json).applyTo(original))
+        assertEquals(custom, SettingsBackup.decode(content).applyTo(custom))
+        assertThrows(IllegalArgumentException::class.java) {
+            SettingsBackup.decode(json.replace("\"expandDamping\": 0.9", "\"expandDamping\": 100"))
+        }
+    }
+
+    @Test
+    fun jsonRejectsSchemaViolationsAndMalformedDocuments() {
+        val json = SettingsBackup.captureJson(original).encodeJson()
+        listOf(
+            json.replace("\"version\": 2", "\"version\": 99"),
+            json.replace("\"widthDp\": 202", "\"widthDp\": \"202\""),
+            json.replace("\"widthDp\": 202", "\"widthDp\": 0202"),
+            json.replace("\"widthDp\": 202", "\"widthDp\": 9999"),
+            json.replace("\"glassEnabled\": false", "\"glassEnabled\": \"false\""),
+            json.replace("\"designLanguage\": \"GLASS\"", "\"designLanguage\": \"UNKNOWN\""),
+            json.replace("\"widthDp\": 202,", ""),
+            json.replace("\"widthDp\": 202", "\"widthDp\": 202, \"widthDp\": 203"),
+            json.replace("\"widthDp\": 202", "\"widthDp\": 202, \"weatherCity\": \"Private\""),
+            json.replace("\"widthDp\": 202", "\"widthDp\": [202]"),
+            json.replace("\"widthDp\": 202", "\"widthDp\": null"),
+            json.trimEnd().dropLast(1) + ",}",
+            json + "{}",
+            " ".repeat(SettingsBackup.MAX_BYTES) + json,
+        ).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                SettingsBackup.decode(invalid)
+            }
+        }
     }
 
     @Test

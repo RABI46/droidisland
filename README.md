@@ -10,6 +10,18 @@ A small collection of overlay tools for Android, built with Kotlin, Jetpack Comp
 
 Package id is `com.droidisland.app`.
 
+## Prochaine mise à jour — branche de développement
+
+Sur la base de DroidIsland 1.5.1, cette branche prépare cinq évolutions (pas encore une publication APK) :
+
+- **Outils rapides** : personnaliser l’ordre et la visibilité ; les outils actifs restent accessibles. Appui long sur l’îlot au repos, ou bouton Outils rapides dans l’îlot déployé.
+- **Pomodoro** : sessions travail/pause, trois préréglages et durées personnalisables, cycles, pause/reprise et remise à zéro. Le temps est calculé localement tant que le processus reste vivant ; pas d’alarme exacte garantie ni de session restaurée après arrêt du processus.
+- **Animations** : Fluide, Rapide et Rebond ; réglage manuel des courbes et de la vitesse toujours possible.
+- **Calibrage caméra** : aperçu, détection lorsque le système fournit la découpe, ajustement à 1 dp, annulation et réinitialisation.
+- **Sauvegarde des réglages visuels** : export JSON v2 avec les courbes d’animation, import de l’ancien format texte et confirmation de restauration. Pas de sauvegarde des notifications, des données des outils ou des permissions.
+
+Aucune permission Android supplémentaire, aucune lecture de SMS ni traitement de paiements ajoutés.
+
 ## Requirements
 
 - Android 10 (API 29) or newer — Android 13+ for the full feature set

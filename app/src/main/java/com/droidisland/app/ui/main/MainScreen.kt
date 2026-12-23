@@ -269,6 +269,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.island.IslandAnimationPreset
 import com.droidisland.app.service.IslandOverlayService
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -3881,6 +3882,38 @@ fun AnimationCurveEditor(
                     Text(stringResource(R.string.action_reset))
                 }
             }
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                stringResource(R.string.anim_preset_title),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            val currentPreset = IslandAnimationPreset.selectedFor(settings)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IslandAnimationPreset.entries.forEach { preset ->
+                    val name = when (preset) {
+                        IslandAnimationPreset.SMOOTH -> R.string.anim_preset_smooth
+                        IslandAnimationPreset.SNAPPY -> R.string.anim_preset_snappy
+                        IslandAnimationPreset.BOUNCY -> R.string.anim_preset_bouncy
+                    }
+                    FilterChip(
+                        selected = currentPreset == preset,
+                        onClick = { onUpdateSettings(preset::applyTo) },
+                        label = { Text(stringResource(name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text(
+                stringResource(if (currentPreset == null) R.string.anim_preset_custom else R.string.anim_preset_speed_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
             Spacer(Modifier.height(10.dp))
 
             // Expand / Appear / Split segmented buttons matching screen record & live progress cards

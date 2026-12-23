@@ -50,6 +50,12 @@
     <string name="always_show_pill">Mostrar sempre a pílula</string>
     <string name="anim_bounce">Quique</string>
     <string name="anim_snap">Rápido</string>
+    <string name="anim_preset_title">Estilo de animação</string>
+    <string name="anim_preset_smooth">Suave</string>
+    <string name="anim_preset_snappy">Rápido</string>
+    <string name="anim_preset_bouncy">Elástico</string>
+    <string name="anim_preset_custom">Curvas personalizadas. Escolha um estilo para redefinir as três curvas.</string>
+    <string name="anim_preset_speed_help">A velocidade continua ajustável separadamente.</string>
     <string name="anim_speed">Velocidade da animação</string>
     <string name="anim_target_appear">Aparecer</string>
     <string name="anim_target_expand">Expandir</string>

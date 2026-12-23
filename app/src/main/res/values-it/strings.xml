@@ -50,6 +50,12 @@
     <string name="always_show_pill">Mostra sempre la pillola</string>
     <string name="anim_bounce">Rimbalzo</string>
     <string name="anim_snap">Rapido</string>
+    <string name="anim_preset_title">Stile animazione</string>
+    <string name="anim_preset_smooth">Fluido</string>
+    <string name="anim_preset_snappy">Rapido</string>
+    <string name="anim_preset_bouncy">Rimbalzo</string>
+    <string name="anim_preset_custom">Curve personalizzate. Scegli uno stile per ripristinare le tre curve.</string>
+    <string name="anim_preset_speed_help">La velocità resta regolabile a parte.</string>
     <string name="anim_speed">Velocità animazione</string>
     <string name="anim_target_appear">Comparsa</string>
     <string name="anim_target_expand">Espansione</string>

@@ -22,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
@@ -85,7 +88,8 @@ internal enum class QuickTool(val title: Int) {
     DISCREET(R.string.quick_tools_discreet),
     TICKET(R.string.quick_tools_ticket),
     CALCULATOR(R.string.quick_tools_calculator),
-    CHECKLIST(R.string.quick_tools_checklist)
+    CHECKLIST(R.string.quick_tools_checklist),
+    POMODORO(R.string.pomodoro_title)
 }
 
 @Composable
@@ -98,7 +102,15 @@ internal fun QuickToolsSheet(
     val selected = QuickTool.entries.firstOrNull { it.name == selectedName }
     val modes by IslandToolModes.state.collectAsState()
     val status = rememberQuickToolActivityStatus()
-    BackHandler(enabled = selected != null) { selectedName = null }
+    val context = LocalContext.current
+    val catalog = QuickTool.entries.map { it.name }
+    val layout = rememberQuickToolLayout().normalized(catalog)
+    val toolLabels = QuickTool.entries.associate { it.name to quickToolActivityLabel(it, status) }
+    val visible = layout.visibleNames(catalog, toolLabels.filterValues { it != null }.keys)
+    var editing by rememberSaveable(requestedTool, requestSequence) { mutableStateOf(false) }
+    BackHandler(enabled = selected != null || editing) {
+        if (editing) editing = false else selectedName = null
+    }
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -113,11 +125,11 @@ internal fun QuickToolsSheet(
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (selected != null) {
-                        TextButton(onClick = { selectedName = null }) { Text(stringResource(R.string.quick_tools_back)) }
+                    if (selected != null || editing) {
+                        TextButton(onClick = { if (editing) editing = false else selectedName = null }) { Text(stringResource(R.string.quick_tools_back)) }
                     }
                     Text(
-                        stringResource(selected?.title ?: R.string.quick_tools_title),
+                        stringResource(if (editing) R.string.quick_tools_customize else selected?.title ?: R.string.quick_tools_title),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f)
                     )
@@ -127,8 +139,52 @@ internal fun QuickToolsSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)
                 ) {
-                    if (selected == null) {
-                        items(QuickTool.entries, key = { it.name }) { tool ->
+                    if (editing) {
+                        item {
+                            Text(stringResource(R.string.quick_tools_customize_help))
+                            TextButton(onClick = { QuickToolLayoutStore.write(context, QuickToolLayout()) }) {
+                                Text(stringResource(R.string.quick_tools_reset_layout))
+                            }
+                        }
+                        items(layout.order, key = { it }) { name ->
+                            val tool = QuickTool.entries.first { it.name == name }
+                            val label = stringResource(tool.title)
+                            val up = stringResource(R.string.quick_tools_move_up, label)
+                            val down = stringResource(R.string.quick_tools_move_down, label)
+                            OutlinedCard(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(label, Modifier.weight(1f))
+                                        Switch(
+                                            checked = name !in layout.hidden,
+                                            onCheckedChange = { QuickToolLayoutStore.write(context, layout.setVisible(name, it, catalog)) },
+                                            modifier = Modifier.semantics { contentDescription = label }
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        TextButton(
+                                            enabled = layout.order.indexOf(name) > 0,
+                                            onClick = { QuickToolLayoutStore.write(context, layout.move(name, -1, catalog)) },
+                                            modifier = Modifier.semantics { contentDescription = up }
+                                        ) { Text("↑") }
+                                        TextButton(
+                                            enabled = layout.order.indexOf(name) < layout.order.lastIndex,
+                                            onClick = { QuickToolLayoutStore.write(context, layout.move(name, 1, catalog)) },
+                                            modifier = Modifier.semantics { contentDescription = down }
+                                        ) { Text("↓") }
+                                        toolLabels[name]?.let { Text(it, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium) }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (selected == null) {
+                        item {
+                            TextButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.quick_tools_customize))
+                            }
+                            if (visible.isEmpty()) Text(stringResource(R.string.quick_tools_none_visible))
+                        }
+                        items(visible.map { name -> QuickTool.entries.first { it.name == name } }, key = { it.name }) { tool ->
                             OutlinedButton(onClick = { selectedName = tool.name }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(tool.title), Modifier.weight(1f))
                                 quickToolActivityLabel(tool, status)?.let { label ->
@@ -147,6 +203,7 @@ internal fun QuickToolsSheet(
                                 QuickTool.TICKET -> QuickTicketCard()
                                 QuickTool.CALCULATOR -> QuickCalculatorCard()
                                 QuickTool.CHECKLIST -> QuickChecklistCard()
+                                QuickTool.POMODORO -> QuickPomodoroCard()
                             }
                         }
                     }

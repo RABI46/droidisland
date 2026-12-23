@@ -50,6 +50,12 @@
     <string name="always_show_pill">Mostrar siempre la píldora</string>
     <string name="anim_bounce">Rebote</string>
     <string name="anim_snap">Rápido</string>
+    <string name="anim_preset_title">Estilo de animación</string>
+    <string name="anim_preset_smooth">Suave</string>
+    <string name="anim_preset_snappy">Rápido</string>
+    <string name="anim_preset_bouncy">Rebote</string>
+    <string name="anim_preset_custom">Curvas personalizadas. Elige un estilo para restablecer las tres curvas.</string>
+    <string name="anim_preset_speed_help">La velocidad se ajusta por separado.</string>
     <string name="anim_speed">Velocidad de animación</string>
     <string name="anim_target_appear">Aparecer</string>
     <string name="anim_target_expand">Expandir</string>

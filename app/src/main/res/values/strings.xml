@@ -51,6 +51,12 @@
     <string name="always_show_pill">Always Show Pill</string>
     <string name="anim_bounce">Bounce</string>
     <string name="anim_snap">Snap</string>
+    <string name="anim_preset_title">Animation preset</string>
+    <string name="anim_preset_smooth">Smooth</string>
+    <string name="anim_preset_snappy">Snappy</string>
+    <string name="anim_preset_bouncy">Bouncy</string>
+    <string name="anim_preset_custom">Custom curves. Choose a preset to reset the three curves.</string>
+    <string name="anim_preset_speed_help">The speed slider stays independent.</string>
     <string name="anim_speed">Animation Speed</string>
     <string name="anim_target_appear">Appear</string>
     <string name="anim_target_expand">Expand</string>

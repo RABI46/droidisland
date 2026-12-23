@@ -1,0 +1,15 @@
+<resources>
+    <string name="pomodoro_title">Pomodoro</string>
+    <string name="pomodoro_focus">Focus (min)</string>
+    <string name="pomodoro_break">Break (min)</string>
+    <string name="pomodoro_focus_phase">Focus</string>
+    <string name="pomodoro_break_phase">Break</string>
+    <string name="pomodoro_rounds">Focus sessions</string>
+    <string name="pomodoro_start">Start session</string>
+    <string name="pomodoro_pause">Pause</string>
+    <string name="pomodoro_reset">Reset session</string>
+    <string name="pomodoro_complete">Session complete</string>
+    <string name="pomodoro_progress">%1$s · %2$d/%3$d · %4$s</string>
+    <string name="pomodoro_paused_label">Paused · %1$s</string>
+    <string name="pomodoro_help">Alternate focus and breaks. The timer follows elapsed time while DroidIsland is running, even if you leave this screen. No background alarm; the session resets if Android closes the app.</string>
+</resources>

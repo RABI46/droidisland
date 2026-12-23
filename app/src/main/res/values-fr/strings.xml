@@ -52,6 +52,12 @@
     <string name="always_show_pill">Toujours afficher la pilule</string>
     <string name="anim_bounce">Rebond</string>
     <string name="anim_snap">Réactivité</string>
+    <string name="anim_preset_title">Style d’animation</string>
+    <string name="anim_preset_smooth">Fluide</string>
+    <string name="anim_preset_snappy">Rapide</string>
+    <string name="anim_preset_bouncy">Rebond</string>
+    <string name="anim_preset_custom">Courbes personnalisées. Choisir un style réinitialise les trois courbes.</string>
+    <string name="anim_preset_speed_help">La vitesse reste réglable indépendamment.</string>
     <string name="anim_speed">Vitesse d\'animation</string>
     <string name="anim_target_appear">Apparition</string>
     <string name="anim_target_expand">Déplier</string>

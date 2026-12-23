@@ -50,6 +50,12 @@
     <string name="always_show_pill">Pille immer anzeigen</string>
     <string name="anim_bounce">Federnd</string>
     <string name="anim_snap">Schnell</string>
+    <string name="anim_preset_title">Animationsstil</string>
+    <string name="anim_preset_smooth">Flüssig</string>
+    <string name="anim_preset_snappy">Schnell</string>
+    <string name="anim_preset_bouncy">Federnd</string>
+    <string name="anim_preset_custom">Eigene Kurven. Ein Stil setzt alle drei Kurven zurück.</string>
+    <string name="anim_preset_speed_help">Die Geschwindigkeit bleibt separat einstellbar.</string>
     <string name="anim_speed">Animationsgeschwindigkeit</string>
     <string name="anim_target_appear">Erscheinen</string>
     <string name="anim_target_expand">Ausklappen</string>

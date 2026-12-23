@@ -3773,6 +3773,9 @@ fun openAppForPriority(
     onDismissNotification: (() -> Unit)? = null
 ) {
     when (priority) {
+        IslandPriority.IDLE -> {
+            if (QuickToolsActivity.open(context)) IslandStateManager.collapse()
+        }
         IslandPriority.CALL -> {
             if (activeCall != null) {
                 launchAppOrIntent(context, activeCall.packageName, activeCall.contentIntent)

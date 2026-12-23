@@ -38,6 +38,7 @@ internal data class SettingsBackup(
     val droidbarMaxHeightDp: Int,
     val droidbarYOffsetDp: Int,
     val droidbarHapticsEnabled: Boolean,
+    val curves: BackupAnimationCurves? = null,
 ) {
     init {
         require(widthDp in 50..260)
@@ -90,6 +91,12 @@ internal data class SettingsBackup(
         droidbarMaxHeightDp = droidbarMaxHeightDp,
         droidbarYOffsetDp = droidbarYOffsetDp,
         droidbarHapticsEnabled = droidbarHapticsEnabled,
+        expandDamping = curves?.expandDamping ?: settings.expandDamping,
+        expandStiffness = curves?.expandStiffness ?: settings.expandStiffness,
+        appearDamping = curves?.appearDamping ?: settings.appearDamping,
+        appearStiffness = curves?.appearStiffness ?: settings.appearStiffness,
+        splitDamping = curves?.splitDamping ?: settings.splitDamping,
+        splitStiffness = curves?.splitStiffness ?: settings.splitStiffness,
     )
 
     fun encode(): String = buildString {
@@ -123,6 +130,20 @@ internal data class SettingsBackup(
         appendLine("droidbarMaxHeightDp=$droidbarMaxHeightDp")
         appendLine("droidbarYOffsetDp=$droidbarYOffsetDp")
         appendLine("droidbarHapticsEnabled=$droidbarHapticsEnabled")
+    }
+
+    /** A flat typed JSON object; portable enum values are ASCII identifiers. */
+    fun encodeJson(): String {
+        val fields = linkedMapOf("format" to "\"droidisland-settings\"", "version" to "2")
+        encode().lineSequence().drop(2).filter { it.isNotEmpty() }.forEach { line ->
+            val key = line.substringBefore('=')
+            val value = line.substringAfter('=')
+            fields[key] = if (key in strings) "\"$value\"" else value
+        }
+        fields.putAll(requireNotNull(curves).fields())
+        return fields.entries.joinToString(",\n", "{\n", "\n}\n") { (key, value) ->
+            "  \"$key\": $value"
+        }
     }
 
     companion object {
@@ -161,6 +182,71 @@ internal data class SettingsBackup(
             droidbarHapticsEnabled = settings.droidbarHapticsEnabled,
         )
 
+        private val strings = setOf("designLanguage", "droidbarEdgeSide", "droidbarLayoutMode", "droidbarElementShape")
+        private val bools = setOf("isLeftCutout", "isRightCutout", "isTeardropCutout", "showOutline",
+            "glassEnabled", "hapticsEnabled", "bubbleEffectEnabled", "liquidTouchEffect",
+            "droidbarThreeColumnGridEnabled", "droidbarHapticsEnabled")
+        private val keyPattern = Regex("\"[A-Za-z][A-Za-z0-9_]*\"")
+        private val stringPattern = Regex("\"[A-Za-z0-9_-]+\"")
+        private val numberPattern = Regex("-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?")
+        private val booleanPattern = Regex("true|false")
+
+        fun captureJson(settings: IslandSettings): SettingsBackup = capture(settings).copy(
+            curves = BackupAnimationCurves(
+                settings.expandDamping, settings.expandStiffness, settings.appearDamping,
+                settings.appearStiffness, settings.splitDamping, settings.splitStiffness,
+            ),
+        )
+
+        /**
+         * This intentionally accepts only the schema's simple ASCII keys/enums and
+         * JSON primitive values. No coercion, nested objects, duplicate keys, escapes,
+         * or permissive Android JSONObject parsing. All values are checked again by
+         * the shared v1 field parser before constructing a snapshot.
+         */
+        private fun decodeJson(text: String): SettingsBackup {
+            var pos = 0
+            fun spaces() { while (pos < text.length && text[pos] in " \t\r\n") pos++ }
+            fun consume(char: Char): Boolean {
+                spaces()
+                return if (pos < text.length && text[pos] == char) { pos++; true } else false
+            }
+            fun expect(char: Char) { require(consume(char)) }
+            fun token(regex: Regex): String {
+                spaces()
+                val match = regex.matchAt(text, pos) ?: invalid()
+                pos = match.range.last + 1
+                return match.value
+            }
+            val fields = linkedMapOf<String, String>()
+            expect('{')
+            do {
+                val key = token(keyPattern).trim('"')
+                expect(':')
+                val value = when {
+                    key == "format" || key in strings -> token(stringPattern).trim('"')
+                    key in bools -> token(booleanPattern)
+                    else -> token(numberPattern)
+                }
+                require(fields.put(key, value) == null)
+            } while (consume(','))
+            expect('}')
+            spaces()
+            require(pos == text.length)
+            require(fields.remove("format") == "droidisland-settings" && fields.remove("version") == "2")
+            fun curve(key: String) = fields.remove(key)?.toFloatOrNull() ?: invalid()
+            val curves = BackupAnimationCurves(
+                curve("expandDamping"), curve("expandStiffness"), curve("appearDamping"),
+                curve("appearStiffness"), curve("splitDamping"), curve("splitStiffness"),
+            )
+            val legacy = buildString {
+                appendLine(FORMAT)
+                appendLine(VERSION)
+                fields.forEach { (key, value) -> appendLine("$key=$value") }
+            }
+            return decodeLegacy(legacy).copy(curves = curves)
+        }
+
         // Read at most MAX_BYTES + 1, even when a document provider does not know the length.
         fun read(input: InputStream): SettingsBackup {
             val output = ByteArrayOutputStream()
@@ -184,7 +270,11 @@ internal data class SettingsBackup(
         }
 
         fun decode(content: String): SettingsBackup {
-            require(content.length <= MAX_BYTES)
+            require(content.toByteArray(Charsets.UTF_8).size <= MAX_BYTES)
+            return if (content.trimStart().startsWith("{")) decodeJson(content) else decodeLegacy(content)
+        }
+
+        private fun decodeLegacy(content: String): SettingsBackup {
             val lines = content.lineSequence().iterator()
             require(lines.hasNext() && lines.next() == FORMAT)
             require(lines.hasNext() && lines.next() == VERSION)
@@ -233,4 +323,23 @@ internal data class SettingsBackup(
 
         private fun invalid(): Nothing = throw IllegalArgumentException("Invalid DroidIsland backup")
     }
+}
+
+
+internal data class BackupAnimationCurves(
+    val expandDamping: Float, val expandStiffness: Float,
+    val appearDamping: Float, val appearStiffness: Float,
+    val splitDamping: Float, val splitStiffness: Float,
+) {
+    init {
+        // Match the existing animation sliders, including their floating-point endpoint.
+        require(listOf(expandDamping, appearDamping, splitDamping).all { it in 0.3f..1f })
+        require(listOf(expandStiffness, appearStiffness, splitStiffness).all { it in 150f..700f })
+    }
+
+    fun fields(): Map<String, String> = linkedMapOf(
+        "expandDamping" to expandDamping.toString(), "expandStiffness" to expandStiffness.toString(),
+        "appearDamping" to appearDamping.toString(), "appearStiffness" to appearStiffness.toString(),
+        "splitDamping" to splitDamping.toString(), "splitStiffness" to splitStiffness.toString(),
+    )
 }

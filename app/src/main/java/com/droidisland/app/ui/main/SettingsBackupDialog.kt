@@ -87,13 +87,13 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
     }
 
     val saveFile = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/plain"),
+        contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri: Uri? ->
         if (uri != null) perform(R.string.settings_backup_saved, R.string.settings_backup_write_error) {
-            val snapshot = SettingsBackup.capture(repository.settingsFlow.first())
+            val snapshot = SettingsBackup.captureJson(repository.settingsFlow.first())
             withContext(Dispatchers.IO) {
                 val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output")
-                stream.bufferedWriter(Charsets.UTF_8).use { it.write(snapshot.encode()) }
+                stream.bufferedWriter(Charsets.UTF_8).use { it.write(snapshot.encodeJson()) }
             }
         }
     }
@@ -131,7 +131,7 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
                         enabled = !busy,
                         onClick = {
                             result = null
-                            runCatching { saveFile.launch("droidisland-settings-v1.txt") }
+                            runCatching { saveFile.launch("droidisland-settings-v2.json") }
                                 .onFailure { result = R.string.settings_backup_picker_error }
                         },
                     ) { Text(stringResource(R.string.settings_backup_export)) }
@@ -140,7 +140,7 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
                         enabled = !busy,
                         onClick = {
                             result = null
-                            runCatching { openFile.launch(arrayOf("text/plain")) }
+                            runCatching { openFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                                 .onFailure { result = R.string.settings_backup_picker_error }
                         },
                     ) { Text(stringResource(R.string.settings_backup_select_file)) }
@@ -161,6 +161,8 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
                         draft.widthDp, draft.heightDp, draft.designLanguage.displayName,
                     ))
                     Text(stringResource(R.string.settings_backup_preview_bar, side, layout))
+                    Text(stringResource(if (draft.curves == null)
+                        R.string.settings_backup_preview_legacy else R.string.settings_backup_preview_json))
                     Text(stringResource(R.string.settings_backup_replace_warning))
                 }
                 if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tools_customize">Personnaliser les outils</string>
+    <string name="quick_tools_customize_help">Choisis les outils affichés et leur ordre. Les outils actifs restent visibles même si tu les masques.</string>
+    <string name="quick_tools_reset_layout">Réinitialiser l’ordre et la visibilité</string>
+    <string name="quick_tools_move_up">Monter %1$s</string>
+    <string name="quick_tools_move_down">Descendre %1$s</string>
+    <string name="quick_tools_none_visible">Aucun outil visible. Personnalise la liste pour les afficher de nouveau.</string>
+</resources>
