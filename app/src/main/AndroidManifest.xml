@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Assistant microphone is requested only after an explicit in-app tap. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -41,6 +43,15 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.tts.TextToSpeechService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <package android:name="com.google.android.gm" />
         <package android:name="com.zoho.mail" />
@@ -79,6 +90,20 @@
             android:taskAffinity="${applicationId}.quicktools"
             android:theme="@style/Theme.Droidisland.QuickTools"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".assistant.AssistantActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.assistant"
+            android:theme="@style/Theme.Droidisland.QuickTools"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".assistant.AssistantCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- Dynamic Island WindowManager Overlay Service -->
         <service

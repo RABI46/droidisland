@@ -10,6 +10,19 @@ A small collection of overlay tools for Android, built with Kotlin, Jetpack Comp
 
 Package id is `com.droidisland.app`.
 
+## DroidIsland 1.7.0-alpha1 — Assistant (experimental)
+
+L’assistant est accessible dans l’îlot déployé et dans les outils rapides.
+Son entrée peut être masquée via la personnalisation des outils.
+
+- **Local :** commandes écrites, minuteur, chrono, Pomodoro, média actif, luminosité (avec l’autorisation Android existante), ouverture d’une application, notes privées, sélecteur de fichiers, ouverture de l’agenda.
+- **Voix :** reconnaissance française à la demande lorsque le moteur local Android la fournit. La dictée Android en ligne qui peut transmettre la voix reste une action séparée. Lecture vocale hors ligne si une voix française locale est disponible. Aucune écoute en arrière-plan.
+- **IA facultative :** utilisation de Gemini avec la clé personnelle de l’utilisateur, chiffrée via Android Keystore et hors sauvegarde. Sélection du modèle, aperçu avant chaque envoi, annulation et erreurs de quota explicites. Le fournisseur reçoit uniquement la demande et, si elle a été approuvée, l’image choisie. L’application n’active ni facturation ni abonnement. Une clé rattachée à un compte facturé peut générer des frais.
+- **Écran :** capture unique avec consentement Android MediaProjection, notification visible, arrêt et expiration ; image sélectionnée en alternative. Aperçu avant éventuel envoi. Les contenus sécurisés ne sont pas contournés.
+- **Actions guidées :** le texte d’une suggestion IA est revalidé par une liste fermée de commandes puis confirmé. Brouillons et événements préparés dans l’application choisie, jamais envoyés ou enregistrés automatiquement. Pas de nouveau droit de lire le contenu des autres applications ni d’exécuter des commandes arbitraires.
+
+Les nouvelles autorisations sont demandées uniquement au moment où leur usage est choisi. Ce prototype ne réalise pas de clics libres dans les autres applications, ne démarre pas de conversation vocale permanente et ne remplace pas un assistant système. La version publique stable reste la 1.6.0 jusqu’à validation de l’APK signé avec la clé originale. Aucune fonction médicale, aucun accès SMS, aucun paiement.
+
 ## DroidIsland 1.6.0
 
 Sur la base de DroidIsland 1.5.1, cette version ajoute cinq évolutions :
@@ -32,11 +45,12 @@ Aucune permission Android supplémentaire, aucune lecture de SMS ni traitement d
 
 ## What leaves the device
 
-No analytics, no crash reporting, no accounts. The app makes network requests only for:
+No analytics, no crash reporting, no accounts. The base app makes network requests for:
 
 - GitHub (`api.github.com`, `github.com`) — release checks and APK downloads
 - `lrclib.net` — optional lyrics for the now-playing card (track title, artist and duration)
 - `open-meteo.com` — weather widget (a city name, or approximate coordinates from the timezone)
+- In **1.7 alpha**, `generativelanguage.googleapis.com` only when optional Gemini is enabled and each request explicitly approved. Android’s optional external dictation may use its own provider.
 
 ## Build
 

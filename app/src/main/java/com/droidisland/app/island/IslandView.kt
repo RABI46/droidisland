@@ -234,9 +234,11 @@ import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.island.quicktools.IslandToolModes
 import com.droidisland.app.island.quicktools.QuickToolsActivity
+import com.droidisland.app.assistant.AssistantActivity
 import com.droidisland.app.island.quicktools.QuickTool
 import com.droidisland.app.island.quicktools.quickToolActivityLabel
 import com.droidisland.app.island.quicktools.rememberQuickToolActivityStatus
+import com.droidisland.app.island.quicktools.rememberQuickToolLayout
 import com.droidisland.app.island.quicktools.displayIslandCall
 import com.droidisland.app.island.quicktools.displayIslandNotification
 import com.droidisland.app.model.DesignLanguage
@@ -3688,6 +3690,7 @@ fun IslandOverlayRoot(
         }
         if (isExpanded && !isKeyboardFocused) {
             val quickToolStatus = rememberQuickToolActivityStatus()
+            val quickToolLayout = rememberQuickToolLayout()
             val activeTools = QuickTool.entries.mapNotNull { tool ->
                 quickToolActivityLabel(tool, quickToolStatus)?.let { tool to it }
             }
@@ -3696,6 +3699,13 @@ fun IslandOverlayRoot(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Assistant is a user-triggered entry point; it never starts the microphone by itself.
+                if (QuickTool.ASSISTANT.name !in quickToolLayout.hidden || quickToolStatus.assistantBusy) {
+                    BouncyFilledTonalButton(onClick = {
+                        triggerHaptic()
+                        if (AssistantActivity.open(context)) IslandStateManager.collapse()
+                    }) { Text(stringResource(R.string.quick_tools_assistant)) }
+                }
                 // Compact labels in one entry point; no sensitive tool content leaves its own screen.
                 BouncyFilledTonalButton(onClick = {
                     triggerHaptic()

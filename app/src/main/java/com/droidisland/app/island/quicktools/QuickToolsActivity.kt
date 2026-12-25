@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
+import com.droidisland.app.assistant.AssistantActivity
 import com.droidisland.app.theme.DroidislandTheme
 import kotlinx.coroutines.delay
 
@@ -89,7 +90,8 @@ internal enum class QuickTool(val title: Int) {
     TICKET(R.string.quick_tools_ticket),
     CALCULATOR(R.string.quick_tools_calculator),
     CHECKLIST(R.string.quick_tools_checklist),
-    POMODORO(R.string.pomodoro_title)
+    POMODORO(R.string.pomodoro_title),
+    ASSISTANT(R.string.quick_tools_assistant)
 }
 
 @Composable
@@ -185,7 +187,7 @@ internal fun QuickToolsSheet(
                             if (visible.isEmpty()) Text(stringResource(R.string.quick_tools_none_visible))
                         }
                         items(visible.map { name -> QuickTool.entries.first { it.name == name } }, key = { it.name }) { tool ->
-                            OutlinedButton(onClick = { selectedName = tool.name }, modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { if (tool == QuickTool.ASSISTANT) { if (AssistantActivity.open(context)) onClose() } else selectedName = tool.name }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(tool.title), Modifier.weight(1f))
                                 quickToolActivityLabel(tool, status)?.let { label ->
                                     Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
@@ -204,6 +206,7 @@ internal fun QuickToolsSheet(
                                 QuickTool.CALCULATOR -> QuickCalculatorCard()
                                 QuickTool.CHECKLIST -> QuickChecklistCard()
                                 QuickTool.POMODORO -> QuickPomodoroCard()
+                                QuickTool.ASSISTANT -> OutlinedButton(onClick = { if (AssistantActivity.open(context)) onClose() }) { Text(stringResource(R.string.quick_tools_assistant)) }
                             }
                         }
                     }

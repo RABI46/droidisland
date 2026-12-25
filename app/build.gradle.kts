@@ -47,8 +47,8 @@ android {
         minSdk = 29
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 12
-        versionName = "1.6.0"
+        versionCode = 13
+        versionName = "1.7.0-alpha1"
     }
 
     signingConfigs {
@@ -64,7 +64,9 @@ android {
 
     buildTypes {
         debug {
-            // Local development only; never publish this APK.
+            // Installable alongside the original signed release; never publish this APK.
+            applicationIdSuffix = ".assistanttest"
+            versionNameSuffix = "-test"
         }
         release {
             isMinifyEnabled = true

@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.droidisland.app.R
+import com.droidisland.app.assistant.AssistantBridge
 import com.droidisland.app.island.formatClock
 import kotlinx.coroutines.delay
 
@@ -36,6 +37,8 @@ internal fun rememberQuickToolActivityStatus(): QuickToolActivityStatus {
     val owner = LocalLifecycleOwner.current
     val modes by IslandToolModes.state.collectAsState()
     val power by ChargeSleepTools.state.collectAsState()
+    val aiBusy by AssistantBridge.aiBusy.collectAsState()
+    val captureBusy by AssistantBridge.captureBusy.collectAsState()
     var canPost by remember(context) { mutableStateOf(ChargeSleepTools.canPostNotifications(context)) }
     DisposableEffect(context, owner) {
         IslandToolModes.initialize(context)
@@ -61,7 +64,7 @@ internal fun rememberQuickToolActivityStatus(): QuickToolActivityStatus {
             delay(untilNextDeadline.coerceAtMost(1_000L))
         }
     }
-    return quickToolActivityStatus(modes, power, now, canPost).copy(pomodoro = rememberPomodoroSession())
+    return quickToolActivityStatus(modes, power, now, canPost).copy(pomodoro = rememberPomodoroSession(), assistantBusy = aiBusy || captureBusy)
 }
 
 /** The summary deliberately takes only status flags/times, never ticket, parking, or checklist data. */
@@ -77,6 +80,7 @@ internal fun quickToolActivityLabel(tool: QuickTool, status: QuickToolActivitySt
         QuickTool.CHARGE -> status.chargeThreshold?.let { stringResource(R.string.quick_tools_charge_alert_armed, it) }
         QuickTool.POMODORO -> status.pomodoro?.let { pomodoroLabel(it) }
         QuickTool.DISCREET -> if (status.discreet) stringResource(R.string.quick_tools_active) else null
+        QuickTool.ASSISTANT -> if (status.assistantBusy) stringResource(R.string.assistant_working) else null
         else -> null
     }
 
