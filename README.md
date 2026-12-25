@@ -4,6 +4,16 @@ Un îlot flottant pour Android. Garde tes commandes de musique, d’appel et de 
 
 **[Télécharger l’APK officiel](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk)** · [Notes de version](https://github.com/RABI46/droidisland/releases/latest) · [Signaler un bug](https://github.com/RABI46/droidisland/issues)
 
+## Aperçu de DroidIsland 1.6.0
+
+<p align="center">
+  <a href="docs/presentation/01-DroidIsland-ilot-dynamique.png"><img src="docs/presentation/01-DroidIsland-ilot-dynamique.png" alt="Îlot dynamique : commandes et notifications à portée de main" width="31%"></a>
+  <a href="docs/presentation/02-DroidIsland-outils-rapides.png"><img src="docs/presentation/02-DroidIsland-outils-rapides.png" alt="Outils rapides : chrono, minuteur et Pomodoro" width="31%"></a>
+  <a href="docs/presentation/03-DroidIsland-personnalisation.png"><img src="docs/presentation/03-DroidIsland-personnalisation.png" alt="Personnalisation : thèmes, dimensions et animations" width="31%"></a>
+</p>
+
+*Illustrations de présentation de la version stable. Cliquer sur une image pour l’agrandir.*
+
 ## Nouveautés de la 1.5.0
 
 - **Chrono + minuteur.** Lance les deux et ouvre l’îlot pour les voir en même temps. Chacun a ses commandes ; la bulle réduite n’affiche toujours qu’un seul des deux.
