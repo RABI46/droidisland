@@ -212,7 +212,7 @@
     <string name="droidbar_three_column_grid">3-column grid</string>
     <string name="droidbar_use_most_used">Use most used apps</string>
     <string name="droidbar_y_position">Y position</string>
-    <string name="dual_activity">Dual Activity on Minimised Island</string>
+    <string name="dual_activity">Up to 4 activities on the compact island</string>
     <string name="feedback_add_attachment">Add Attachment (Screenshot / Log)</string>
     <string name="feedback_attached_file">Attached file</string>
     <string name="feedback_description">Description *</string>
@@ -708,4 +708,13 @@
     <string name="home_plus_status">Store preview. Purchases are not available yet.</string>
     <string name="home_plus_close">Close</string>
     <string name="home_donate_unavailable">No browser available to open GitHub Sponsors.</string>
+    <string name="notifications_inherit_global">Global default</string>
+    <string name="notifications_profile_seconds">%1$d s</string>
+    <string name="notifications_profile_vibration">Extra vibration</string>
+    <string name="notifications_vibration_none">None</string>
+    <string name="notifications_vibration_short">Short</string>
+    <string name="notifications_vibration_double">Double</string>
+    <string name="notifications_profile_vibration_note">Adds vibration only when the notification channel and system allow it. Does not change the original app notification.</string>
+    <string name="notifications_profile_preview">Animation preview</string>
+    <string name="notifications_profile_duration_note">Applies to edge lighting and the island pop-in; auto-dismiss remains optional.</string>
 </resources>

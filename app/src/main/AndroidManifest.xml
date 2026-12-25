@@ -48,6 +48,7 @@
     </queries>
 
     <application
+        android:name=".DroidIslandApplication"
         android:allowBackup="true"
         android:fullBackupContent="@xml/private_backup_rules"
         android:dataExtractionRules="@xml/private_data_extraction_rules"

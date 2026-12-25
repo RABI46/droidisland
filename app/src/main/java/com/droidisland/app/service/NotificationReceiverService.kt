@@ -32,6 +32,7 @@ import android.widget.RemoteViews
 import android.widget.TextView
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.island.live.LiveActivityDetails
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
 import com.droidisland.app.model.IslandScene
@@ -83,9 +84,16 @@ class NotificationReceiverService : NotificationListenerService() {
                 }
                 val refreshCall = !callSettingsLoaded || it.showCalls != currentSettings.showCalls ||
                     it.blockedPackages != currentSettings.blockedPackages
+                val refreshProgress = !callSettingsLoaded || it.showLiveProgress != currentSettings.showLiveProgress ||
+                    it.blockedPackages != currentSettings.blockedPackages
                 currentSettings = it
                 callSettingsLoaded = true
                 if (refreshCall && listenerConnected) restoreOngoingCall()
+                if (refreshProgress) {
+                    if (!it.showLiveProgress) IslandStateManager.updateProgress(null)
+                    else if (listenerConnected) restoreLiveProgress()
+                    else IslandStateManager.removeProgressItems { item -> item.packageName in it.blockedPackages }
+                }
                 IslandStateManager.prioritizeNavigation(it.activeScene == IslandScene.TRIP)
                 if (!it.showMediaLyrics) com.droidisland.app.island.LyricsManager.clear()
                 IslandStateManager.dismissMediaOnPause = it.dismissMediaOnPause
@@ -237,6 +245,7 @@ class NotificationReceiverService : NotificationListenerService() {
         super.onListenerConnected()
         listenerConnected = true
         restoreOngoingCall()
+        if (callSettingsLoaded) restoreLiveProgress()
         try {
             mediaSessionManager = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val componentName = ComponentName(this, NotificationReceiverService::class.java)
@@ -261,6 +270,7 @@ class NotificationReceiverService : NotificationListenerService() {
         listenerConnected = false
         clearOngoingCall()
         IslandStateManager.updateNotification(null)
+        IslandStateManager.removeProgressItems { it.packageName != packageName }
         try {
             mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener)
             for ((ctrl, cb) in controllerCallbacks) {
@@ -1299,6 +1309,57 @@ class NotificationReceiverService : NotificationListenerService() {
         }
     }
 
+    private fun liveDetails(sbn: StatusBarNotification, notification: Notification): LiveActivityDetails? {
+        val extras = notification.extras ?: return null
+        fun field(key: String) = extras.getCharSequence(key)?.toString().orEmpty()
+        return LiveActivityDetails.parse(
+            sbn.packageName, notification.category,
+            sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0,
+            (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
+            extras.getInt(Notification.EXTRA_PROGRESS, -1),
+            extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
+            extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
+            field(Notification.EXTRA_TITLE).ifBlank { field(Notification.EXTRA_TITLE_BIG) },
+            field(Notification.EXTRA_TEXT), field(Notification.EXTRA_BIG_TEXT),
+            field(Notification.EXTRA_SUB_TEXT), field(Notification.EXTRA_INFO_TEXT)
+        )
+    }
+
+    /** Restore only currently posted, compatible live activities; never replay ordinary alerts, lighting or history. */
+    private fun restoreLiveProgress() {
+        IslandStateManager.removeProgressItems { it.packageName != packageName || it.packageName in currentSettings.blockedPackages }
+        if (!currentSettings.showLiveProgress || !listenerConnected) return
+        runCatching {
+            activeNotifications?.sortedBy { it.postTime }?.forEach { sbn ->
+                if (sbn.packageName == packageName || sbn.packageName in currentSettings.blockedPackages) return@forEach
+                val notification = sbn.notification ?: return@forEach
+                if (isMediaNotification(sbn, notification) || isTimerNotification(sbn, notification) ||
+                    isOngoingCallNotification(sbn, notification) || isScreenRecordingNotification(sbn, notification)) return@forEach
+                val details = liveDetails(sbn, notification) ?: return@forEach
+                val extras = notification.extras
+                val label = runCatching {
+                    val pm = packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
+                }.getOrDefault(sbn.packageName)
+                val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                    ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString() ?: label
+                IslandStateManager.updateProgress(NotificationInfo(
+                    key = sbn.key, packageName = sbn.packageName, appName = label,
+                    title = title, text = details.details,
+                    iconBitmap = extractNotificationBitmap(notification, sbn.packageName),
+                    contentIntent = notification.contentIntent,
+                    timestamp = sbn.postTime,
+                    progress = details.percentage ?: -1,
+                    maxProgress = if (details.percentage != null) 100 else 0,
+                    isIndeterminate = details.percentage == null,
+                    isOngoing = sbn.isOngoing,
+                    isNavigation = details.kind == LiveActivityDetails.Kind.NAVIGATION,
+                    liveActivityDetails = details
+                ))
+            }
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
         if (sbn == null) return
@@ -1309,7 +1370,10 @@ class NotificationReceiverService : NotificationListenerService() {
 
         val packageName = sbn.packageName
         if (packageName == this.packageName) return // Ignore self
-        if (currentSettings.blockedPackages.contains(packageName)) return
+        if (currentSettings.blockedPackages.contains(packageName)) {
+            IslandStateManager.removeProgressItem(sbn.key)
+            return
+        }
 
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
@@ -1384,15 +1448,16 @@ class NotificationReceiverService : NotificationListenerService() {
             return
         }
 
-        // 3. Extract live progress tracking (e.g. Google Play Store, downloads, transfers, navigation)
-        val progress = extras.getInt(Notification.EXTRA_PROGRESS, -1)
-        val maxProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-        val isIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        // 3. Only display measurements / shipment or route details explicitly provided by source notifications.
+        val classified = liveDetails(sbn, notification)
+        val details = classified?.takeUnless {
+            !currentSettings.showLiveProgress && it.kind == LiveActivityDetails.Kind.DELIVERY
+        }
+        val hasProgress = details != null
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 || sbn.isOngoing
-        val isNavCategory = notification.category == Notification.CATEGORY_NAVIGATION
-        val isNavApp = packageName == "com.google.android.apps.maps" || packageName == "com.waze" || packageName.contains("maps")
-        val isNavigation = (isNavCategory || isNavApp) && isOngoing
-        val hasProgress = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0) || isNavigation
+        val isNavigation = details?.kind == LiveActivityDetails.Kind.NAVIGATION
+        // A notification may be updated from a live download into a completed ordinary notification.
+        if (!hasProgress || !currentSettings.showLiveProgress) IslandStateManager.removeProgressItem(sbn.key)
 
         // Separate check: live progress notifications vs normal notification alerts
         if (hasProgress) {
@@ -1410,7 +1475,7 @@ class NotificationReceiverService : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
             ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
 
-        if (title.isNullOrBlank() && text.isNullOrBlank()) return
+        if (title.isNullOrBlank() && text.isNullOrBlank() && !hasProgress) return
 
         val appName = try {
             val pm = packageManager
@@ -1452,7 +1517,16 @@ class NotificationReceiverService : NotificationListenerService() {
             com.droidisland.app.tools.SystemToolsManager.getInstance(this).triggerNotificationLighting(
                 packageName = packageName,
                 extractedColorArgb = extractedColor,
-                isPreview = false
+                isPreview = false,
+                notificationAllowsVibration = runCatching {
+                    val ranking = NotificationListenerService.Ranking()
+                    val flags = notification.flags
+                    (flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONLY_ALERT_ONCE)) == 0 &&
+                        currentRanking.getRanking(sbn.key, ranking) &&
+                        ranking.matchesInterruptionFilter() &&
+                        ranking.importance >= android.app.NotificationManager.IMPORTANCE_DEFAULT &&
+                        ranking.channel?.shouldVibrate() == true
+                }.getOrDefault(false)
             )
         }
 
@@ -1485,19 +1559,23 @@ class NotificationReceiverService : NotificationListenerService() {
             packageName = packageName,
             appName = appName,
             title = title ?: appName,
-            text = text ?: "",
+            text = details?.details ?: text.orEmpty(),
             iconBitmap = iconBitmap,
             contentIntent = notification.contentIntent,
             actions = if (isMessage) actions.sortedByDescending { it.isReply }.take(3) else actions.take(3),
             timestamp = sbn.postTime,
-            progress = progress,
-            maxProgress = maxProgress,
-            isIndeterminate = isIndeterminate || (isNavigation && maxProgress <= 0),
+            progress = details?.percentage ?: -1,
+            maxProgress = if (details?.percentage != null) 100 else 0,
+            isIndeterminate = hasProgress && details?.percentage == null,
             isOngoing = isOngoing,
             isNavigation = isNavigation,
             conversationId = if (!hasProgress && isMessage) {
                 notification.shortcutId?.takeIf { it.isNotBlank() }?.let { "${sbn.uid}:$packageName:$it" } ?: sbn.key
-            } else null
+            } else null,
+            liveActivityDetails = details,
+            popupDurationMs = if (hasProgress) null else com.droidisland.app.tools.resolveNotificationPopupDurationMs(
+                lightingCfg, packageName, com.droidisland.app.island.quicktools.IslandToolModes.state.value.discreet
+            )
         )
 
         if (hasProgress) {

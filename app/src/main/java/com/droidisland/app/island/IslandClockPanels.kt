@@ -107,6 +107,7 @@ internal fun IslandClockMenu(
         else -> R.string.island_clock_start
     })
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.island_clock_persistence_help), style = MaterialTheme.typography.bodySmall)
         OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text(stringResource(R.string.island_clock_stopwatch), style = MaterialTheme.typography.titleMedium)

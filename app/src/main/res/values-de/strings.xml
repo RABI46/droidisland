@@ -211,7 +211,7 @@
     <string name="droidbar_three_column_grid">3-Spalten-Raster</string>
     <string name="droidbar_use_most_used">Meistgenutzte Apps verwenden</string>
     <string name="droidbar_y_position">Y-Position</string>
-    <string name="dual_activity">Doppelte Aktivität auf minimierter Insel</string>
+    <string name="dual_activity">Bis zu 4 Aktivitäten auf der kompakten Insel</string>
     <string name="feedback_add_attachment">Anhang hinzufügen (Screenshot / Log)</string>
     <string name="feedback_attached_file">Angehängte Datei</string>
     <string name="feedback_description">Beschreibung *</string>
@@ -709,4 +709,13 @@
     <string name="home_plus_status">Shop-Vorschau. Käufe sind noch nicht verfügbar.</string>
     <string name="home_plus_close">Schließen</string>
     <string name="home_donate_unavailable">Kein Browser für GitHub Sponsors verfügbar.</string>
+    <string name="notifications_inherit_global">Globale Einstellung</string>
+    <string name="notifications_profile_seconds">%1$d s</string>
+    <string name="notifications_profile_vibration">Zusätzliche Vibration</string>
+    <string name="notifications_vibration_none">Keine</string>
+    <string name="notifications_vibration_short">Kurz</string>
+    <string name="notifications_vibration_double">Doppelt</string>
+    <string name="notifications_profile_vibration_note">Vibriert zusätzlich nur, wenn der Kanal und das System es erlauben. Die ursprüngliche App-Benachrichtigung bleibt unverändert.</string>
+    <string name="notifications_profile_preview">Animationsvorschau</string>
+    <string name="notifications_profile_duration_note">Gilt für Randbeleuchtung und Insel-Einblendung; automatisches Schließen bleibt optional.</string>
 </resources>

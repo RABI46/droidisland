@@ -11,5 +11,5 @@
     <string name="pomodoro_complete">Session terminée</string>
     <string name="pomodoro_progress">%1$s · %2$d/%3$d · %4$s</string>
     <string name="pomodoro_paused_label">En pause · %1$s</string>
-    <string name="pomodoro_help">Alterne concentration et pauses. Le minuteur suit le temps écoulé tant que DroidIsland fonctionne, même si tu quittes cet écran. Pas d’alarme en arrière-plan ; la session se réinitialise si Android ferme l’application.</string>
+    <string name="pomodoro_help">Alterne concentration et pauses. La session est restaurée après fermeture sur le même démarrage du téléphone ; après un redémarrage, elle est mise en pause au dernier point enregistré. Pas d’alarme en arrière-plan.</string>
 </resources>

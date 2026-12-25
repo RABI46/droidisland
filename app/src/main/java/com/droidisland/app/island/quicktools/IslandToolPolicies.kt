@@ -18,7 +18,8 @@ internal fun islandPauseRemaining(now: Long, deadline: Long): Long =
 internal fun displayIslandNotification(item: NotificationInfo?, discreet: Boolean, placeholder: String): NotificationInfo? =
     if (!discreet) item else item?.copy(
         title = placeholder, text = "", appName = "", packageName = "", iconBitmap = null,
-        contentIntent = null, actions = emptyList(), conversationId = null
+        contentIntent = null, actions = emptyList(), conversationId = null,
+        liveActivityDetails = null
     )
 
 internal fun displayIslandCall(call: ActiveCallState, discreet: Boolean, placeholder: String): ActiveCallState =

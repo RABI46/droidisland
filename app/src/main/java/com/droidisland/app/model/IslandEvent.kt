@@ -2,6 +2,7 @@ package com.droidisland.app.model
 
 import android.app.PendingIntent
 import android.graphics.Bitmap
+import com.droidisland.app.island.live.LiveActivityDetails
 
 data class MediaInfo(
     val packageName: String,
@@ -53,7 +54,9 @@ data class NotificationInfo(
     val isIndeterminate: Boolean = false,
     val isOngoing: Boolean = false,
     val isNavigation: Boolean = false,
-    val conversationId: String? = null
+    val conversationId: String? = null,
+    val liveActivityDetails: LiveActivityDetails? = null,
+    val popupDurationMs: Long? = null
 ) {
     val hasProgress: Boolean
         get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)

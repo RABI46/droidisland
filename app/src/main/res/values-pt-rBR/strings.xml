@@ -211,7 +211,7 @@
     <string name="droidbar_three_column_grid">Grade de 3 colunas</string>
     <string name="droidbar_use_most_used">Usar apps mais usados</string>
     <string name="droidbar_y_position">Posição Y</string>
-    <string name="dual_activity">Atividade dupla na ilha minimizada</string>
+    <string name="dual_activity">Até 4 atividades na ilha compacta</string>
     <string name="feedback_add_attachment">Adicionar anexo (captura / log)</string>
     <string name="feedback_attached_file">Arquivo anexado</string>
     <string name="feedback_description">Descrição *</string>
@@ -709,4 +709,13 @@
     <string name="home_plus_status">Prévia da loja. As compras ainda não estão disponíveis.</string>
     <string name="home_plus_close">Fechar</string>
     <string name="home_donate_unavailable">Nenhum navegador disponível para abrir o GitHub Sponsors.</string>
+    <string name="notifications_inherit_global">Configuração global</string>
+    <string name="notifications_profile_seconds">%1$d s</string>
+    <string name="notifications_profile_vibration">Vibração adicional</string>
+    <string name="notifications_vibration_none">Nenhuma</string>
+    <string name="notifications_vibration_short">Curta</string>
+    <string name="notifications_vibration_double">Dupla</string>
+    <string name="notifications_profile_vibration_note">Acrescenta vibração apenas se o canal e o sistema permitirem. Não altera a notificação original do aplicativo.</string>
+    <string name="notifications_profile_preview">Prévia da animação</string>
+    <string name="notifications_profile_duration_note">Aplica-se à iluminação das bordas e à exibição na ilha; o fechamento automático continua opcional.</string>
 </resources>

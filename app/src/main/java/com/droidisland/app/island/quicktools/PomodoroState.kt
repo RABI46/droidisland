@@ -1,5 +1,7 @@
 package com.droidisland.app.island.quicktools
 
+import com.droidisland.app.island.ClockCheckpoint
+
 internal data class PomodoroConfig(
     val focusMinutes: Int = 25,
     val breakMinutes: Int = 5,
@@ -19,6 +21,13 @@ internal data class PomodoroConfig(
 }
 
 internal enum class PomodoroPhase { FOCUS, BREAK, COMPLETE }
+
+internal data class PomodoroCheckpoint(
+    val phase: PomodoroPhase,
+    val round: Int,
+    val remainingMs: Long,
+    val running: Boolean
+)
 
 @ConsistentCopyVisibility
 internal data class PomodoroSession private constructor(
@@ -58,7 +67,28 @@ internal data class PomodoroSession private constructor(
         else current.copy(deadline = null, pausedMs = current.remaining(now))
     }
 
+    fun checkpoint(now: Long): PomodoroCheckpoint {
+        val current = at(now)
+        return PomodoroCheckpoint(current.phase, current.round, current.remaining(now), current.deadline != null)
+    }
+
     companion object {
+        fun restore(config: PomodoroConfig, snapshot: PomodoroCheckpoint, saved: ClockCheckpoint,
+                    now: ClockCheckpoint): PomodoroSession? {
+            if (snapshot.round !in 1..config.rounds) return null
+            if (snapshot.phase == PomodoroPhase.COMPLETE) {
+                if (snapshot.round != config.rounds || snapshot.remainingMs != 0L || snapshot.running) return null
+                return PomodoroSession(config, snapshot.phase, snapshot.round, null)
+            }
+            if (snapshot.phase == PomodoroPhase.BREAK && snapshot.round >= config.rounds) return null
+            if (snapshot.remainingMs !in 1L..config.duration(snapshot.phase)) return null
+            if (snapshot.running && saved.sameBootAs(now)) {
+                val end = saved.deadlineAfter(snapshot.remainingMs) ?: return null
+                return PomodoroSession(config, snapshot.phase, snapshot.round, end).at(now.elapsedMs)
+            }
+            return PomodoroSession(config, snapshot.phase, snapshot.round, null, snapshot.remainingMs)
+        }
+
         fun start(config: PomodoroConfig, now: Long) =
             PomodoroSession(config, PomodoroPhase.FOCUS, 1, now + config.duration(PomodoroPhase.FOCUS))
     }

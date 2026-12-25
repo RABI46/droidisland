@@ -1,5 +1,6 @@
 package com.droidisland.app.island.quicktools
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -10,23 +11,51 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
 import com.droidisland.app.island.formatClock
+import com.droidisland.app.island.ClockCheckpointStore
+import com.droidisland.app.island.ClockSnapshotCodec
+import com.droidisland.app.island.SavedPomodoro
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Process-local session, shared by the toolbox, app and overlay. No exact alarm or new permission. */
+/** Locally checkpointed session, shared by toolbox, app and overlay. No exact alarm or new permission. */
 internal object PomodoroTool {
     private val _session = MutableStateFlow<PomodoroSession?>(null)
     val session = _session.asStateFlow()
     private val _config = MutableStateFlow(PomodoroConfig())
     val config = _config.asStateFlow()
-    fun updateConfig(change: (PomodoroConfig) -> PomodoroConfig) {
-        if (_session.value == null) _config.update(change)
+    private var store: ClockCheckpointStore? = null
+
+    @Synchronized fun initialize(context: Context) {
+        if (store != null) return
+        val local = ClockCheckpointStore(context, "island_pomodoro_v1")
+        val now = local.now()
+        local.read()?.let(ClockSnapshotCodec::decodePomodoro)?.let { saved ->
+            _config.value = saved.config
+            _session.value = saved.session?.let { PomodoroSession.restore(saved.config, it, saved.checkpoint, now) }
+        }
+        store = local
+        persist()
     }
-    fun start() { _session.value = PomodoroSession.start(_config.value, SystemClock.elapsedRealtime()) }
-    fun toggle() { _session.update { it?.toggle(SystemClock.elapsedRealtime()) } }
-    fun reset() { _session.value = null }
+
+    private fun persist() {
+        val local = store ?: return
+        val now = local.now()
+        local.write(ClockSnapshotCodec.encodePomodoro(SavedPomodoro(
+            now, _config.value, _session.value?.checkpoint(now.elapsedMs)
+        )))
+    }
+
+    @Synchronized fun updateConfig(change: (PomodoroConfig) -> PomodoroConfig) {
+        if (_session.value == null) {
+            _config.update(change)
+            persist()
+        }
+    }
+    @Synchronized fun start() { _session.value = PomodoroSession.start(_config.value, SystemClock.elapsedRealtime()); persist() }
+    @Synchronized fun toggle() { _session.update { it?.toggle(SystemClock.elapsedRealtime()) }; persist() }
+    @Synchronized fun reset() { _session.value = null; persist() }
 }
 
 @Composable

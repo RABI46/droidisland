@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.island.IslandChargeTelemetry
 import kotlin.math.roundToInt
 
 /**
@@ -19,6 +20,7 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         if (action == Intent.ACTION_POWER_CONNECTED || action == "android.os.action.CHARGING") {
             val ctx = context ?: return
             val batteryIntent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            IslandChargeTelemetry.observe(ctx, batteryIntent)
             val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
             val pct = if (level >= 0 && scale > 0) {
@@ -30,6 +32,7 @@ class PowerConnectionReceiver : BroadcastReceiver() {
             IslandStateManager.triggerChargingEvent(pct, wattage)
             IslandStateManager.updatePersistentCharging(true, pct, wattage)
         } else if (action == Intent.ACTION_POWER_DISCONNECTED) {
+            IslandChargeTelemetry.disconnect()
             IslandStateManager.updatePersistentCharging(false, 0, null)
         }
     }

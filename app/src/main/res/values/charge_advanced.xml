@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="charge_advanced_full">Battery full</string>
+    <string name="charge_advanced_charging">Charging</string>
+    <string name="charge_advanced_paused">Plugged in · not charging</string>
+    <string name="charge_advanced_waiting">Waiting for battery data</string>
+    <string name="charge_advanced_temperature">%1$.1f °C</string>
+    <string name="charge_advanced_temp_unknown">Temperature unavailable</string>
+    <string name="charge_advanced_power">%1$.1f W at battery</string>
+    <string name="charge_advanced_eta_system">About %1$d min to full (Android)</string>
+    <string name="charge_advanced_eta_observed">About %1$d min (observed rate)</string>
+    <string name="charge_advanced_eta_unknown">Charge time not yet known</string>
+    <string name="charge_advanced_history_summary">%1$d%% → %2$d%% · %3$d min observed</string>
+    <string name="charge_advanced_history_wait">Recording history · %1$d min</string>
+    <string name="charge_advanced_history_empty">No observed session yet</string>
+</resources>

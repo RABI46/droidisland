@@ -1,5 +1,6 @@
 package com.droidisland.app.island.quicktools
 
+import com.droidisland.app.island.live.LiveActivityDetails
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.NotificationAction
 import com.droidisland.app.model.NotificationInfo
@@ -24,7 +25,9 @@ class IslandToolPoliciesTest {
     private val personal = NotificationInfo(
         key = "alpha", packageName = "example", appName = "Private App", title = "Camille",
         text = "Private message", actions = listOf(NotificationAction("Reply as Camille", null, "key")),
-        conversationId = "camille"
+        conversationId = "camille",
+        liveActivityDetails = LiveActivityDetails.parse("com.dhl.exp", "status", false, false,
+            -1, 0, false, "Votre colis", "Colis en transit", "", "", "")
     )
 
     @Test fun discreetNotificationDropsPreviewsAndReplyActions() {
@@ -36,6 +39,8 @@ class IslandToolPoliciesTest {
         assertTrue(safe.actions.isEmpty())
         assertNull(safe.iconBitmap)
         assertNull(safe.conversationId)
+        assertNotNull(personal.liveActivityDetails)
+        assertNull(safe.liveActivityDetails)
     }
 
     @Test fun normalModeLeavesOriginalDataIntact() {

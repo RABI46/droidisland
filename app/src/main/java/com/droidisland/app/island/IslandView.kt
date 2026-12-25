@@ -80,6 +80,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -858,6 +862,7 @@ fun IslandOverlayRoot(
     val installationPreview by IslandStateManager.installationPreview.collectAsState()
     val conversations by IslandStateManager.conversations.collectAsState()
     val progressNotification by IslandStateManager.activeProgress.collectAsState()
+    val progressActivities by IslandStateManager.activeProgressActivities.collectAsState()
     val recording by IslandStateManager.screenRecordingState.collectAsState()
     val observedCall by IslandStateManager.activeCallState.collectAsState()
     val activeCall = displayIslandCall(observedCall, toolModes.discreet, stringResource(R.string.quick_tools_private_call))
@@ -1031,9 +1036,32 @@ fun IslandOverlayRoot(
         }
     }
 
+    val multiEntries = orderedActivePriorities.distinct().sortedBy {
+        when {
+            it == IslandPriority.CALL -> 0
+            isPopIn && it == IslandPriority.POP_NOTIFICATION -> 1
+            else -> 2
+        }
+    }
+        .flatMap { priority ->
+            if (priority == IslandPriority.PROGRESS) {
+                val visibleProgress = progressActivities.mapNotNull { item ->
+                    displayIslandNotification(item, toolModes.discreet, privateLabel)
+                }.ifEmpty { listOfNotNull(currentProgress) }
+                visibleProgress.distinctBy { it.key }.map { item ->
+                    MultiActivityEntry("progress:${item.key}", priority, item)
+                }
+            } else listOf(MultiActivityEntry(priority.name, priority,
+                if (priority == IslandPriority.POP_NOTIFICATION) currentNotif else null))
+        }
+    val multiMode = (multiEntries.size >= 3 || multiEntries.count { it.priority == IslandPriority.PROGRESS } >= 2) &&
+        !isCharging && !isUnlock && !isBluetooth &&
+        !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation
+    val multiCompact = multiMode && settings.showDualActivityInCompact
+    var selectedMultiId by remember { mutableStateOf<String?>(null) }
+
     val activeCount = orderedActivePriorities.size
     val isDual = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation && activeCount >= 2
-    val isTriple = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation && activeCount >= 3
     val isCompactDual = isDual && settings.showDualActivityInCompact
     val speed = settings.animationSpeed.coerceIn(0.5f, 2.0f)
     val speedSq = speed * speed
@@ -1088,12 +1116,6 @@ fun IslandOverlayRoot(
         }
     }
 
-    val tertiaryPriority: IslandPriority? = when {
-        !isTriple -> null
-        orderedActivePriorities.size >= 3 -> orderedActivePriorities.firstOrNull { it != primaryPriority && it != secondaryPriority }
-        else -> null
-    }
-
     // Dynamic non-customizable outline colors (around 15% opacity):
     val greenCallOutline = Color(0xFF30D158).copy(alpha = 0.15f)
     val redRecordingOutline = Color(0xFFFF3B30).copy(alpha = 0.15f)
@@ -1125,17 +1147,6 @@ fun IslandOverlayRoot(
         compactSecondaryPriority == IslandPriority.CHARGING -> defaultTaskOutline
         else -> defaultTaskOutline
     }
-
-    // Card 3 (Tertiary Expanded Island):
-    val tertiaryOutlineColor = when {
-        tertiaryPriority == IslandPriority.CALL -> greenCallOutline
-        tertiaryPriority == IslandPriority.SCREEN_RECORDING -> redRecordingOutline
-        tertiaryPriority == IslandPriority.MEDIA -> mediaOutline
-        tertiaryPriority == IslandPriority.FLASHLIGHT -> flashlightOutline
-        else -> defaultTaskOutline
-    }
-
-
 
     // Animation Specs (dynamically scaled by settings.animationSpeed):
     val sizeAnimSpecDp = when {
@@ -1464,8 +1475,14 @@ fun IslandOverlayRoot(
     val teardropEarRadius = if (settings.isTeardropCutout) 11.dp else 0.dp
     var mainPillRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var auxBubbleRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    LaunchedEffect(isCompactDual) {
-        if (!isCompactDual && auxBubbleRect != null) {
+    LaunchedEffect(multiCompact) {
+        if (multiCompact) {
+            mainPillRect = null
+            auxBubbleRect = null
+        }
+    }
+    LaunchedEffect(isCompactDual, multiCompact) {
+        if (!multiCompact && !isCompactDual && auxBubbleRect != null) {
             auxBubbleRect = null
             onCompactRectsChange(listOfNotNull(mainPillRect))
         }
@@ -1634,10 +1651,11 @@ fun IslandOverlayRoot(
     val mediaExtraLyricsHeight = if (hasAvailableLyrics) (24.dp * settings.expandedScale) else 0.dp
     val expandedDuoHeight = (194.dp * settings.expandedScale).coerceAtLeast(150.dp)
     val expandedCard1FullHeight = when {
+        primaryPriority == IslandPriority.CHARGING -> (160.dp * settings.expandedScale).coerceAtLeast(154.dp)
         primaryPriority == IslandPriority.TIMER && showClockDuo -> expandedDuoHeight
         primaryPriority == IslandPriority.TIMER && localClock == ClockTarget.STOPWATCH -> (156.dp * settings.expandedScale).coerceAtLeast(120.dp)
         primaryPriority == IslandPriority.SCREEN_RECORDING || primaryPriority == IslandPriority.TIMER || primaryPriority == IslandPriority.CALL || primaryPriority == IslandPriority.FPS || primaryPriority == IslandPriority.RAM || primaryPriority == IslandPriority.WEATHER || primaryPriority == IslandPriority.NETWORK_SPEED || primaryPriority == IslandPriority.CHARGING || primaryPriority == IslandPriority.ALARM -> (78.dp * settings.expandedScale).coerceAtLeast(68.dp)
-        primaryPriority == IslandPriority.PROGRESS -> (84.dp * settings.expandedScale).coerceAtLeast(74.dp)
+        primaryPriority == IslandPriority.PROGRESS -> (146.dp * settings.expandedScale).coerceAtLeast(140.dp)
         primaryPriority == IslandPriority.POP_NOTIFICATION -> (notifBaseHeight * settings.expandedScale).coerceAtLeast(136.dp)
         primaryPriority == IslandPriority.FLASHLIGHT -> (98.dp * settings.expandedScale).coerceAtLeast(84.dp)
         primaryPriority == IslandPriority.MEDIA -> ((195.dp * settings.expandedScale) + mediaExtraLyricsHeight).coerceAtLeast(155.dp)
@@ -1651,6 +1669,7 @@ fun IslandOverlayRoot(
     }
 
     fun getExpandedHeightForPriority(priority: IslandPriority?): Dp {
+        if (priority == IslandPriority.CHARGING) return (160.dp * settings.expandedScale).coerceAtLeast(154.dp)
         if (priority == IslandPriority.TIMER && showClockDuo) return expandedDuoHeight
         if (priority == IslandPriority.TIMER && localClock == ClockTarget.STOPWATCH) {
             return (156.dp * settings.expandedScale).coerceAtLeast(120.dp)
@@ -1665,7 +1684,7 @@ fun IslandOverlayRoot(
             IslandPriority.NETWORK_SPEED,
             IslandPriority.CHARGING,
             IslandPriority.ALARM -> 78.dp
-            IslandPriority.PROGRESS -> 84.dp
+            IslandPriority.PROGRESS -> 146.dp
             IslandPriority.POP_NOTIFICATION -> notifBaseHeight
             IslandPriority.FLASHLIGHT -> 98.dp
             IslandPriority.MEDIA -> if (hasAvailableLyrics) 202.dp else 180.dp
@@ -1681,7 +1700,7 @@ fun IslandOverlayRoot(
             IslandPriority.NETWORK_SPEED,
             IslandPriority.CHARGING,
             IslandPriority.ALARM -> 68.dp
-            IslandPriority.PROGRESS -> 74.dp
+            IslandPriority.PROGRESS -> 140.dp
             IslandPriority.POP_NOTIFICATION -> 136.dp
             IslandPriority.FLASHLIGHT -> 84.dp
             else -> 150.dp
@@ -1760,17 +1779,12 @@ fun IslandOverlayRoot(
     val cardSpacing = 10.dp
 
     val showSecondaryCard = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && isDual && secondaryPriority != null
-    val showTertiaryCard = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && isTriple && tertiaryPriority != null
     val fullCard2Height = if (showSecondaryCard) getExpandedHeightForPriority(secondaryPriority) else 0.dp
-    val fullCard3Height = if (showTertiaryCard) getExpandedHeightForPriority(tertiaryPriority) else 0.dp
     val expandedCard2Y = expandedCard1Y + expandedCard1FullHeight + cardSpacing
-    val expandedCard3Y = expandedCard2Y + fullCard2Height + cardSpacing
 
-    // Card 2 & Card 3 independently emerge from the island pill: Y position moves first, then sizing blooms open!
+    // Card 2 independently emerges from the island pill: Y position moves first, then sizing blooms open!
     var card2PosExpanded by remember { mutableStateOf(false) }
     var card2SizeExpanded by remember { mutableStateOf(false) }
-    var card3PosExpanded by remember { mutableStateOf(false) }
-    var card3SizeExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(isExpanded) {
         if (isExpanded) {
             launch {
@@ -1783,17 +1797,9 @@ fun IslandOverlayRoot(
                 kotlinx.coroutines.delay((50L / speed).toLong().coerceIn(20L, 85L))
                 card2SizeExpanded = true
             }
-            launch {
-                kotlinx.coroutines.delay((32L / speed).toLong().coerceAtLeast(16L))
-                card3PosExpanded = true
-                kotlinx.coroutines.delay((52L / speed).toLong().coerceIn(20L, 85L))
-                card3SizeExpanded = true
-            }
         } else {
             card1SizeExpanded = false
-            card3SizeExpanded = false
             card2SizeExpanded = false
-            card3PosExpanded = false
             card2PosExpanded = false
         }
     }
@@ -1809,18 +1815,6 @@ fun IslandOverlayRoot(
     val targetCard2CornerRadius = if (card2SizeExpanded && showSecondaryCard) 28.dp else settings.cornerRadiusDp.dp
     val targetCard2Alpha = if (card2PosExpanded && showSecondaryCard) 1f else 0f
     val targetCard2ContentAlpha = if (card2SizeExpanded && showSecondaryCard) 1f else 0f
-
-    val targetCard3X = if (card3PosExpanded && showTertiaryCard) 0.dp else expandedOriginX
-    val targetCard3Y = if (card3PosExpanded && showTertiaryCard) expandedCard3Y else expandedOriginY
-    val targetCard3Width = when {
-        card3SizeExpanded && showTertiaryCard -> expandedCardFullWidth
-        card3PosExpanded && showTertiaryCard -> (settings.heightDp * 1.25f).dp
-        else -> 0.dp
-    }
-    val targetCard3Height = if (card3SizeExpanded && showTertiaryCard) fullCard3Height else settings.heightDp.dp
-    val targetCard3CornerRadius = if (card3SizeExpanded && showTertiaryCard) 28.dp else settings.cornerRadiusDp.dp
-    val targetCard3Alpha = if (card3PosExpanded && showTertiaryCard) 1f else 0f
-    val targetCard3ContentAlpha = if (card3SizeExpanded && showTertiaryCard) 1f else 0f
 
     val targetDualMainShiftX = if (!isCharging && !isUnlock && !isBluetooth && !isRingerMode && isCompactDual && !isExpanded && !isSideCutout && !isSwapMerging) {
         -dualMainShiftLeft
@@ -1917,13 +1911,6 @@ fun IslandOverlayRoot(
     val animatedCard2CornerRadius by animateDpAsState(targetValue = targetCard2CornerRadius, animationSpec = sizeAnimSpecDp, label = "card2CornerRadius")
     val animatedCard2Alpha by animateFloatAsState(targetValue = targetCard2Alpha, animationSpec = sizeAnimSpecFloat, label = "card2Alpha")
     val animatedCard2ContentAlpha by animateFloatAsState(targetValue = targetCard2ContentAlpha, animationSpec = sizeAnimSpecFloat, label = "card2ContentAlpha")
-    val animatedCard3X by animateDpAsState(targetValue = targetCard3X, animationSpec = positionAnimSpecDp, label = "card3X")
-    val animatedCard3Y by animateDpAsState(targetValue = targetCard3Y, animationSpec = positionAnimSpecDp, label = "card3Y")
-    val animatedCard3Width by animateDpAsState(targetValue = targetCard3Width, animationSpec = sizeAnimSpecDp, label = "card3Width")
-    val animatedCard3Height by animateDpAsState(targetValue = targetCard3Height, animationSpec = sizeAnimSpecDp, label = "card3Height")
-    val animatedCard3CornerRadius by animateDpAsState(targetValue = targetCard3CornerRadius, animationSpec = sizeAnimSpecDp, label = "card3CornerRadius")
-    val animatedCard3Alpha by animateFloatAsState(targetValue = targetCard3Alpha, animationSpec = sizeAnimSpecFloat, label = "card3Alpha")
-    val animatedCard3ContentAlpha by animateFloatAsState(targetValue = targetCard3ContentAlpha, animationSpec = sizeAnimSpecFloat, label = "card3ContentAlpha")
     val animatedBubbleOffsetX by animateDpAsState(targetValue = targetBubbleOffsetX, animationSpec = bubbleOffsetAnimSpec, label = "bubbleOffsetX")
     val animatedHorizontalOffset by animateDpAsState(targetValue = targetHorizontalOffset, animationSpec = positionAnimSpecDp, label = "horizontalOffset")
     val animatedTopOffset by animateDpAsState(targetValue = targetTopOffset, animationSpec = positionAnimSpecDp, label = "topOffset")
@@ -1932,7 +1919,6 @@ fun IslandOverlayRoot(
 
     var card1OffsetX by remember { mutableFloatStateOf(0f) }
     var card2OffsetX by remember { mutableFloatStateOf(0f) }
-    var card3OffsetX by remember { mutableFloatStateOf(0f) }
 
     val animatedCard1OffsetX by animateFloatAsState(
         targetValue = card1OffsetX,
@@ -1944,17 +1930,10 @@ fun IslandOverlayRoot(
         animationSpec = spring(dampingRatio = 0.76f, stiffness = 420f * speedSq),
         label = "card2OffsetX"
     )
-    val animatedCard3OffsetX by animateFloatAsState(
-        targetValue = card3OffsetX,
-        animationSpec = spring(dampingRatio = 0.76f, stiffness = 420f * speedSq),
-        label = "card3OffsetX"
-    )
-
     LaunchedEffect(isExpanded) {
         if (!isExpanded) {
             card1OffsetX = 0f
             card2OffsetX = 0f
-            card3OffsetX = 0f
         }
     }
 
@@ -2068,8 +2047,95 @@ fun IslandOverlayRoot(
             )
         }
 
-        // Expanded Cards Container: Card 1, Card 2, and Card 3 each independently emerge from the island pill!
-        if (expandProgress > 0.001f || isExpanded || animatedCard2Alpha > 0.01f || animatedCard3Alpha > 0.01f) {
+        // All active cards remain reachable when more than two activities are active.
+        if (isExpanded && multiMode) {
+            val scrollState = rememberLazyListState()
+            LaunchedEffect(selectedMultiId, multiEntries.map { it.id }) {
+                selectedMultiId?.let { id ->
+                    val index = multiEntries.indexOfFirst { it.id == id }
+                    if (index >= 0) scrollState.scrollToItem(index + 1)
+                    selectedMultiId = null
+                }
+            }
+            val quickToolStatus = rememberQuickToolActivityStatus()
+            val activeTools = QuickTool.entries.mapNotNull { tool ->
+                quickToolActivityLabel(tool, quickToolStatus)?.let { tool to it }
+            }
+            LazyColumn(
+                state = scrollState,
+                modifier = Modifier.offset(y = expandedCard1Y)
+                    .width(expandedCardFullWidth)
+                    .heightIn(max = (fullScreenHeightDp - expandedCard1Y - 24.dp).coerceAtLeast(96.dp))
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item(key = "header") {
+                    Text(
+                        stringResource(R.string.multi_activity_count, multiEntries.size),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black).padding(horizontal = 16.dp, vertical = 10.dp),
+                        color = Color.White, style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                items(multiEntries, key = { it.id }) { entry ->
+                    Box(
+                        Modifier.fillMaxWidth().height(getExpandedHeightForPriority(entry.priority))
+                            .clip(RoundedCornerShape(28.dp)).background(Color.Black)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ExpandedCardContent(
+                            priority = entry.priority,
+                            media = currentMedia,
+                            notification = entry.notification,
+                            recording = recording,
+                            activeCall = activeCall,
+                            activeTimer = activeTimer,
+                            localClock = localClock.takeIf { allowInOrientation },
+                            showClockDuo = showClockDuo,
+                            flashlightLevel = flashlightLevel,
+                            maxFlashlightLevel = maxFlashlightLevel,
+                            fpsInfo = fpsInfo,
+                            ramInfo = ramInfo,
+                            weatherInfo = weatherInfo,
+                            networkSpeedInfo = networkSpeedInfo,
+                            alarmInfo = alarmInfo,
+                            charging = charging,
+                            scale = settings.expandedScale,
+                            spinningAlbumArt = settings.spinningAlbumArt,
+                            wavyProgressBar = settings.wavyProgressBar,
+                            showMediaLyrics = settings.showMediaLyrics,
+                            notificationMaxLines = settings.notificationMaxLines,
+                            designLanguage = settings.designLanguage,
+                            mediaControlAlignment = settings.mediaControlAlignment,
+                            mediaLayersOrder = settings.mediaLayersOrder,
+                            mediaControlsScale = settings.mediaControlsScale,
+                            mediaLyricsScale = settings.mediaLyricsScale,
+                            onCollapse = { triggerHaptic(); IslandStateManager.collapse() }
+                        )
+                    }
+                }
+                if (!isKeyboardFocused) {
+                    item(key = "quick-tools") {
+                        BouncyFilledTonalButton(onClick = {
+                            triggerHaptic()
+                            if (QuickToolsActivity.open(context)) IslandStateManager.collapse()
+                        }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.quick_tools_title))
+                                activeTools.forEach { (tool, label) ->
+                                    Text(stringResource(R.string.quick_tools_activity_line, stringResource(tool.title), label),
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Keep the original animation and controls for one or two activities.
+        if (!multiMode && (expandProgress > 0.001f || isExpanded || animatedCard2Alpha > 0.01f)) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
@@ -2094,19 +2160,8 @@ fun IslandOverlayRoot(
                     },
                     label = "card2BlurFraction"
                 )
-                val card3BlurTarget = if (card3SizeExpanded && animatedCard3ContentAlpha > 0.25f) 0f else 1f
-                val card3BlurFraction by animateFloatAsState(
-                    targetValue = card3BlurTarget,
-                    animationSpec = if (card3BlurTarget == 0f) {
-                        tween(durationMillis = (145 / speed).roundToInt(), easing = FastOutSlowInEasing)
-                    } else {
-                        tween(durationMillis = (140 / speed).roundToInt(), easing = FastOutSlowInEasing)
-                    },
-                    label = "card3BlurFraction"
-                )
                 val card1Liquid = rememberLiquidCardTouchState(settings.liquidTouchEffect && isExpanded)
                 val card2Liquid = rememberLiquidCardTouchState(settings.liquidTouchEffect && isExpanded)
-                val card3Liquid = rememberLiquidCardTouchState(settings.liquidTouchEffect && isExpanded)
                 val swipeUpToCollapseModifier = if (isExpanded) {
                     Modifier.pointerInput(Unit) {
                         detectVerticalDragGestures { _, dragAmount ->
@@ -2117,230 +2172,6 @@ fun IslandOverlayRoot(
                         }
                     }
                 } else Modifier
-
-                // Card 3: Tertiary Action Card (rendered behind Card 2 and Card 1 so it emerges cleanly from the island pill)
-                if (animatedCard3Width > 1.dp && animatedCard3Height > 1.dp && animatedCard3Alpha > 0.01f) {
-                    Box(
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    x = animatedCard3X.roundToPx() + animatedCard3OffsetX.roundToInt(),
-                                    y = animatedCard3Y.roundToPx()
-                                )
-                            }
-                            .width(animatedCard3Width.coerceAtLeast(0.dp))
-                            .height(animatedCard3Height.coerceAtLeast(0.dp))
-                            .graphicsLayer {
-                                alpha = animatedCard3Alpha
-                                scaleX = card3Liquid.scale
-                                scaleY = card3Liquid.scale
-                            }
-                            .then(swipeUpToCollapseModifier)
-                            .then(card3Liquid.modifier)
-                            .clip(RoundedCornerShape(animatedCard3CornerRadius))
-                            .then(
-                                if (settings.glassEnabled) {
-                                    val bottomClearAlpha = (settings.glassOpacity / 100f).coerceIn(0f, 1f)
-                                    Modifier.background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.Black,
-                                                Color.Black.copy(alpha = bottomClearAlpha)
-                                            )
-                                        )
-                                    )
-                                } else if (settings.designLanguage == DesignLanguage.MATERIAL3) {
-                                    val m3CardBg = lerp(
-                                        Color.Black,
-                                        lerp(Color(0xFF070709), MaterialTheme.colorScheme.primary, 0.06f),
-                                        animatedCard3ContentAlpha.coerceIn(0f, 1f)
-                                    )
-                                    Modifier.background(m3CardBg)
-                                } else {
-                                    Modifier.background(Color.Black)
-                                }
-                            )
-                            .then(
-                                if (settings.showOutline && settings.designLanguage != DesignLanguage.MATERIAL3 && animatedCard3Width > 8.dp) {
-                                    Modifier.border(
-                                        width = settings.outlineThicknessDp.dp,
-                                        color = tertiaryOutlineColor,
-                                        shape = RoundedCornerShape(animatedCard3CornerRadius)
-                                    )
-                                } else Modifier
-                            )
-                            .then(
-                                if (isExpanded && tertiaryPriority != null) {
-                                    Modifier.pointerInput(tertiaryPriority) {
-                                        detectHorizontalDragGestures(
-                                            onDragEnd = {
-                                                val threshold = 160f
-                                                when (tertiaryPriority) {
-                                                    IslandPriority.MEDIA -> {
-                                                        if (abs(card3OffsetX) > threshold) {
-                                                            triggerHaptic()
-                                                            IslandStateManager.dismissMedia()
-                                                        }
-                                                    }
-                                                    IslandPriority.POP_NOTIFICATION -> {
-                                                        if (abs(card3OffsetX) > threshold) {
-                                                            triggerHaptic()
-                                                            IslandStateManager.dismissCurrentNotification()
-                                                        }
-                                                    }
-                                                    IslandPriority.PROGRESS -> {
-                                                        if (abs(card3OffsetX) > threshold) {
-                                                            triggerHaptic()
-                                                            IslandStateManager.dismissProgress()
-                                                        }
-                                                    }
-                                                    else -> Unit
-                                                }
-                                                card3OffsetX = 0f
-                                            },
-                                            onDragCancel = {
-                                                card3OffsetX = 0f
-                                            },
-                                            onHorizontalDrag = { _, dragAmount ->
-                                                when (tertiaryPriority) {
-                                                    IslandPriority.FLASHLIGHT -> Unit
-                                                    IslandPriority.CALL,
-                                                    IslandPriority.SCREEN_RECORDING,
-                                                    IslandPriority.FPS,
-                                                    IslandPriority.RAM,
-            IslandPriority.RAM,
-                                                    IslandPriority.WEATHER,
-                                                    IslandPriority.NETWORK_SPEED -> {
-                                                        card3OffsetX += dragAmount * 0.18f
-                                                    }
-                                                    else -> {
-                                                        card3OffsetX += dragAmount
-                                                    }
-                                                }
-                                            }
-                                        )
-                                    }
-                                } else Modifier
-                            )
-                    ) {
-                        if (isExpanded) {
-                            if (tertiaryPriority == IslandPriority.MEDIA && settings.fullCoverAlbumArtBackground && mediaArt != null) {
-                                FullCoverAlbumArtCardBackground(
-                                    bitmap = mediaArt,
-                                    alphaProgress = animatedCard3ContentAlpha,
-                                    cornerRadius = animatedCard3CornerRadius
-                                )
-                            } else if (tertiaryPriority == IslandPriority.MEDIA && settings.blurredAlbumArtBackground && mediaArt != null) {
-                                BlurredAlbumArtCardBackground(
-                                    bitmap = blurredMediaArt ?: mediaArt,
-                                    alphaProgress = animatedCard3ContentAlpha,
-                                    cornerRadius = animatedCard3CornerRadius,
-                                    equalizerMotionEnabled = settings.mediaBlurEqualizer,
-                                    isPlaying = currentMedia?.isPlaying == true
-                                )
-                            } else {
-                                tertiaryPriority?.let { tPriority ->
-                                    ExpandedCardAmbientGlow(
-                                        priority = tPriority,
-                                        mediaAccentColor = mediaAccentColor,
-                                        alphaProgress = animatedCard3ContentAlpha,
-                                        designLanguage = settings.designLanguage,
-                                        flashlightBrightnessFraction = (flashlightLevel.toFloat() / maxFlashlightLevel.coerceAtLeast(1)).coerceIn(0.2f, 1f)
-                                    )
-                                }
-                            }
-
-                            if (tertiaryPriority == IslandPriority.MEDIA && settings.mediaWaveAnimation) {
-                                MediaBottomWaveOverlay(
-                                    accentColor = if (mediaAccentColor != Color.Transparent) mediaAccentColor else Color(0xFF64D2FF),
-                                    isPlaying = currentMedia?.isPlaying == true,
-                                    alphaMultiplier = animatedCard3ContentAlpha,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        }
-
-                        if (animatedCard3ContentAlpha > 0.12f && tertiaryPriority != null) {
-                            val isCompactRowCard3 = tertiaryPriority == IslandPriority.FLASHLIGHT ||
-                                    tertiaryPriority == IslandPriority.SCREEN_RECORDING ||
-                                    tertiaryPriority == IslandPriority.TIMER ||
-                                    tertiaryPriority == IslandPriority.CALL ||
-                                    tertiaryPriority == IslandPriority.PROGRESS ||
-                                    tertiaryPriority == IslandPriority.FPS ||
-                                    tertiaryPriority == IslandPriority.RAM ||
-                                    tertiaryPriority == IslandPriority.WEATHER ||
-                                    tertiaryPriority == IslandPriority.NETWORK_SPEED ||
-                                    tertiaryPriority == IslandPriority.CHARGING
-                            val card3BlurDp = (card3BlurFraction * 15f).dp
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(
-                                        horizontal = ((if (tertiaryPriority == IslandPriority.FLASHLIGHT) 16.dp else 20.dp) * settings.expandedScale).coerceIn(14.dp, 24.dp),
-                                        vertical = ((if (isCompactRowCard3) 12.dp else if (tertiaryPriority == IslandPriority.POP_NOTIFICATION) 16.dp else 20.dp) * settings.expandedScale).coerceIn(10.dp, 22.dp)
-                                    )
-                                    .then(
-                                        if (card3BlurDp > 0.2.dp) {
-                                            Modifier.blur(radius = card3BlurDp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .graphicsLayer {
-                                        alpha = animatedCard3ContentAlpha
-                                        scaleX = 0.94f + (0.06f * animatedCard3ContentAlpha)
-                                        scaleY = 0.94f + (0.06f * animatedCard3ContentAlpha)
-                                    }
-                            ) {
-                                ExpandedCardContent(
-                                    priority = tertiaryPriority,
-                                    media = currentMedia,
-                                    notification = if (tertiaryPriority == IslandPriority.PROGRESS) currentProgress else currentNotif,
-                                    recording = recording,
-                                    activeCall = activeCall,
-                                    activeTimer = activeTimer,
-                                    localClock = localClock.takeIf { allowInOrientation },
-                                    showClockDuo = showClockDuo,
-                                    flashlightLevel = flashlightLevel,
-                                    maxFlashlightLevel = maxFlashlightLevel,
-                                    fpsInfo = fpsInfo,
-                                    ramInfo = ramInfo,
-                                    weatherInfo = weatherInfo,
-                                    networkSpeedInfo = networkSpeedInfo,
-                                    alarmInfo = alarmInfo,
-                                    scale = settings.expandedScale,
-                                    spinningAlbumArt = settings.spinningAlbumArt,
-                                    wavyProgressBar = settings.wavyProgressBar,
-                                    showMediaLyrics = settings.showMediaLyrics,
-                                    notificationMaxLines = settings.notificationMaxLines,
-                                    charging = charging,
-                                    designLanguage = settings.designLanguage,
-                                    mediaControlAlignment = settings.mediaControlAlignment,
-                                    mediaLayersOrder = settings.mediaLayersOrder,
-                                    mediaControlsScale = settings.mediaControlsScale,
-                                    mediaLyricsScale = settings.mediaLyricsScale,
-                                    onCollapse = {
-                                        triggerHaptic()
-                                        IslandStateManager.collapse()
-                                    }
-                                )
-                            }
-                        }
-                        LiquidTouchGlowOverlay(touchState = card3Liquid)
-                        GlassEdgeHighlight(
-                            glassEnabled = settings.isGlass,
-                            glassOpacity = settings.glassOpacity,
-                            cornerRadius = animatedCard3CornerRadius,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                        )
-                        GlassEdgeHighlight(
-                            glassEnabled = settings.isGlass,
-                            glassOpacity = settings.glassOpacity,
-                            cornerRadius = animatedCard3CornerRadius,
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                        )
-                    }
-                }
 
                 // Card 2: Secondary Action Card (independently emerges from the island pill to its Y location, then blooms open!)
                 if (animatedCard2Width > 1.dp && animatedCard2Height > 1.dp && animatedCard2Alpha > 0.01f) {
@@ -2885,7 +2716,46 @@ fun IslandOverlayRoot(
         } else {
             settings.heightDp.dp
         }
-        Box(
+        if (multiCompact && !isExpanded && expandProgress <= 0.05f) {
+            MultiCompactPanel(
+                entries = multiEntries,
+                anchor = compactContainerOffsetX,
+                top = compactContainerOffsetY,
+                height = compactPillHeight,
+                cutoutSide = when {
+                    settings.isLeftCutout -> -1
+                    settings.isRightCutout -> 1
+                    else -> 0
+                },
+                pinnedCount = multiEntries.takeWhile {
+                    it.priority == IslandPriority.CALL || (isPopIn && it.priority == IslandPriority.POP_NOTIFICATION)
+                }.size,
+                onBounds = onCompactRectsChange,
+                onOpen = { entry ->
+                    triggerHaptic()
+                    selectedMultiId = entry.id
+                    IslandStateManager.expand(entry.priority)
+                },
+                onLongOpen = { entry ->
+                    triggerHaptic()
+                    openAppForPriority(
+                        context = context, priority = entry.priority, media = currentMedia,
+                        notification = entry.notification ?: currentNotif,
+                        progress = if (entry.priority == IslandPriority.PROGRESS) entry.notification else currentProgress,
+                        activeCall = activeCall, useLocalClock = localClock != null,
+                        onDismissNotification = { IslandStateManager.dismissCurrentNotification() }
+                    )
+                }
+            ) { entry ->
+                AuxiliaryBubbleContent(
+                    priority = entry.priority, media = currentMedia, notification = entry.notification,
+                    recording = recording, fpsInfo = fpsInfo, ramInfo = ramInfo,
+                    weatherInfo = weatherInfo, networkSpeedInfo = networkSpeedInfo,
+                    alarmInfo = alarmInfo, spinningAlbumArt = settings.spinningAlbumArt,
+                    charging = charging, designLanguage = settings.designLanguage
+                )
+            }
+        } else Box(
             modifier = Modifier
                 .offset {
                     IntOffset(
@@ -3302,7 +3172,7 @@ fun IslandOverlayRoot(
                                     horizontalArrangement = Arrangement.End
                                 ) {
                                     Text(
-                                        text = "${charging?.percentage ?: 100}%",
+                                        text = IslandChargeTelemetry.state.collectAsState().value?.percent?.let { "$it%" } ?: "—",
                                         color = chargingAccent,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -3373,7 +3243,7 @@ fun IslandOverlayRoot(
                                         horizontalArrangement = Arrangement.End
                                     ) {
                                         Text(
-                                            text = "${charging?.percentage ?: 100}%",
+                                            text = IslandChargeTelemetry.state.collectAsState().value?.percent?.let { "$it%" } ?: "—",
                                             color = chargingAccent,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -3686,7 +3556,7 @@ fun IslandOverlayRoot(
         }
         }
         }
-        if (isExpanded && !isKeyboardFocused) {
+        if (isExpanded && !isKeyboardFocused && !multiMode) {
             val quickToolStatus = rememberQuickToolActivityStatus()
             val activeTools = QuickTool.entries.mapNotNull { tool ->
                 quickToolActivityLabel(tool, quickToolStatus)?.let { tool to it }
@@ -4230,7 +4100,7 @@ fun AuxiliaryBubbleContent(
         IslandPriority.CHARGING -> {
             val mintChargingGreen = Color(0xFF7CE8A0)
             Text(
-                text = "${charging?.percentage ?: 100}%",
+                text = IslandChargeTelemetry.state.collectAsState().value?.percent?.let { "$it%" } ?: "—",
                 color = if (isM3) m3Primary else mintChargingGreen,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -4643,7 +4513,7 @@ internal fun CompactContent(
                     horizontalArrangement = Arrangement.End
                 ) {
                     Text(
-                        text = "${charging?.percentage ?: 100}%",
+                        text = IslandChargeTelemetry.state.collectAsState().value?.percent?.let { "$it%" } ?: "—",
                         color = chargingColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -4814,6 +4684,7 @@ internal fun ExpandedCardContent(
         }
         IslandPriority.PROGRESS -> {
             if (LocalIslandDiscreet.current) DiscreetNotificationCard(onCollapse)
+            else if (notification != null) LiveActivityCard(notification, onCollapse, scale, designLanguage)
             else ExpandedProgressView(notification, onCollapse, scale, designLanguage = designLanguage)
         }
         IslandPriority.MEDIA -> {
@@ -5774,145 +5645,9 @@ fun ExpandedChargingView(
     designLanguage: DesignLanguage = DesignLanguage.DROIDBUBBLE
 ) {
     val context = LocalContext.current
-    val openBatteryLabel = stringResource(R.string.cd_open_battery)
-    val mintChargingGreen = Color(0xFF7CE8A0)
-    val wattage = charging?.wattage
-    val observation = IslandClockTools.charge.collectAsState().value
-    val chargeNow = interactiveElapsed(observation != null, intervalMs = 60_000)
-    val duration = observation?.observedMinutes(chargeNow)
-    val chargeDetails = when {
-        duration == null -> null
-        observation?.observedPlugIn == true && observation.pluggedAtPercent != null && observation.currentPercent != null ->
-            stringResource(R.string.island_charge_from, observation.pluggedAtPercent, observation.currentPercent, duration.toInt())
-        observation?.observedPlugIn == true -> stringResource(R.string.island_charge_since, duration.toInt())
-        else -> stringResource(R.string.island_charge_observed, duration.toInt())
-    }
-    val chargingLabel = if (wattage != null && wattage >= 0.5) {
-        "${wattage.roundToInt().coerceAtLeast(1)}W"
-    } else {
-        stringResource(R.string.cd_charging)
-    }
-
-    val targetProgress = ((observation?.currentPercent ?: 0).toFloat() / 100f).coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = targetProgress,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 260f),
-        label = "expandedChargingRingProgress"
-    )
-
-    val batteryWidth = (50.dp * scale).coerceIn(42.dp, 58.dp)
-    val batteryHeight = (21.dp * scale).coerceIn(18.dp, 25.dp)
-    val iconGap = (12.dp * scale).coerceIn(8.dp, 16.dp)
-    val numberSize = (24f * scale).coerceIn(20f, 28f).sp
-    val subtitleSize = (13f * scale).coerceIn(11.5f, 15f).sp
-
-    Row(
-        modifier = Modifier.fillMaxSize().clickable(onClickLabel = openBatteryLabel) {
-            openWidgetShortcut(context, onCollapse) { openIslandBattery(context) }
-        },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(width = batteryWidth + 4.dp, height = batteryHeight + 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(
-                    modifier = Modifier.size(width = batteryWidth, height = batteryHeight)
-                ) {
-                    val capWidth = 3.5.dp.toPx()
-                    val capGap = 2.dp.toPx()
-                    val bodyWidth = (size.width - capWidth - capGap).coerceAtLeast(1f)
-                    val bodyHeight = size.height
-                    val strokeWidth = 1.6.dp.toPx()
-                    val cornerRadiusPx = 5.5.dp.toPx()
-
-                    // Positive terminal cap on the right
-                    val capHeight = bodyHeight * 0.42f
-                    val capTop = (bodyHeight - capHeight) / 2f
-                    drawRoundRect(
-                        color = mintChargingGreen.copy(alpha = if (animatedProgress > 0.96f) 0.92f else 0.65f),
-                        topLeft = Offset(bodyWidth + capGap, capTop),
-                        size = Size(capWidth, capHeight),
-                        cornerRadius = CornerRadius(capWidth / 2f, capWidth / 2f)
-                    )
-
-                    // Battery outer body
-                    drawRoundRect(
-                        color = Color(0xFF0E1A13).copy(alpha = 0.90f),
-                        topLeft = Offset.Zero,
-                        size = Size(bodyWidth, bodyHeight),
-                        cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
-                    )
-                    drawRoundRect(
-                        color = mintChargingGreen.copy(alpha = 0.65f),
-                        topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-                        size = Size(bodyWidth - strokeWidth, bodyHeight - strokeWidth),
-                        cornerRadius = CornerRadius(cornerRadiusPx - strokeWidth / 2f, cornerRadiusPx - strokeWidth / 2f),
-                        style = Stroke(width = strokeWidth)
-                    )
-
-                    // Clipped flat inner fill visualizing actual battery percentage
-                    val inset = 2.6.dp.toPx()
-                    val innerWidth = (bodyWidth - inset * 2f).coerceAtLeast(0f)
-                    val innerHeight = (bodyHeight - inset * 2f).coerceAtLeast(0f)
-                    val innerCornerPx = 3.2.dp.toPx()
-                    val fillWidth = innerWidth * animatedProgress
-
-                    if (fillWidth > 0.5f && innerHeight > 0f) {
-                        val innerClipPath = Path().apply {
-                            addRoundRect(
-                                RoundRect(
-                                    left = inset,
-                                    top = inset,
-                                    right = inset + innerWidth,
-                                    bottom = inset + innerHeight,
-                                    cornerRadius = CornerRadius(innerCornerPx, innerCornerPx)
-                                )
-                            )
-                        }
-                        clipPath(innerClipPath) {
-                            drawRect(
-                                color = mintChargingGreen,
-                                topLeft = Offset(inset, inset),
-                                size = Size(fillWidth, innerHeight)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(iconGap))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = observation?.currentPercent?.let { "$it%" } ?: "—",
-                    color = mintChargingGreen,
-                    fontSize = numberSize,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    maxLines = 1
-                )
-
-                Text(
-                    text = listOfNotNull(chargeDetails, chargingLabel.takeIf { wattage != null || chargeDetails == null }).joinToString(" · "),
-                    color = Color(0xFFA1A1AA),
-                    fontSize = subtitleSize,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-            }
-        }
-    }
+    AdvancedChargeCard(onOpenBattery = {
+        openWidgetShortcut(context, onCollapse) { openIslandBattery(context) }
+    }, scale = scale)
 }
 
 @Composable

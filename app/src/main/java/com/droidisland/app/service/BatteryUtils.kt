@@ -15,8 +15,6 @@ import com.droidisland.app.R
 object BatteryUtils {
 
     private const val TAG = "BatteryUtils"
-    private const val EXTRA_MAX_CHARGING_CURRENT = "max_charging_current"
-    private const val EXTRA_MAX_CHARGING_VOLTAGE = "max_charging_voltage"
 
     private val SYSFS_CURRENT_PATHS = listOf(
         "/sys/class/power_supply/battery/current_now",
@@ -33,89 +31,20 @@ object BatteryUtils {
         "/sys/class/power_supply/bms/voltage_now"
     )
 
-    /**
-     * Queries the actual charging wattage received by the device from BatteryManager, sysfs, or broadcast extras,
-     * and returns it rounded to the nearest whole Watt (e.g. 18.0, 33.0, 90.0), or null if unavailable.
-     */
+    /** Returns measured battery-side watts, never a guessed charger rating. */
     fun getChargingWattage(context: Context, batteryIntent: Intent? = null): Double? {
         return try {
-            val intent = batteryIntent ?: getBatteryIntent(context)
-            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-
-            // 1. Primary: Actual real-time current (BatteryManager CURRENT_NOW / CURRENT_AVERAGE) * battery/cell voltage
-            if (bm != null) {
-                var rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-                if (rawCurrent == 0 || rawCurrent == Int.MIN_VALUE || abs(rawCurrent) < 15) {
-                    rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
-                }
-
-                val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-                val cellVolts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts() ?: 4.0
-                val amps = normalizeCurrentAmps(abs(rawCurrent))
-
-                if (amps != null && amps >= 0.1) {
-                    // Dual-cell batteries often report single-cell voltage (~4.2V) while charging at 2S or higher,
-                    // or report battery-side current (e.g. 6A-18A at 4.3V). Multiply by actual cell voltage.
-                    val watts = amps * cellVolts
-                    if (watts in 0.8..240.0) {
-                        return watts.roundToInt().coerceAtLeast(1).toDouble()
-                    }
-                }
+            val intent = batteryIntent ?: getBatteryIntent(context) ?: return null
+            if (intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1) != BatteryManager.BATTERY_STATUS_CHARGING) {
+                return null
             }
-
-            // 2. Secondary: Direct sysfs power_supply current_now & voltage_now reading
-            val sysfsAmps = readSysfsCurrentAmps()
-            if (sysfsAmps != null && sysfsAmps >= 0.1) {
-                val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-                val volts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts() ?: 4.0
-                val watts = sysfsAmps * volts
-                if (watts in 0.8..240.0) {
-                    return watts.roundToInt().coerceAtLeast(1).toDouble()
-                }
-            }
-
-            // 3. Fallback: Negotiated max_charging_current * max_charging_voltage from ACTION_BATTERY_CHANGED
-            if (intent != null) {
-                val rawCurrent = intent.getIntExtra(EXTRA_MAX_CHARGING_CURRENT, -1)
-                val rawVoltage = intent.getIntExtra(EXTRA_MAX_CHARGING_VOLTAGE, -1)
-
-                val amps = normalizeCurrentAmps(rawCurrent)
-                val volts = normalizeVoltageVolts(rawVoltage)
-
-                if (amps != null && volts != null) {
-                    val watts = amps * volts
-                    if (watts in 0.8..240.0) {
-                        return watts.roundToInt().coerceAtLeast(1).toDouble()
-                    }
-                }
-
-                if (amps != null) {
-                    val rawCellVoltage = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-                    val cellVolts = normalizeVoltageVolts(rawCellVoltage) ?: 5.0
-                    val effectiveVolts = if (cellVolts in 3.0..4.6 && amps <= 1.5) 5.0 else cellVolts
-                    val watts = amps * effectiveVolts
-                    if (watts in 0.8..240.0) {
-                        return watts.roundToInt().coerceAtLeast(1).toDouble()
-                    }
-                }
-
-                // 4. Final fallback based on plugged source so a reasonable rounded wattage is shown
-                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
-                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                        status == BatteryManager.BATTERY_STATUS_FULL ||
-                        plugged > 0
-                if (isCharging) {
-                    return when (plugged) {
-                        BatteryManager.BATTERY_PLUGGED_AC -> 18.0
-                        BatteryManager.BATTERY_PLUGGED_WIRELESS -> 10.0
-                        BatteryManager.BATTERY_PLUGGED_USB -> 5.0
-                        else -> null
-                    }
-                }
-            }
-
-            null
+            val bm = context.getSystemService(BatteryManager::class.java) ?: return null
+            val voltage = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
+            val current = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+            val measuredCurrent = if (current == Int.MIN_VALUE) {
+                bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
+            } else current
+            com.droidisland.app.island.measuredBatteryWatts(measuredCurrent, voltage)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to get charging wattage", e)
             null
@@ -218,7 +147,7 @@ object BatteryUtils {
         val wattage: Double? = null,
         val currentMa: Int? = null,
         val voltageVolts: Double? = null,
-        val temperatureC: Double = 25.0,
+        val temperatureC: Double? = null,
         @StringRes val healthRes: Int = R.string.battery_health_good,
         val technology: String = "Li-ion",
         val chargeCounterMah: Int? = null,
@@ -256,8 +185,8 @@ object BatteryUtils {
             else -> R.string.battery_plugged_battery
         }
 
-        val rawTemp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 280) ?: 280
-        val tempC = (rawTemp / 10.0).coerceIn(-20.0, 90.0)
+        val rawTemp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        val tempC = com.droidisland.app.island.batteryTemperature(rawTemp)
 
         val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
         val volts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts()

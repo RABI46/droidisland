@@ -58,6 +58,7 @@ import com.droidisland.app.R
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandOverlayRoot
 import com.droidisland.app.island.IslandClockTools
+import com.droidisland.app.island.IslandChargeTelemetry
 import com.droidisland.app.island.quicktools.ChargeSleepTools
 import com.droidisland.app.droidbar.DroidbarOverlay
 import com.droidisland.app.island.quicktools.IslandToolModes
@@ -365,6 +366,7 @@ class IslandOverlayService : Service() {
             if (action == Intent.ACTION_POWER_CONNECTED || action == "android.os.action.CHARGING") {
                 val ctx = context ?: return
                 val batteryIntent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                IslandChargeTelemetry.observe(ctx, batteryIntent)
                 val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
                 val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
                 val pct = if (level >= 0 && scale > 0) {
@@ -399,6 +401,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_POWER_DISCONNECTED) {
+                IslandChargeTelemetry.disconnect()
                 ChargeSleepTools.onPowerDisconnected()
                 IslandClockTools.batterySample(false, false, null)
                 IslandStateManager.updatePersistentCharging(false, 0, null)
@@ -406,6 +409,7 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_BATTERY_CHANGED) {
+                IslandChargeTelemetry.observe(this@IslandOverlayService, intent)
                 ChargeSleepTools.onBatteryIntent(intent)
                 val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                 val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
@@ -536,6 +540,7 @@ class IslandOverlayService : Service() {
         IslandStateManager.autoDismissNotifications = currentSettings.autoDismissNotifications
         IslandStateManager.autoDismissNotificationSeconds = currentSettings.notificationAutoDismissSeconds
         val initialBattery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        IslandChargeTelemetry.observe(this, initialBattery)
         ChargeSleepTools.attach(this, serviceScope, initialBattery)
         IslandClockTools.setInteractive(getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true)
         val initialStatus = initialBattery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
@@ -807,7 +812,7 @@ class IslandOverlayService : Service() {
         val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
         val dualRightEdge = mainHalf + 8f + currentSettings.heightDp + 44f
         val chargingEdge = ((currentSettings.widthDp + 20f).coerceAtLeast(156f) + 80f) / 2f
-        val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(215f)
+        val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(232f)
 
         val (compactWidth, compactHeight, compactGravity) = getCompactWindowSpec(density, isLandscape, totalWidthDp)
         val initialWidth = if (shouldShowCompact) compactWidth else 1
@@ -1122,7 +1127,7 @@ class IslandOverlayService : Service() {
             val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
             val dualRightEdge = mainHalf + 8f + currentSettings.heightDp + 44f
             val chargingEdge = ((currentSettings.widthDp + 20f).coerceAtLeast(156f) + 80f) / 2f
-            val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(215f)
+            val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(232f)
 
             fun applyCompactBounds() {
                 collapseJob?.cancel()

@@ -1,5 +1,6 @@
 package com.droidisland.app.island
 
+import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,9 +17,10 @@ internal data class LapStopwatch(
         else copy(startedAt = null, accumulatedMs = elapsedMs(now))
     fun markLap(now: Long): LapStopwatch {
         val elapsed = elapsedMs(now)
-        return if (startedAt == null || elapsed <= (laps.lastOrNull() ?: 0)) this
+        return if (startedAt == null || elapsed <= (laps.lastOrNull() ?: 0) || laps.size >= MAX_STOPWATCH_LAPS) this
             else copy(laps = laps + elapsed)
     }
+    fun checkpoint(now: Long) = StopwatchCheckpoint(active, startedAt != null, elapsedMs(now), laps)
     fun lapDurations() = laps.mapIndexed { i, total -> total - (laps.getOrNull(i - 1) ?: 0) }
 }
 
@@ -90,13 +92,37 @@ internal object IslandClockTools {
     private val _screenInteractive = MutableStateFlow(true)
     val screenInteractive = _screenInteractive.asStateFlow()
     fun setInteractive(value: Boolean) { _screenInteractive.value = value }
-    fun toggleStopwatch() { _stopwatch.update { it.toggle(SystemClock.elapsedRealtime()) } }
-    fun lap() { _stopwatch.update { it.markLap(SystemClock.elapsedRealtime()) } }
-    fun resetStopwatch() { _stopwatch.value = LapStopwatch() }
-    fun startTimer(ms: Long) { _countdown.update { it.start(ms, SystemClock.elapsedRealtime()) } }
-    fun toggleTimer() { _countdown.update { it.pauseOrResume(SystemClock.elapsedRealtime()) } }
-    fun restartTimer() { _countdown.update { it.restart(SystemClock.elapsedRealtime()) } }
-    fun stopTimer() { _countdown.update { it.stop() } }
+    private var store: ClockCheckpointStore? = null
+
+    @Synchronized fun initialize(context: Context) {
+        if (store != null) return
+        val local = ClockCheckpointStore(context, "island_clocks_v1")
+        val now = local.now()
+        local.read()?.let { props ->
+            ClockSnapshotCodec.decodeClocks(props)?.let { saved ->
+                _stopwatch.value = restoreStopwatch(saved.stopwatch, saved.checkpoint, now)
+                _countdown.value = restoreCountdown(saved.countdown, saved.checkpoint, now)
+            }
+        }
+        store = local
+        persist()
+    }
+
+    private fun persist() {
+        val local = store ?: return
+        val now = local.now()
+        local.write(ClockSnapshotCodec.encodeClocks(SavedClocks(
+            now, _stopwatch.value.checkpoint(now.elapsedMs), _countdown.value.checkpoint(now.elapsedMs)
+        )))
+    }
+
+    @Synchronized fun toggleStopwatch() { _stopwatch.update { it.toggle(SystemClock.elapsedRealtime()) }; persist() }
+    @Synchronized fun lap() { _stopwatch.update { it.markLap(SystemClock.elapsedRealtime()) }; persist() }
+    @Synchronized fun resetStopwatch() { _stopwatch.value = LapStopwatch(); persist() }
+    @Synchronized fun startTimer(ms: Long) { _countdown.update { it.start(ms, SystemClock.elapsedRealtime()) }; persist() }
+    @Synchronized fun toggleTimer() { _countdown.update { it.pauseOrResume(SystemClock.elapsedRealtime()) }; persist() }
+    @Synchronized fun restartTimer() { _countdown.update { it.restart(SystemClock.elapsedRealtime()) }; persist() }
+    @Synchronized fun stopTimer() { _countdown.update { it.stop() }; persist() }
     fun batterySample(plugged: Boolean, connectedEvent: Boolean, percent: Int?) {
         _charge.update { updateChargeSession(it, plugged, connectedEvent, percent, SystemClock.elapsedRealtime()) }
     }

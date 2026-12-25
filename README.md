@@ -10,6 +10,15 @@ A small collection of overlay tools for Android, built with Kotlin, Jetpack Comp
 
 Package id is `com.droidisland.app`.
 
+## DroidIsland 1.7.0-alpha1 — essai multi-activités
+
+- Jusqu’à quatre activités compactes, adaptées à la largeur, et liste défilante avec cartes de contrôle; les appels restent prioritaires.
+- Colis, GPS et téléchargements suivis via les notifications Android compatibles. Aucun service externe ni suivi de colis indépendant des notifications.
+- Charge : mesures réelles, courbe de la session et estimation si Android la fournit ou si les observations suffisent.
+- Notifications personnalisées par application : couleur, style, vitesse, durée (y compris les pop-ups) et vibration facultative.
+- Chrono, minuteur et Pomodoro restaurés après arrêt du processus, en pause après redémarrage non vérifiable; aucune alarme rejouée.
+- Aucune nouvelle permission, aucun assistant IA. APK de test distincte, non destinée à remplacer la version stable signée.
+
 ## DroidIsland 1.6.0
 
 Sur la base de DroidIsland 1.5.1, cette version ajoute cinq évolutions :

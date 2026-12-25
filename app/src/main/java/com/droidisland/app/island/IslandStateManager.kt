@@ -1,5 +1,6 @@
 package com.droidisland.app.island
 
+import com.droidisland.app.island.live.ProgressRegistry
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
 import com.droidisland.app.model.IslandPriority
@@ -133,6 +134,8 @@ object IslandStateManager {
 
     private val _activeProgress = MutableStateFlow<NotificationInfo?>(null)
     val activeProgress: StateFlow<NotificationInfo?> = _activeProgress.asStateFlow()
+    private val _activeProgressActivities = MutableStateFlow<List<NotificationInfo>>(emptyList())
+    val activeProgressActivities: StateFlow<List<NotificationInfo>> = _activeProgressActivities.asStateFlow()
 
     private val _screenRecordingState = MutableStateFlow(ScreenRecordingState())
     val screenRecordingState: StateFlow<ScreenRecordingState> = _screenRecordingState.asStateFlow()
@@ -472,8 +475,7 @@ object IslandStateManager {
 
     fun updatePersistentCharging(isCharging: Boolean, percentage: Int, wattage: Double? = null) {
         if (isCharging) {
-            val currentWattage = wattage ?: _persistentCharging.value?.wattage
-            _persistentCharging.value = ChargingInfo(percentage.coerceIn(0, 100), currentWattage)
+            _persistentCharging.value = ChargingInfo(percentage.coerceIn(0, 100), wattage)
         } else {
             _persistentCharging.value = null
         }
@@ -547,17 +549,19 @@ object IslandStateManager {
                 }
             }
         } else {
-            triggerPopIn()
+            triggerPopIn(notification.popupDurationMs ?: 4500L)
             scheduleNotificationDismissal()
         }
     }
 
     private fun scheduleNotificationDismissal() {
         autoDismissNotificationJob?.cancel()
-        val key = _activeNotification.value?.key ?: return
+        val active = _activeNotification.value ?: return
+        val key = active.key
         if (!autoDismissNotifications) return
+        val duration = active.popupDurationMs?.coerceIn(2000L, 12000L) ?: autoDismissNotificationSeconds * 1000L
         autoDismissNotificationJob = scope.launch {
-            delay(autoDismissNotificationSeconds * 1000L)
+            delay(duration)
             val reading = _isExpanded.value && _expandedPriority.value == IslandPriority.POP_NOTIFICATION
             if (autoDismissNotifications && !reading && !_isKeyboardFocused.value && _activeNotification.value?.key == key) {
                 dismissCurrentNotification()
@@ -565,9 +569,7 @@ object IslandStateManager {
         }
     }
 
-    private var navigationProgress: NotificationInfo? = null
-    private var otherProgress: NotificationInfo? = null
-    private var lastWasNavigation = false
+    private val progressRegistry = ProgressRegistry<NotificationInfo>(16, { it.key }, { it.isNavigation })
     private var tripActive = false
 
     @Synchronized
@@ -577,26 +579,38 @@ object IslandStateManager {
     }
 
     private fun refreshProgress() {
-        _activeProgress.value = if (tripActive || lastWasNavigation) navigationProgress ?: otherProgress
-            else otherProgress ?: navigationProgress
+        val entries = progressRegistry.snapshot(tripActive)
+        _activeProgressActivities.value = entries
+        _activeProgress.value = entries.firstOrNull()
     }
 
     @Synchronized
     fun updateProgress(progress: NotificationInfo?) {
-        lastWasNavigation = progress?.isNavigation == true
-        if (progress == null || navigationProgress?.key == progress.key) navigationProgress = null
-        if (progress == null || otherProgress?.key == progress.key) otherProgress = null
-        if (lastWasNavigation) navigationProgress = progress else otherProgress = progress
+        if (progress == null) progressRegistry.clear()
+        else progressRegistry.put(progress)
         refreshProgress()
-        if (progress == null) {
-            if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
-                if (!isOccupied) {
-                    collapse()
-                } else {
-                    _expandedPriority.value = null
-                }
-            }
-        }
+        if (progress == null) clearExpandedProgressIfEmpty()
+    }
+
+    @Synchronized
+    fun removeProgressItem(key: String): Boolean {
+        if (!progressRegistry.remove(key)) return false
+        refreshProgress()
+        clearExpandedProgressIfEmpty()
+        return true
+    }
+
+    @Synchronized
+    fun removeProgressItems(predicate: (NotificationInfo) -> Boolean) {
+        progressRegistry.removeIf { predicate(it) }
+        refreshProgress()
+        clearExpandedProgressIfEmpty()
+    }
+
+    private fun clearExpandedProgressIfEmpty() {
+        if (!_isExpanded.value || _activeProgress.value != null) return
+        if (!isOccupied) collapse()
+        else if (_expandedPriority.value == IslandPriority.PROGRESS) _expandedPriority.value = null
     }
 
     @Synchronized
@@ -614,22 +628,17 @@ object IslandStateManager {
             _isPopInActive.value = false
             removed = true
         }
-        if (navigationProgress?.key == key || otherProgress?.key == key) {
-            if (navigationProgress?.key == key) navigationProgress = null
-            if (otherProgress?.key == key) otherProgress = null
-            refreshProgress()
-            removed = true
-        }
+        if (removeProgressItem(key)) removed = true
         if (removed && _isExpanded.value && !isOccupied) {
             collapse()
         }
     }
 
-    fun triggerPopIn() {
+    fun triggerPopIn(durationMs: Long = 4500L) {
         _isPopInActive.value = true
         popInJob?.cancel()
         popInJob = scope.launch {
-            delay(4500) // Bubble pop-in for 4.5 seconds then auto-shrink to compact
+            delay(durationMs.coerceIn(2000L, 12000L)) // Per-app timing; default 4.5 seconds.
             _isPopInActive.value = false
         }
     }
@@ -658,18 +667,12 @@ object IslandStateManager {
     }
 
     @Synchronized
-    fun dismissProgress(): Boolean {
-        val prog = _activeProgress.value ?: return false
-        // Dismiss only the displayed activity. A route or download may still be active.
-        removeNotification(prog.key)
-        if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
-            if (!isOccupied) {
-                collapse()
-            } else {
-                _expandedPriority.value = null
-            }
-        }
-        return true
+    fun dismissProgress(): Boolean = _activeProgress.value?.key?.let { dismissProgress(it) } ?: false
+
+    @Synchronized
+    fun dismissProgress(key: String): Boolean {
+        // Dismiss only this island item, not the underlying Android notification or unrelated activity.
+        return removeProgressItem(key)
     }
 
     fun updateRecordingState(state: ScreenRecordingState) {

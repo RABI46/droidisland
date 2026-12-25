@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_activity_navigation">Navigation</string>
+    <string name="live_activity_delivery">Parcel</string>
+    <string name="live_activity_download">Download</string>
+    <string name="live_activity_transfer">Transfer</string>
+    <string name="live_activity_open_source">Open source app</string>
+    <string name="live_activity_progress_unknown">Unknown progress</string>
+</resources>

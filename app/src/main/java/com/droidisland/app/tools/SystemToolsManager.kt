@@ -139,12 +139,21 @@ enum class LightingColorMode(@StringRes val displayNameRes: Int) {
     RAINBOW(R.string.lighting_color_spectrum)
 }
 
+enum class LightingVibration(@StringRes val displayNameRes: Int) {
+    NONE(R.string.notifications_vibration_none),
+    SHORT(R.string.notifications_vibration_short),
+    DOUBLE(R.string.notifications_vibration_double)
+}
+
 data class PerAppLightingConfig(
     val packageName: String,
     val appLabel: String,
     val enabled: Boolean = true,
     val colorArgb: Long = 0xFF64D2FF,
-    val style: NotificationLightingStyle? = null // null = use global default style
+    val style: NotificationLightingStyle? = null, // null = use global default style
+    val durationSeconds: Int? = null,
+    val animationSpeed: Float? = null,
+    val vibration: LightingVibration = LightingVibration.NONE
 )
 
 data class NotificationLightingConfig(
@@ -1186,12 +1195,16 @@ class SystemToolsManager private constructor(private val context: Context) {
     fun triggerNotificationLighting(
         packageName: String? = null,
         extractedColorArgb: Long? = null,
-        isPreview: Boolean = false
+        isPreview: Boolean = false,
+        notificationAllowsVibration: Boolean = false
     ) {
         val cfg = _notificationLightingConfig.value
         if (!isPreview && !cfg.enabled) return
 
         if (!isPreview) {
+            com.droidisland.app.island.quicktools.IslandToolModes.initialize(context)
+            val mode = com.droidisland.app.island.quicktools.IslandToolModes.state.value
+            if (mode.discreet || mode.hideIsland()) return
             val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
             val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
             val isInteractive = pm?.isInteractive ?: true
@@ -1200,37 +1213,63 @@ class SystemToolsManager private constructor(private val context: Context) {
             if (isLocked && !cfg.showOnLockScreen) return
         }
 
-        val appRule = if (packageName != null) {
-            cfg.perAppConfigs.firstOrNull { it.packageName == packageName && it.enabled }
-        } else null
-
-        val chosenStyle = appRule?.style ?: cfg.style
-        val chosenColor = when {
-            appRule != null -> appRule.colorArgb
-            cfg.colorMode == LightingColorMode.DYNAMIC_APP && extractedColorArgb != null -> extractedColorArgb
-            else -> cfg.customColorArgb
-        }
-        val isRainbow = appRule == null && cfg.colorMode == LightingColorMode.RAINBOW
-
-        val durationMs = (cfg.durationSeconds.coerceIn(1, 15) * 1000L)
+        val resolved = resolveNotificationLighting(cfg, packageName, extractedColorArgb)
+        val durationMs = resolved.durationMs
         val event = ActiveLightingEvent(
             id = System.currentTimeMillis(),
-            style = chosenStyle,
-            colorArgb = chosenColor,
-            isRainbow = isRainbow,
+            style = resolved.style,
+            colorArgb = resolved.colorArgb,
+            isRainbow = resolved.isRainbow,
             cornerRadiusDp = cfg.cornerRadiusDp.coerceIn(0, 64),
             thicknessDp = cfg.thicknessDp.coerceIn(2f, 28f),
             durationMs = durationMs,
-            animationSpeed = cfg.animationSpeed.coerceIn(0.4f, 2.5f),
+            animationSpeed = resolved.animationSpeed,
             repeatCount = cfg.repeatCount.coerceIn(1, 5)
         )
         _activeLightingEvent.value = event
+        if (!isPreview && resolved.vibration != LightingVibration.NONE) {
+            maybeVibrateLighting(resolved.vibration, notificationAllowsVibration)
+        }
 
         scope.launch {
             kotlinx.coroutines.delay(durationMs + 250L)
             if (_activeLightingEvent.value?.id == event.id) {
                 _activeLightingEvent.value = null
             }
+        }
+    }
+
+    private var lastLightingVibrationElapsed = -1L
+
+    @Synchronized
+    private fun maybeVibrateLighting(choice: LightingVibration, notificationAllowsVibration: Boolean) {
+        runCatching {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            val systemAllows = audio != null && manager != null &&
+                audio.ringerMode != AudioManager.RINGER_MODE_SILENT &&
+                manager.currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            val mode = com.droidisland.app.island.quicktools.IslandToolModes.state.value
+            if (!shouldVibrateLighting(choice, notificationAllowsVibration, systemAllows,
+                    mode.discreet || mode.hideIsland())) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastLightingVibrationElapsed >= 0L && now - lastLightingVibrationElapsed < 1800L) return
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+            } ?: return
+            if (!vibrator.hasVibrator()) return
+            val effect = when (choice) {
+                LightingVibration.SHORT -> android.os.VibrationEffect.createOneShot(90L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                LightingVibration.DOUBLE -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 80L, 100L, 80L), -1)
+                LightingVibration.NONE -> return
+            }
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build())
+            lastLightingVibrationElapsed = now
         }
     }
 
@@ -1443,6 +1482,9 @@ class SystemToolsManager private constructor(private val context: Context) {
             o.put("enabled", r.enabled)
             o.put("colorArgb", r.colorArgb)
             o.put("style", r.style?.name ?: "")
+            r.durationSeconds?.let { o.put("durationSeconds", it.coerceIn(2, 12)) }
+            r.animationSpeed?.takeIf { it.isFinite() }?.let { o.put("animationSpeed", it.coerceIn(0.5f, 2f).toDouble()) }
+            o.put("vibration", r.vibration.name)
             arr.put(o)
         }
         return arr.toString()
@@ -1464,7 +1506,12 @@ class SystemToolsManager private constructor(private val context: Context) {
                         appLabel = o.optString("appLabel"),
                         enabled = o.optBoolean("enabled", true),
                         colorArgb = o.optLong("colorArgb", 0xFF64D2FFL),
-                        style = parsedStyle
+                        style = parsedStyle,
+                        durationSeconds = o.optInt("durationSeconds", -1).takeIf { it in 2..12 },
+                        animationSpeed = o.optDouble("animationSpeed", Double.NaN)
+                            .takeIf { it.isFinite() && it in 0.5..2.0 }?.toFloat(),
+                        vibration = runCatching { LightingVibration.valueOf(o.optString("vibration")) }
+                            .getOrDefault(LightingVibration.NONE)
                     )
                 )
             }

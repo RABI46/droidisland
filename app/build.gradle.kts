@@ -47,8 +47,8 @@ android {
         minSdk = 29
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 12
-        versionName = "1.6.0"
+        versionCode = 13
+        versionName = "1.7.0-alpha1"
     }
 
     signingConfigs {
@@ -64,7 +64,12 @@ android {
 
     buildTypes {
         debug {
-            // Local development only; never publish this APK.
+            // An independent test APK; never replaces or publishes the signed stable application.
+            applicationIdSuffix = ".multitest"
+            versionNameSuffix = "-test"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
             isMinifyEnabled = true

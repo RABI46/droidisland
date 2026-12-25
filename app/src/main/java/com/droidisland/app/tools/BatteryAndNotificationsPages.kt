@@ -28,20 +28,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.droidisland.app.droidbar.BarAppInfo
@@ -104,7 +99,7 @@ fun BatteryAndPowerSavingPage(
     }
 
     val tempFahrenheit = remember(batteryInfo.temperatureC) {
-        (((batteryInfo.temperatureC * 9.0 / 5.0) + 32.0) * 10.0).roundToInt() / 10.0
+        batteryInfo.temperatureC?.let { (((it * 9.0 / 5.0) + 32.0) * 10.0).roundToInt() / 10.0 }
     }
 
     val listState = rememberLazyListState()
@@ -185,7 +180,7 @@ fun BatteryAndPowerSavingPage(
                         SettingsCardItem(position = GroupPosition.MIDDLE) {
                             MinimalistBatteryInfoRow(
                                 label = stringResource(R.string.battery_temperature),
-                                value = String.format(Locale.US, "%.1f°C  •  %.1f°F", batteryInfo.temperatureC, tempFahrenheit),
+                                value = batteryInfo.temperatureC?.let { String.format(Locale.US, "%.1f°C  •  %.1f°F", it, tempFahrenheit) } ?: "—",
                                 icon = Icons.Default.Thermostat
                             )
                         }
@@ -1220,7 +1215,12 @@ fun NotificationsSettingsPage(
                                 },
                                 supportingContent = {
                                     Text(
-                                        text = if (appConfig.style != null) stringResource(appConfig.style!!.displayNameRes) else stringResource(R.string.notifications_default_style, stringResource(lightingConfig.style.displayNameRes)),
+                                        text = (appConfig.style?.let { stringResource(it.displayNameRes) }
+                                            ?: stringResource(R.string.notifications_default_style, stringResource(lightingConfig.style.displayNameRes))) +
+                                            " · " + stringResource(R.string.notifications_profile_seconds,
+                                                appConfig.durationSeconds ?: lightingConfig.durationSeconds) +
+                                            if (appConfig.vibration != LightingVibration.NONE)
+                                                " · " + stringResource(appConfig.vibration.displayNameRes) else "",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1622,6 +1622,10 @@ fun NotificationsSettingsPage(
         val rule = editingAppRule!!
         var selectedColor by remember(rule) { mutableLongStateOf(rule.colorArgb) }
         var selectedStyle by remember(rule) { mutableStateOf(rule.style) }
+        var selectedDuration by remember(rule) { mutableStateOf(rule.durationSeconds) }
+        var selectedSpeed by remember(rule) { mutableStateOf(rule.animationSpeed) }
+        var selectedVibration by remember(rule) { mutableStateOf(rule.vibration) }
+        var styleMenuExpanded by remember(rule) { mutableStateOf(false) }
 
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -1633,6 +1637,7 @@ fun NotificationsSettingsPage(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1688,62 +1693,101 @@ fun NotificationsSettingsPage(
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                val sheetNestedScroll = remember {
-                    object : NestedScrollConnection {
-                        override fun onPostScroll(
-                            consumed: Offset,
-                            available: Offset,
-                            source: NestedScrollSource
-                        ): Offset = available.copy(x = 0f)
-
-                        override suspend fun onPostFling(
-                            consumed: Velocity,
-                            available: Velocity
-                        ): Velocity = available.copy(x = 0f)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { styleMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(selectedStyle?.let { stringResource(it.displayNameRes) }
+                            ?: stringResource(R.string.notifications_use_default_style))
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
-                }
-                val allOptions: List<NotificationLightingStyle?> = remember { listOf(null) + NotificationLightingStyle.entries }
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 320.dp)
-                        .nestedScroll(sheetNestedScroll),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    items(allOptions.size) { idx ->
-                        val st = allOptions[idx]
-                        val pos = when {
-                            idx == 0 -> GroupPosition.TOP
-                            idx == allOptions.lastIndex -> GroupPosition.BOTTOM
-                            else -> GroupPosition.MIDDLE
-                        }
-                        val shape = getGroupedShape(pos)
-                        val isSel = selectedStyle == st
-                        Surface(
-                            shape = shape,
-                            color = if (isSel) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .clickable { selectedStyle = st }
-                        ) {
-                            ListItem(
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = {
-                                    Text(
-                                        text = if (st != null) stringResource(st.displayNameRes) else stringResource(R.string.notifications_use_default_style),
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                    )
+                    DropdownMenu(
+                        expanded = styleMenuExpanded,
+                        onDismissRequest = { styleMenuExpanded = false },
+                        modifier = Modifier.heightIn(max = 300.dp)
+                    ) {
+                        (listOf(null) + NotificationLightingStyle.entries).forEach { styleOption ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(styleOption?.let { stringResource(it.displayNameRes) }
+                                        ?: stringResource(R.string.notifications_use_default_style))
                                 },
-                                trailingContent = {
-                                    RadioButton(
-                                        selected = isSel,
-                                        onClick = { selectedStyle = st }
-                                    )
+                                onClick = {
+                                    selectedStyle = styleOption
+                                    styleMenuExpanded = false
                                 }
                             )
                         }
                     }
+                }
+
+                Text(stringResource(R.string.notifications_duration), fontWeight = FontWeight.SemiBold)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    (listOf(null) + listOf(2, 4, 6, 8, 10, 12)).forEach { seconds ->
+                        FilterChip(
+                            selected = selectedDuration == seconds,
+                            onClick = { selectedDuration = seconds },
+                            label = { Text(seconds?.let { stringResource(R.string.notifications_profile_seconds, it) }
+                                ?: stringResource(R.string.notifications_inherit_global)) }
+                        )
+                    }
+                }
+                Text(stringResource(R.string.notifications_profile_duration_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.anim_speed), fontWeight = FontWeight.SemiBold)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    (listOf(null) + listOf(0.5f, 1f, 1.5f, 2f)).forEach { speed ->
+                        FilterChip(
+                            selected = selectedSpeed == speed,
+                            onClick = { selectedSpeed = speed },
+                            label = { Text(speed?.let { "${it}×" }
+                                ?: stringResource(R.string.notifications_inherit_global)) }
+                        )
+                    }
+                }
+                Text(stringResource(R.string.notifications_profile_vibration), fontWeight = FontWeight.SemiBold)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    LightingVibration.entries.forEach { vibration ->
+                        FilterChip(
+                            selected = selectedVibration == vibration,
+                            onClick = { selectedVibration = vibration },
+                            label = { Text(stringResource(vibration.displayNameRes)) }
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.notifications_profile_vibration_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(100.dp)
+                        .clip(RoundedCornerShape(18.dp)).background(Color(0xFF090A0F)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    NotificationLightingEffectCanvas(
+                        style = selectedStyle ?: lightingConfig.style,
+                        colorArgb = selectedColor,
+                        isRainbow = false,
+                        cornerRadiusDp = lightingConfig.cornerRadiusDp,
+                        thicknessDp = lightingConfig.thicknessDp,
+                        animationSpeed = selectedSpeed ?: lightingConfig.animationSpeed,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(stringResource(R.string.notifications_profile_preview), color = Color.White,
+                        style = MaterialTheme.typography.labelLarge)
                 }
 
                 Row(
@@ -1763,6 +1807,9 @@ fun NotificationsSettingsPage(
                                 rule.copy(
                                     colorArgb = selectedColor,
                                     style = selectedStyle,
+                                    durationSeconds = selectedDuration,
+                                    animationSpeed = selectedSpeed,
+                                    vibration = selectedVibration,
                                     enabled = true
                                 )
                             )
