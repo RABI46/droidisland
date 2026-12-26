@@ -88,6 +88,9 @@ fun TaskEditorScreen(
     var triggers by remember { mutableStateOf(initialShortcut?.triggers ?: emptyList()) }
     var actions by remember { mutableStateOf(initialShortcut?.actions ?: emptyList()) }
 
+    var simulating by remember { mutableStateOf(false) }
+    if (simulating) SimulationDialog(actions, triggers) { simulating = false }
+
     var showIconPicker by remember { mutableStateOf(false) }
     var showAddTriggerSheet by remember { mutableStateOf(false) }
     var showAddActionDialog by remember { mutableStateOf(false) }
@@ -146,6 +149,9 @@ fun TaskEditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { simulating = true }, enabled = actions.isNotEmpty()) {
+                        Icon(Icons.Default.Preview, contentDescription = stringResource(R.string.simulate_title))
+                    }
                     val canSave = name.isNotBlank() && actions.isNotEmpty()
                     val saveBtnContainer by animateColorAsState(
                         targetValue = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -1758,13 +1764,15 @@ fun TaskEditorScreen(
 
     // Modal "Add Action" Bottom Sheet with Search Bar & Advanced Actions
     if (showAddActionDialog) {
-        val allCatalogActions = remember {
+        val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+        val catalogResources = androidx.compose.ui.platform.LocalResources.current
+        val allCatalogActions = remember(configuration) {
             listOf(
                 ActionCatalogEntry(
                     key = "variable",
-                    title = context.getString(R.string.action_variables),
-                    subtitle = context.getString(R.string.action_variables_sub),
-                    category = context.getString(R.string.action_category_logic),
+                    title = catalogResources.getString(R.string.action_variables),
+                    subtitle = catalogResources.getString(R.string.action_variables_sub),
+                    category = catalogResources.getString(R.string.action_category_logic),
                     icon = Icons.Default.DataObject,
                     onSelect = {
                         actions = actions + TaskAction.SetVariable(
@@ -1777,9 +1785,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "add_to_variable",
-                    title = context.getString(R.string.action_add_variable),
-                    subtitle = context.getString(R.string.action_add_variable_sub),
-                    category = context.getString(R.string.action_category_logic),
+                    title = catalogResources.getString(R.string.action_add_variable),
+                    subtitle = catalogResources.getString(R.string.action_add_variable_sub),
+                    category = catalogResources.getString(R.string.action_category_logic),
                     icon = Icons.Default.ExposurePlus1,
                     onSelect = {
                         actions = actions + TaskAction.AddToVariable(
@@ -1792,9 +1800,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "math_operations",
-                    title = context.getString(R.string.action_math),
-                    subtitle = context.getString(R.string.action_math_sub),
-                    category = context.getString(R.string.action_category_logic),
+                    title = catalogResources.getString(R.string.action_math),
+                    subtitle = catalogResources.getString(R.string.action_math_sub),
+                    category = catalogResources.getString(R.string.action_category_logic),
                     icon = Icons.Default.Calculate,
                     onSelect = {
                         actions = actions + TaskAction.MathOperation(
@@ -1809,9 +1817,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "repeat",
-                    title = context.getString(R.string.action_repeat),
-                    subtitle = context.getString(R.string.action_repeat_sub),
-                    category = context.getString(R.string.action_category_logic),
+                    title = catalogResources.getString(R.string.action_repeat),
+                    subtitle = catalogResources.getString(R.string.action_repeat_sub),
+                    category = catalogResources.getString(R.string.action_category_logic),
                     icon = Icons.Default.Repeat,
                     onSelect = {
                         val blockId = java.util.UUID.randomUUID().toString()
@@ -1824,14 +1832,14 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "live_progress",
-                    title = context.getString(R.string.action_live_progress),
-                    subtitle = context.getString(R.string.action_live_progress_sub),
-                    category = context.getString(R.string.action_category_logic),
+                    title = catalogResources.getString(R.string.action_live_progress),
+                    subtitle = catalogResources.getString(R.string.action_live_progress_sub),
+                    category = catalogResources.getString(R.string.action_category_logic),
                     icon = Icons.Default.LinearScale,
                     onSelect = {
                         actions = actions + TaskAction.LiveProgressNotification(
                             notificationId = "progress_1",
-                            title = context.getString(R.string.task_progress),
+                            title = catalogResources.getString(R.string.task_progress),
                             text = "{count}%",
                             currentValue = "{count}",
                             maxValue = "100",
@@ -1842,9 +1850,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "remove_notification",
-                    title = context.getString(R.string.action_remove_notification),
-                    subtitle = context.getString(R.string.action_remove_notification_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_remove_notification),
+                    subtitle = catalogResources.getString(R.string.action_remove_notification_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.NotificationsOff,
                     onSelect = {
                         actions = actions + TaskAction.RemoveNotification(
@@ -1856,9 +1864,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "wait",
-                    title = context.getString(R.string.action_wait),
-                    subtitle = context.getString(R.string.action_wait_sub),
-                    category = context.getString(R.string.action_category_logic),
+                    title = catalogResources.getString(R.string.action_wait),
+                    subtitle = catalogResources.getString(R.string.action_wait_sub),
+                    category = catalogResources.getString(R.string.action_category_logic),
                     icon = Icons.Default.HourglassBottom,
                     onSelect = {
                         actions = actions + TaskAction.WaitBlock(
@@ -1870,9 +1878,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "open_app",
-                    title = context.getString(R.string.action_open_app),
-                    subtitle = context.getString(R.string.action_open_app_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_open_app),
+                    subtitle = catalogResources.getString(R.string.action_open_app_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Apps,
                     onSelect = {
                         showAddActionDialog = false
@@ -1881,9 +1889,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "wifi",
-                    title = context.getString(R.string.control_wifi),
-                    subtitle = context.getString(R.string.action_wifi_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.control_wifi),
+                    subtitle = catalogResources.getString(R.string.action_wifi_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Wifi,
                     onSelect = {
                         showAddActionDialog = false
@@ -1892,9 +1900,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "mobile_data",
-                    title = context.getString(R.string.control_mobile_data),
-                    subtitle = context.getString(R.string.action_mobile_data_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.control_mobile_data),
+                    subtitle = catalogResources.getString(R.string.action_mobile_data_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.SignalCellularAlt,
                     onSelect = {
                         showAddActionDialog = false
@@ -1903,9 +1911,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "flashlight",
-                    title = context.getString(R.string.control_flashlight),
-                    subtitle = context.getString(R.string.action_flashlight_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.control_flashlight),
+                    subtitle = catalogResources.getString(R.string.action_flashlight_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.FlashlightOn,
                     onSelect = {
                         showAddActionDialog = false
@@ -1914,9 +1922,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "low_power",
-                    title = context.getString(R.string.action_low_power_mode),
-                    subtitle = context.getString(R.string.action_low_power_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_low_power_mode),
+                    subtitle = catalogResources.getString(R.string.action_low_power_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.BatteryChargingFull,
                     onSelect = {
                         showAddActionDialog = false
@@ -1925,9 +1933,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "airplane_mode",
-                    title = context.getString(R.string.control_aeroplane),
-                    subtitle = context.getString(R.string.action_aeroplane_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.control_aeroplane),
+                    subtitle = catalogResources.getString(R.string.action_aeroplane_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.AirplanemodeActive,
                     onSelect = {
                         showAddActionDialog = false
@@ -1936,9 +1944,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "bluetooth",
-                    title = context.getString(R.string.control_bluetooth),
-                    subtitle = context.getString(R.string.action_bluetooth_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.control_bluetooth),
+                    subtitle = catalogResources.getString(R.string.action_bluetooth_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Bluetooth,
                     onSelect = {
                         showAddActionDialog = false
@@ -1947,9 +1955,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "ringer_mode",
-                    title = context.getString(R.string.action_ringer_mode),
-                    subtitle = context.getString(R.string.action_ringer_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_ringer_mode),
+                    subtitle = catalogResources.getString(R.string.action_ringer_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.NotificationsActive,
                     onSelect = {
                         showAddActionDialog = false
@@ -1958,9 +1966,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "set_brightness",
-                    title = context.getString(R.string.action_set_brightness),
-                    subtitle = context.getString(R.string.action_set_brightness_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_set_brightness),
+                    subtitle = catalogResources.getString(R.string.action_set_brightness_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.BrightnessMedium,
                     onSelect = {
                         actions = actions + TaskAction.SetBrightness(50)
@@ -1969,9 +1977,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "set_volume",
-                    title = context.getString(R.string.action_set_volume),
-                    subtitle = context.getString(R.string.action_set_volume_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_set_volume),
+                    subtitle = catalogResources.getString(R.string.action_set_volume_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.VolumeUp,
                     onSelect = {
                         actions = actions + TaskAction.SetVolume(50)
@@ -1980,9 +1988,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "take_screenshot",
-                    title = context.getString(R.string.action_take_screenshot),
-                    subtitle = context.getString(R.string.action_take_screenshot_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_take_screenshot),
+                    subtitle = catalogResources.getString(R.string.action_take_screenshot_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Screenshot,
                     onSelect = {
                         actions = actions + TaskAction.TakeScreenshot
@@ -1991,9 +1999,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "go_home",
-                    title = context.getString(R.string.action_home),
-                    subtitle = context.getString(R.string.action_home_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_home),
+                    subtitle = catalogResources.getString(R.string.action_home_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Home,
                     onSelect = {
                         actions = actions + TaskAction.GoHome
@@ -2002,9 +2010,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "media_controls",
-                    title = context.getString(R.string.action_media_controls),
-                    subtitle = context.getString(R.string.action_media_controls_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_media_controls),
+                    subtitle = catalogResources.getString(R.string.action_media_controls_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.PlayCircleOutline,
                     onSelect = {
                         showAddActionDialog = false
@@ -2013,23 +2021,23 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "send_notification",
-                    title = context.getString(R.string.action_send_notification),
-                    subtitle = context.getString(R.string.action_send_notification_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_send_notification),
+                    subtitle = catalogResources.getString(R.string.action_send_notification_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.NotificationAdd,
                     onSelect = {
                         actions = actions + TaskAction.SendNotification(
-                            title = context.getString(R.string.task_notification_default),
-                            text = context.getString(R.string.task_shortcut_executed)
+                            title = catalogResources.getString(R.string.task_notification_default),
+                            text = catalogResources.getString(R.string.task_shortcut_executed)
                         )
                         showAddActionDialog = false
                     }
                 ),
                 ActionCatalogEntry(
                     key = "run_shortcut",
-                    title = context.getString(R.string.action_run_shortcut),
-                    subtitle = context.getString(R.string.action_run_shortcut_sub),
-                    category = context.getString(R.string.action_category_flow),
+                    title = catalogResources.getString(R.string.action_run_shortcut),
+                    subtitle = catalogResources.getString(R.string.action_run_shortcut_sub),
+                    category = catalogResources.getString(R.string.action_category_flow),
                     icon = Icons.Default.PlayCircleOutline,
                     onSelect = {
                         actions = actions + TaskAction.RunShortcut()
@@ -2038,9 +2046,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "stop_shortcut",
-                    title = context.getString(R.string.action_stop_shortcut),
-                    subtitle = context.getString(R.string.action_stop_shortcut_sub),
-                    category = context.getString(R.string.action_category_flow),
+                    title = catalogResources.getString(R.string.action_stop_shortcut),
+                    subtitle = catalogResources.getString(R.string.action_stop_shortcut_sub),
+                    category = catalogResources.getString(R.string.action_category_flow),
                     icon = Icons.Default.StopCircle,
                     onSelect = {
                         actions = actions + TaskAction.StopShortcut
@@ -2049,9 +2057,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "vibrate",
-                    title = context.getString(R.string.action_vibrate),
-                    subtitle = context.getString(R.string.action_vibrate_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_vibrate),
+                    subtitle = catalogResources.getString(R.string.action_vibrate_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Vibration,
                     onSelect = {
                         actions = actions + TaskAction.Vibrate()
@@ -2060,9 +2068,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "open_link",
-                    title = context.getString(R.string.action_open_link),
-                    subtitle = context.getString(R.string.action_open_link_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_open_link),
+                    subtitle = catalogResources.getString(R.string.action_open_link_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Language,
                     onSelect = {
                         actions = actions + TaskAction.OpenLink()
@@ -2071,9 +2079,9 @@ fun TaskEditorScreen(
                 ),
                 ActionCatalogEntry(
                     key = "lock_device",
-                    title = context.getString(R.string.action_lock_device),
-                    subtitle = context.getString(R.string.action_lock_device_sub),
-                    category = context.getString(R.string.action_category_system),
+                    title = catalogResources.getString(R.string.action_lock_device),
+                    subtitle = catalogResources.getString(R.string.action_lock_device_sub),
+                    category = catalogResources.getString(R.string.action_category_system),
                     icon = Icons.Default.Lock,
                     onSelect = {
                         actions = actions + TaskAction.LockDevice

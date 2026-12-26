@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_stopwatch">Lap stopwatch</string>
+    <string name="island_clock_pause">Pause</string>
+    <string name="island_clock_resume">Resume</string>
+    <string name="island_clock_start">Start</string>
+    <string name="island_clock_lap">Lap</string>
+    <string name="island_clock_reset">Reset stopwatch</string>
+    <string name="island_clock_lap_detail">Lap %1$d · %2$s</string>
+    <string name="island_clock_timer">Island timer</string>
+    <string name="island_clock_finished">Timer finished</string>
+    <string name="island_clock_enable_timer">Show in the island</string>
+    <string name="island_clock_duration_minutes">%1$d min</string>
+    <string name="island_clock_custom">Custom duration (1–1,440 min)</string>
+    <string name="island_clock_restart">Restart last duration</string>
+    <string name="island_clock_stop">Stop timer</string>
+    <string name="island_clock_alarm_option">Show alarm countdown</string>
+    <string name="island_clock_alarm_help">Replaces the clock time in the compact island only.</string>
+    <string name="island_clock_alarm_soon">&lt; 1 min</string>
+    <string name="island_clock_alarm_compact_hours">%1$dh %2$02d</string>
+    <string name="island_clock_alarm_compact_minutes">%1$d min</string>
+    <string name="island_clock_alarm_hours">In %1$d h %2$02d min</string>
+    <string name="island_clock_alarm_minutes">In %1$d min</string>
+    <string name="island_charge_from">%1$d%% → %2$d%% · %3$d min</string>
+    <string name="island_charge_since">Plugged in · %1$d min</string>
+    <string name="island_charge_observed">Tracking · %1$d min</string>
+    <string name="island_charge_tracking">Charge tracking</string>
+    <string name="island_charge_tracking_help">While plugged in, open the island for the charge session details.</string>
+</resources>

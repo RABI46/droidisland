@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_calc_discount">Discount</string>
+    <string name="quick_calc_split">Split the bill</string>
+    <string name="quick_calc_amount">Amount</string>
+    <string name="quick_calc_people">Number of people</string>
+    <string name="quick_calc_percent" formatted="false">Discount (%)</string>
+    <string name="quick_calc_total_after">Final price: %1$s</string>
+    <string name="quick_calc_saved">You save: %1$s</string>
+    <string name="quick_calc_equal_share">Per person: %1$s</string>
+    <string name="quick_calc_rounded_group">%1$d × %2$s</string>
+    <string name="quick_calc_invalid">Check the amount and the second value.</string>
+    <string name="quick_list_loading">Loading your list…</string>
+    <string name="quick_list_load_failed">Could not read the list.</string>
+    <string name="quick_list_retry">Retry</string>
+    <string name="quick_list_save_failed">Could not save your change.</string>
+    <string name="quick_list_empty">Nothing on your list yet.</string>
+    <string name="quick_list_progress">%1$d of %2$d checked</string>
+    <string name="quick_list_remove">Remove %1$s</string>
+    <string name="quick_list_new">New item</string>
+    <string name="quick_list_add">Add</string>
+    <string name="quick_list_limit">Your list is full (%1$d items).</string>
+</resources>

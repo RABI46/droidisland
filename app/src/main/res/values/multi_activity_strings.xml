@@ -1,0 +1,5 @@
+<resources>
+    <string name="multi_activity_count">%1$d active activities</string>
+    <string name="multi_activity_accessibility">%1$d of %2$d activities visible. Open the island to see all.</string>
+    <string name="multi_activity_width_hint">Preferred width. The island may widen to fit up to four readable activities.</string>
+</resources>

@@ -50,6 +50,12 @@
     <string name="always_show_pill">Mostra sempre la pillola</string>
     <string name="anim_bounce">Rimbalzo</string>
     <string name="anim_snap">Rapido</string>
+    <string name="anim_preset_title">Stile animazione</string>
+    <string name="anim_preset_smooth">Fluido</string>
+    <string name="anim_preset_snappy">Rapido</string>
+    <string name="anim_preset_bouncy">Rimbalzo</string>
+    <string name="anim_preset_custom">Curve personalizzate. Scegli uno stile per ripristinare le tre curve.</string>
+    <string name="anim_preset_speed_help">La velocità resta regolabile a parte.</string>
     <string name="anim_speed">Velocità animazione</string>
     <string name="anim_target_appear">Comparsa</string>
     <string name="anim_target_expand">Espansione</string>
@@ -205,8 +211,8 @@
     <string name="droidbar_three_column_grid">Griglia a 3 colonne</string>
     <string name="droidbar_use_most_used">Usa app più usate</string>
     <string name="droidbar_y_position">Posizione Y</string>
-    <string name="dual_activity">Doppia attività sull\'isola ridotta</string>
-    <string name="feedback_add_attachment">Aggiungi allegato (screenshot / log)</string>
+    <string name="dual_activity">Fino a 4 attività nell’isola compatta</string>
+    <string name="feedback_add_attachment">La bozza viene copiata in locale. Incollala nella nuova segnalazione su GitHub e aggiungi gli allegati manualmente. Non includere dati privati.</string>
     <string name="feedback_attached_file">File allegato</string>
     <string name="feedback_description">Descrizione *</string>
     <string name="feedback_email_chooser">Invia feedback via email</string>
@@ -214,7 +220,7 @@
     <string name="feedback_hint_bug_subject">es. problema al cursore di avanzamento</string>
     <string name="feedback_hint_feature_body">Descrivi la tua idea e come dovrebbe funzionare...</string>
     <string name="feedback_hint_feature_subject">es. isola sulla schermata di blocco</string>
-    <string name="feedback_send_action">Invia</string>
+    <string name="feedback_send_action">Copia e apri GitHub</string>
     <string name="feedback_subject">Oggetto</string>
     <string name="feedback_subtitle">Segnala un bug o condividi idee per Droidisland.</string>
     <string name="feedback_title">Invia feedback</string>
@@ -402,7 +408,7 @@
     <string name="action_low_power_mode">Risparmio energetico</string>
     <string name="action_low_power_sub">Impostazioni della modalità risparmio batteria</string>
     <string name="action_math">Operazioni matematiche</string>
-    <string name="action_math_sub">Calcola +, -, ×, ÷, % e salva in una variabile</string>
+    <string name="action_math_sub" formatted="false">Calcola +, -, ×, ÷, % e salva in una variabile</string>
     <string name="action_media_controls">Controlli multimediali</string>
     <string name="action_media_controls_sub">Riproduci, metti in pausa, alterna o salta traccia</string>
     <string name="action_mobile_data_sub">Attiva/disattiva o spegne i dati mobili</string>
@@ -448,6 +454,7 @@
     <string name="cd_dismiss">Chiudi</string>
     <string name="cd_download_icon">Icona download</string>
     <string name="cd_end_call">Termina chiamata</string>
+    <string name="call_hang_up_unavailable">Riaggancia dall’app di chiamata o dalla sua notifica.</string>
     <string name="cd_end_timer">Termina timer</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Attività in tempo reale</string>
@@ -457,6 +464,7 @@
     <string name="cd_next_track">Traccia successiva</string>
     <string name="cd_notification_icon">Icona notifica</string>
     <string name="cd_open_alarms">Apri sveglie</string>
+    <string name="island_shortcut_unavailable">Collegamento non disponibile su questo dispositivo.</string>
     <string name="cd_options">Opzioni</string>
     <string name="cd_pick_icon">Scegli icona</string>
     <string name="cd_play_pause">Riproduci/Pausa</string>
@@ -691,4 +699,23 @@
         <item quantity="one">%1$d in sospeso</item>
         <item quantity="other">%1$d in sospeso</item>
     </plurals>
+    <string name="home_tools_title">I tuoi strumenti</string>
+    <string name="home_island_title">L’isola</string>
+    <string name="home_island_description">Isola, aspetto e contenuti multimediali</string>
+    <string name="home_droidbar_description">Barra laterale e scorciatoie</string>
+    <string name="home_tasks_description">Crea e gestisci le tue azioni</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">Nuovi temi, colori e stili delle notifiche. Le funzioni attuali restano gratuite.</string>
+    <string name="home_plus_status">Anteprima del negozio. Gli acquisti non sono ancora disponibili.</string>
+    <string name="home_plus_close">Chiudi</string>
+    <string name="home_donate_unavailable">Nessun browser disponibile per aprire GitHub Sponsors.</string>
+    <string name="notifications_inherit_global">Impostazione globale</string>
+    <string name="notifications_profile_seconds">%1$d s</string>
+    <string name="notifications_profile_vibration">Vibrazione aggiuntiva</string>
+    <string name="notifications_vibration_none">Nessuna</string>
+    <string name="notifications_vibration_short">Breve</string>
+    <string name="notifications_vibration_double">Doppia</string>
+    <string name="notifications_profile_vibration_note">Aggiunge una vibrazione solo se il canale e il sistema lo consentono. Non modifica la notifica originale dell\'app.</string>
+    <string name="notifications_profile_preview">Anteprima animazione</string>
+    <string name="notifications_profile_duration_note">Si applica all’illuminazione dei bordi e alla comparsa nell’isola; la chiusura automatica resta facoltativa.</string>
 </resources>

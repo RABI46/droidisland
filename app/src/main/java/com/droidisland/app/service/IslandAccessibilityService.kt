@@ -69,10 +69,12 @@ class IslandAccessibilityService : AccessibilityService() {
         if (event != null && event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
+                    IslandOverlayService.onPhysicalVolumeKey()
                     SystemToolsManager.getInstance(applicationContext)
                         .onVolumeKeyPressed(AudioManager.ADJUST_RAISE)
                 }
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    IslandOverlayService.onPhysicalVolumeKey()
                     SystemToolsManager.getInstance(applicationContext)
                         .onVolumeKeyPressed(AudioManager.ADJUST_LOWER)
                 }

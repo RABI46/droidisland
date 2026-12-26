@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_scanner_title">Offline scanner</string>
+    <string name="quick_scanner_help">Read a QR code or digitize a document. Work entirely on your phone.</string>
+    <string name="quick_scanner_mode_qr">QR code</string>
+    <string name="quick_scanner_mode_document">Document</string>
+    <string name="quick_scanner_qr_hint">Photograph the QR code close up, in good light, or select an existing image.</string>
+    <string name="quick_scanner_document_hint">Take a clear photo of one page. Preview it, then save as a JPEG or PDF.</string>
+    <string name="quick_scanner_camera">Take a photo</string>
+    <string name="quick_scanner_choose_image">Choose an image</string>
+    <string name="quick_scanner_privacy">Nothing is opened or sent automatically. Only photos you explicitly save are retained in the library.</string>
+    <string name="quick_scanner_camera_denied">Camera permission was not granted. You can still choose an image.</string>
+    <string name="quick_scanner_camera_error">Camera unavailable. Try selecting an image.</string>
+    <string name="quick_scanner_image_error">Unable to read this image. Try another image under 16 MB.</string>
+    <string name="quick_scanner_no_qr">No readable QR code found. Try a closer, clearer photo.</string>
+    <string name="quick_scanner_qr_found">Code decoded on your device.</string>
+    <string name="quick_scanner_document_ready">Document ready. Check the preview below.</string>
+    <string name="quick_scanner_cancelled">Scan cancelled.</string>
+    <string name="quick_scanner_working">Processing on this device…</string>
+    <string name="quick_scanner_result">Decoded text</string>
+    <string name="quick_scanner_qr_label">QR code scan</string>
+    <string name="quick_scanner_document_label">Document scan</string>
+    <string name="quick_scanner_copy">Copy text</string>
+    <string name="quick_scanner_copied">Text copied.</string>
+    <string name="quick_scanner_copy_error">Could not copy the text.</string>
+    <string name="quick_scanner_save">Save locally</string>
+    <string name="quick_scanner_saved">Saved in the local library.</string>
+    <string name="quick_scanner_save_error">Unable to save. Check the library space and try again.</string>
+    <string name="quick_scanner_document_preview">Document preview</string>
+    <string name="quick_scanner_jpeg">Save JPEG</string>
+    <string name="quick_scanner_pdf">Save PDF</string>
+    <string name="quick_scanner_clear">Clear preview</string>
+</resources>

@@ -32,8 +32,10 @@ import android.widget.RemoteViews
 import android.widget.TextView
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.island.live.LiveActivityDetails
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
+import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.model.MediaInfo
 import com.droidisland.app.model.NotificationAction
@@ -59,6 +61,8 @@ class NotificationReceiverService : NotificationListenerService() {
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var settingsRepository: SettingsRepository
     private var currentSettings = IslandSettings()
+    private var callSettingsLoaded = false
+    private var listenerConnected = false
 
     private var mediaSessionManager: MediaSessionManager? = null
     private var activeMediaController: MediaController? = null
@@ -74,8 +78,23 @@ class NotificationReceiverService : NotificationListenerService() {
         instance = this
         settingsRepository = SettingsRepository(this)
         serviceScope.launch {
-            settingsRepository.settingsFlow.collectLatest {
+            settingsRepository.effectiveSettingsFlow.collectLatest {
+                if (!it.showNotifications || it.blockedPackages != currentSettings.blockedPackages) {
+                    IslandStateManager.updateNotification(null)
+                }
+                val refreshCall = !callSettingsLoaded || it.showCalls != currentSettings.showCalls ||
+                    it.blockedPackages != currentSettings.blockedPackages
+                val refreshProgress = !callSettingsLoaded || it.showLiveProgress != currentSettings.showLiveProgress ||
+                    it.blockedPackages != currentSettings.blockedPackages
                 currentSettings = it
+                callSettingsLoaded = true
+                if (refreshCall && listenerConnected) restoreOngoingCall()
+                if (refreshProgress) {
+                    if (!it.showLiveProgress) IslandStateManager.updateProgress(null)
+                    else if (listenerConnected) restoreLiveProgress()
+                    else IslandStateManager.removeProgressItems { item -> item.packageName in it.blockedPackages }
+                }
+                IslandStateManager.prioritizeNavigation(it.activeScene == IslandScene.TRIP)
                 if (!it.showMediaLyrics) com.droidisland.app.island.LyricsManager.clear()
                 IslandStateManager.dismissMediaOnPause = it.dismissMediaOnPause
                 refreshMedia()
@@ -192,37 +211,41 @@ class NotificationReceiverService : NotificationListenerService() {
             // Intentionally no-op: dismissing only dismisses the island card, not the system notification itself
         }
 
-        IslandStateManager.onSendReply = { key, replyText ->
-            val notif = IslandStateManager.activeNotification.value
-            if (notif != null && notif.key == key) {
-                val replyAction = notif.actions.firstOrNull { it.isReply }
-                if (replyAction?.actionIntent != null && replyAction.remoteInputKey != null) {
-                    val intent = Intent()
-                    val bundle = Bundle()
-                    bundle.putCharSequence(replyAction.remoteInputKey, replyText)
-                    val remoteInput = android.app.RemoteInput.Builder(replyAction.remoteInputKey).build()
-                    android.app.RemoteInput.addResultsToIntent(arrayOf(remoteInput), intent, bundle)
-                    try {
-                        val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            ActivityOptions.makeBasic().apply {
-                                pendingIntentBackgroundActivityStartMode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                            }.toBundle()
-                        } else null
-                        if (options != null) {
-                            replyAction.actionIntent.send(this@NotificationReceiverService, 0, intent, null, null, null, options)
-                        } else {
-                            replyAction.actionIntent.send(this@NotificationReceiverService, 0, intent)
-                        }
-                    } catch (e: Exception) {
-                        Log.e("NotificationReceiver", "Error sending reply", e)
-                    }
+        IslandStateManager.onSendReply = reply@{ key, replyText ->
+            val notif = IslandStateManager.conversations.value.firstOrNull { it.key == key }
+                ?: IslandStateManager.activeNotification.value?.takeIf { it.key == key }
+                ?: return@reply false
+            val action = notif.actions.firstOrNull { it.isReply } ?: return@reply false
+            val pending = action.actionIntent ?: return@reply false
+            val inputKey = action.remoteInputKey ?: return@reply false
+            val intent = Intent()
+            val input = android.app.RemoteInput.Builder(inputKey).build()
+            android.app.RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply {
+                putCharSequence(inputKey, replyText)
+            })
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val options = ActivityOptions.makeBasic().apply {
+                        pendingIntentBackgroundActivityStartMode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    }.toBundle()
+                    pending.send(this@NotificationReceiverService, 0, intent, null, null, null, options)
+                } else {
+                    pending.send(this@NotificationReceiverService, 0, intent)
                 }
+                true
+            } catch (_: PendingIntent.CanceledException) {
+                false
+            } catch (_: SecurityException) {
+                false
             }
         }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        listenerConnected = true
+        restoreOngoingCall()
+        if (callSettingsLoaded) restoreLiveProgress()
         try {
             mediaSessionManager = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val componentName = ComponentName(this, NotificationReceiverService::class.java)
@@ -244,6 +267,10 @@ class NotificationReceiverService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        listenerConnected = false
+        clearOngoingCall()
+        IslandStateManager.updateNotification(null)
+        IslandStateManager.removeProgressItems { it.packageName != packageName }
         try {
             mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener)
             for ((ctrl, cb) in controllerCallbacks) {
@@ -259,7 +286,12 @@ class NotificationReceiverService : NotificationListenerService() {
     override fun onDestroy() {
         com.droidisland.app.island.LyricsManager.clear()
         super.onDestroy()
+        IslandStateManager.onSendReply = null
+        IslandStateManager.updateNotification(null)
+        IslandStateManager.updateProgress(null)
         if (instance === this) {
+            listenerConnected = false
+            clearOngoingCall()
             instance = null
         }
         for ((ctrl, cb) in controllerCallbacks) {
@@ -493,13 +525,7 @@ class NotificationReceiverService : NotificationListenerService() {
 
         val appIconBitmap = getAppIconBitmap(controller.packageName)
 
-        var duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        if (duration <= 0L) {
-            val durationStr = metadata?.getString(MediaMetadata.METADATA_KEY_DURATION)
-            if (!durationStr.isNullOrBlank()) {
-                duration = durationStr.toLongOrNull() ?: 0L
-            }
-        }
+        var duration = runCatching { metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L }.getOrDefault(0L)
         if (duration <= 0L && notif != null) {
             val maxProgress = notif.notification.extras?.getInt(Notification.EXTRA_PROGRESS_MAX) ?: 0
             val isIndeterminate = notif.notification.extras?.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false) ?: false
@@ -603,7 +629,7 @@ class NotificationReceiverService : NotificationListenerService() {
     private var systemCallKey: String? = null
     private var callTimerJob: Job? = null
     private var callStartTimeMs: Long = 0L
-    private var activeEndCallAction: Notification.Action? = null
+    private var activeEndCallIntent: PendingIntent? = null
     private var activeMuteOrSpeakerAction: Notification.Action? = null
 
     private var systemTimerKey: String? = null
@@ -959,43 +985,39 @@ class NotificationReceiverService : NotificationListenerService() {
         val template = extras.getString(Notification.EXTRA_TEMPLATE) ?: ""
         val isCallCategory = notification.category == Notification.CATEGORY_CALL || template.contains("CallStyle")
 
-        val actions = notification.actions
-        val actionTitles = actions?.mapNotNull { it?.title?.toString()?.lowercase(java.util.Locale.ROOT) } ?: emptyList()
-
-        val hasAnswerOrDecline = actionTitles.any {
-            it.contains("answer") || it.contains("accept") || it.contains("decline") || it.contains("reject")
-        }
-        if (hasAnswerOrDecline) {
-            // Incoming (ringing) call -> user opted for active/ongoing calls only
-            return false
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val callType = extras.getInt("android.callType", -1)
-            if (callType == Notification.CallStyle.CALL_TYPE_INCOMING || callType == Notification.CallStyle.CALL_TYPE_SCREENING) {
-                return false
+        val phase = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            when (extras.getInt(Notification.EXTRA_CALL_TYPE, -1)) {
+                Notification.CallStyle.CALL_TYPE_ONGOING -> CallNotificationPhase.ONGOING
+                Notification.CallStyle.CALL_TYPE_INCOMING -> CallNotificationPhase.INCOMING
+                Notification.CallStyle.CALL_TYPE_SCREENING -> CallNotificationPhase.SCREENING
+                else -> null
             }
-            if (callType == Notification.CallStyle.CALL_TYPE_ONGOING) {
-                return true
-            }
-        }
-
-        val hasHangupAction = actionTitles.any {
-            it.contains("hang up") || it.contains("hangup") || it.contains("end call") || it == "end" || it.contains("leave") || it.contains("disconnect")
-        }
-
+        } else null
         val pkg = sbn.packageName.lowercase(java.util.Locale.ROOT)
         val isDialerPkg = pkg.contains("dialer") || pkg.contains("incallui") || pkg.contains("telecom") || pkg.contains("phone") ||
-                pkg == "com.whatsapp" || pkg == "org.telegram.messenger" || pkg == "com.discord" || pkg == "com.viber.voip" || pkg == "com.facebook.orca"
+            pkg == "com.whatsapp" || pkg == "org.telegram.messenger" || pkg == "com.discord" || pkg == "com.viber.voip" || pkg == "com.facebook.orca"
+        return isOngoingCallDetails(
+            phase = phase,
+            actionTitles = notification.actions.orEmpty().mapNotNull { it?.title?.toString() },
+            isCallCategory = isCallCategory,
+            isDialer = isDialerPkg,
+            text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+            subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        )
+    }
 
-        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "").lowercase(java.util.Locale.ROOT)
-        val subText = (extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: "").lowercase(java.util.Locale.ROOT)
-        val isIncomingText = text.contains("incoming call") || subText.contains("incoming call") || text.contains("ringing")
-        if (isIncomingText) return false
-
-        val isOngoingCallText = text.contains("ongoing call") || text.contains("call in progress") || subText.contains("ongoing call")
-
-        return (isCallCategory && (hasHangupAction || isDialerPkg || isOngoingCallText)) || (isDialerPkg && hasHangupAction)
+    private fun restoreOngoingCall(excludingKey: String? = null) {
+        if (!listenerConnected || !callSettingsLoaded || !currentSettings.showCalls) {
+            clearOngoingCall()
+            return
+        }
+        val call = runCatching { activeNotifications.orEmpty() }.getOrDefault(emptyArray())
+            .asSequence()
+            .filter { it.key != excludingKey && it.packageName != packageName &&
+                it.packageName !in currentSettings.blockedPackages }
+            .filter { sbn -> sbn.notification?.let { isOngoingCallNotification(sbn, it) } == true }
+            .maxByOrNull { it.postTime }
+        if (call != null) handleOngoingCallNotification(call) else clearOngoingCall()
     }
 
     private fun handleOngoingCallNotification(sbn: StatusBarNotification) {
@@ -1014,43 +1036,44 @@ class NotificationReceiverService : NotificationListenerService() {
             }
             ?: "Active Call"
 
-        activeEndCallAction = null
+        val actions = notification.actions.orEmpty().filter { it?.actionIntent != null }
+        val callStyleHangUp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            extras?.getInt(Notification.EXTRA_CALL_TYPE, -1) == Notification.CallStyle.CALL_TYPE_ONGOING
+        ) {
+            // CallStyle carries the real hang-up PendingIntent independently of its translated label.
+            @Suppress("DEPRECATION")
+            (extras.getParcelable(Notification.EXTRA_HANG_UP_INTENT) as? PendingIntent)
+                ?.takeIf { it.creatorPackage == sbn.packageName }
+        } else null
+        val labeledHangUp = findHangUpAction(actions.map { it.title?.toString() })
+            ?.let { actions[it].actionIntent }
+        activeEndCallIntent = callStyleHangUp ?: labeledHangUp
         activeMuteOrSpeakerAction = null
-
-        val actions = notification.actions
-        actions?.forEach { action ->
-            val aTitle = (action?.title?.toString() ?: "").lowercase(java.util.Locale.ROOT)
-            if (aTitle.contains("hang up") || aTitle.contains("hangup") || aTitle.contains("end") || aTitle.contains("leave") || aTitle.contains("disconnect")) {
-                activeEndCallAction = action
-            } else if (aTitle.contains("mute") || aTitle.contains("unmute") || aTitle.contains("speaker") || aTitle.contains("audio")) {
-                if (activeMuteOrSpeakerAction == null || aTitle.contains("mute")) {
-                    activeMuteOrSpeakerAction = action
+        actions.forEach { action ->
+            if (action.actionIntent != activeEndCallIntent) {
+                val title = action.title?.toString().orEmpty().lowercase(java.util.Locale.ROOT)
+                if (title.contains("mute") || title.contains("speaker") || title.contains("audio")) {
+                    if (activeMuteOrSpeakerAction == null || title.contains("mute")) {
+                        activeMuteOrSpeakerAction = action
+                    }
                 }
             }
-        }
-        if (activeEndCallAction == null && !actions.isNullOrEmpty()) {
-            activeEndCallAction = actions.last()
-        }
-        if (activeMuteOrSpeakerAction == null && actions != null && actions.size >= 2) {
-            activeMuteOrSpeakerAction = actions.firstOrNull { it != activeEndCallAction }
         }
 
         val muteTitleLower = activeMuteOrSpeakerAction?.title?.toString()?.lowercase(java.util.Locale.ROOT) ?: ""
         val isSpeakerButton = muteTitleLower.contains("speaker") || muteTitleLower.contains("audio")
         val isCurrentlyMuted = muteTitleLower.contains("unmute")
 
-        IslandStateManager.onEndCall = {
+        IslandStateManager.onEndCall = request@{
+            val hangUp = activeEndCallIntent ?: return@request false
             try {
-                activeEndCallAction?.actionIntent?.send()
+                hangUp.send()
+                // Dispatch does not prove the call has ended. Wait for the tracked notification.
+                true
             } catch (e: Exception) {
-                Log.e("NotificationReceiver", "Error sending end call intent", e)
+                Log.w("NotificationReceiver", "Call app did not accept the hang-up action", e)
+                false
             }
-            callTimerJob?.cancel()
-            callTimerJob = null
-            systemCallKey = null
-            activeEndCallAction = null
-            activeMuteOrSpeakerAction = null
-            IslandStateManager.updateCallState(ActiveCallState(isActive = false))
         }
 
         IslandStateManager.onToggleCallMuteOrSpeaker = {
@@ -1115,6 +1138,17 @@ class NotificationReceiverService : NotificationListenerService() {
                 }
             }
         }
+    }
+
+    private fun clearOngoingCall() {
+        systemCallKey = null
+        callTimerJob?.cancel()
+        callTimerJob = null
+        activeEndCallIntent = null
+        activeMuteOrSpeakerAction = null
+        IslandStateManager.onEndCall = null
+        IslandStateManager.onToggleCallMuteOrSpeaker = null
+        IslandStateManager.updateCallState(ActiveCallState(isActive = false))
     }
 
     private fun isScreenRecordingSavedNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
@@ -1269,6 +1303,81 @@ class NotificationReceiverService : NotificationListenerService() {
         }
     }
 
+    private fun liveDetails(sbn: StatusBarNotification, notification: Notification): LiveActivityDetails? {
+        val extras = notification.extras ?: return null
+        fun field(key: String) = extras.getCharSequence(key)?.toString().orEmpty()
+        return LiveActivityDetails.parse(
+            sbn.packageName, notification.category,
+            sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0,
+            (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
+            extras.getInt(Notification.EXTRA_PROGRESS, -1),
+            extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
+            extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
+            field(Notification.EXTRA_TITLE).ifBlank { field(Notification.EXTRA_TITLE_BIG) },
+            field(Notification.EXTRA_TEXT), field(Notification.EXTRA_BIG_TEXT),
+            field(Notification.EXTRA_SUB_TEXT), field(Notification.EXTRA_INFO_TEXT)
+        )
+    }
+
+    /** Preserve the source's actions without firing them, including after a listener reconnect. */
+    private fun readNotificationActions(notification: Notification): List<NotificationAction> {
+        val actions = mutableListOf<NotificationAction>()
+        notification.actions?.forEach { action ->
+            if (action != null && !action.title.isNullOrBlank()) {
+                val remoteInput = action.remoteInputs?.firstOrNull()
+                val choices = remoteInput?.choices?.map { it.toString() } ?: emptyList()
+                actions.add(
+                    NotificationAction(
+                        title = action.title.toString(),
+                        actionIntent = action.actionIntent,
+                        remoteInputKey = remoteInput?.resultKey,
+                        remoteInputLabel = remoteInput?.label?.toString(),
+                        remoteInputChoices = choices
+                    )
+                )
+            }
+        }
+        val isMessage = notification.category == Notification.CATEGORY_MESSAGE ||
+            notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
+        return if (isMessage) actions.sortedByDescending { it.isReply }.take(3) else actions.take(3)
+    }
+
+    /** Restore only currently posted, compatible live activities; never replay ordinary alerts, lighting or history. */
+    private fun restoreLiveProgress() {
+        IslandStateManager.removeProgressItems { it.packageName != packageName || it.packageName in currentSettings.blockedPackages }
+        if (!currentSettings.showLiveProgress || !listenerConnected) return
+        runCatching {
+            activeNotifications?.sortedBy { it.postTime }?.forEach { sbn ->
+                if (sbn.packageName == packageName || sbn.packageName in currentSettings.blockedPackages) return@forEach
+                val notification = sbn.notification ?: return@forEach
+                if (isMediaNotification(sbn, notification) || isTimerNotification(sbn, notification) ||
+                    isOngoingCallNotification(sbn, notification) || isScreenRecordingNotification(sbn, notification)) return@forEach
+                val details = liveDetails(sbn, notification) ?: return@forEach
+                val extras = notification.extras
+                val label = runCatching {
+                    val pm = packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
+                }.getOrDefault(sbn.packageName)
+                val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                    ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString() ?: label
+                IslandStateManager.updateProgress(NotificationInfo(
+                    key = sbn.key, packageName = sbn.packageName, appName = label,
+                    title = title, text = details.details,
+                    iconBitmap = extractNotificationBitmap(notification, sbn.packageName),
+                    contentIntent = notification.contentIntent,
+                    actions = readNotificationActions(notification),
+                    timestamp = sbn.postTime,
+                    progress = details.percentage ?: -1,
+                    maxProgress = if (details.percentage != null) 100 else 0,
+                    isIndeterminate = details.percentage == null,
+                    isOngoing = sbn.isOngoing,
+                    isNavigation = details.kind == LiveActivityDetails.Kind.NAVIGATION,
+                    liveActivityDetails = details
+                ))
+            }
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
         if (sbn == null) return
@@ -1279,7 +1388,10 @@ class NotificationReceiverService : NotificationListenerService() {
 
         val packageName = sbn.packageName
         if (packageName == this.packageName) return // Ignore self
-        if (currentSettings.blockedPackages.contains(packageName)) return
+        if (currentSettings.blockedPackages.contains(packageName)) {
+            IslandStateManager.removeProgressItem(sbn.key)
+            return
+        }
 
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
@@ -1310,18 +1422,13 @@ class NotificationReceiverService : NotificationListenerService() {
 
         // 1B. Detect active ongoing phone call notifications
         if (isOngoingCallNotification(sbn, notification)) {
-            if (currentSettings.showCalls) {
+            if (callSettingsLoaded && currentSettings.showCalls) {
                 handleOngoingCallNotification(sbn)
             }
             return
         } else if (systemCallKey == sbn.key) {
-            // Call notification transitioned out of ongoing state
-            systemCallKey = null
-            callTimerJob?.cancel()
-            callTimerJob = null
-            activeEndCallAction = null
-            activeMuteOrSpeakerAction = null
-            IslandStateManager.updateCallState(ActiveCallState(isActive = false))
+            // Another active call may remain (e.g. while switching between calls).
+            restoreOngoingCall(excludingKey = sbn.key)
         }
 
         // 1C. Detect active device timer notifications
@@ -1359,15 +1466,16 @@ class NotificationReceiverService : NotificationListenerService() {
             return
         }
 
-        // 3. Extract live progress tracking (e.g. Google Play Store, downloads, transfers, navigation)
-        val progress = extras.getInt(Notification.EXTRA_PROGRESS, -1)
-        val maxProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-        val isIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        // 3. Only display measurements / shipment or route details explicitly provided by source notifications.
+        val classified = liveDetails(sbn, notification)
+        val details = classified?.takeUnless {
+            !currentSettings.showLiveProgress && it.kind == LiveActivityDetails.Kind.DELIVERY
+        }
+        val hasProgress = details != null
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 || sbn.isOngoing
-        val isNavCategory = notification.category == Notification.CATEGORY_NAVIGATION
-        val isNavApp = packageName == "com.google.android.apps.maps" || packageName == "com.waze" || packageName.contains("maps")
-        val isNavigation = (isNavCategory || isNavApp) && isOngoing
-        val hasProgress = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0) || isNavigation
+        val isNavigation = details?.kind == LiveActivityDetails.Kind.NAVIGATION
+        // A notification may be updated from a live download into a completed ordinary notification.
+        if (!hasProgress || !currentSettings.showLiveProgress) IslandStateManager.removeProgressItem(sbn.key)
 
         // Separate check: live progress notifications vs normal notification alerts
         if (hasProgress) {
@@ -1385,7 +1493,7 @@ class NotificationReceiverService : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
             ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
 
-        if (title.isNullOrBlank() && text.isNullOrBlank()) return
+        if (title.isNullOrBlank() && text.isNullOrBlank() && !hasProgress) return
 
         val appName = try {
             val pm = packageManager
@@ -1427,43 +1535,48 @@ class NotificationReceiverService : NotificationListenerService() {
             com.droidisland.app.tools.SystemToolsManager.getInstance(this).triggerNotificationLighting(
                 packageName = packageName,
                 extractedColorArgb = extractedColor,
-                isPreview = false
+                isPreview = false,
+                notificationAllowsVibration = runCatching {
+                    val ranking = NotificationListenerService.Ranking()
+                    val flags = notification.flags
+                    (flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONLY_ALERT_ONCE)) == 0 &&
+                        currentRanking.getRanking(sbn.key, ranking) &&
+                        ranking.matchesInterruptionFilter() &&
+                        ranking.importance >= android.app.NotificationManager.IMPORTANCE_DEFAULT &&
+                        ranking.channel?.shouldVibrate() == true
+                }.getOrDefault(false)
             )
         }
 
         if (!hasProgress && !currentSettings.showNotifications) return
 
-        val actions = mutableListOf<NotificationAction>()
-        notification.actions?.forEach { action ->
-            if (action != null && !action.title.isNullOrBlank()) {
-                val remoteInput = action.remoteInputs?.firstOrNull()
-                val choices = remoteInput?.choices?.map { it.toString() } ?: emptyList()
-                actions.add(
-                    NotificationAction(
-                        title = action.title.toString(),
-                        actionIntent = action.actionIntent,
-                        remoteInputKey = remoteInput?.resultKey,
-                        remoteInputLabel = remoteInput?.label?.toString(),
-                        remoteInputChoices = choices
-                    )
-                )
-            }
-        }
+        val isMessage = notification.category == Notification.CATEGORY_MESSAGE ||
+            notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
+        if (!hasProgress && (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 &&
+            (isMessage || IslandStateManager.conversations.value.any { it.packageName == packageName })) return
 
         val notifInfo = NotificationInfo(
             key = sbn.key,
             packageName = packageName,
             appName = appName,
             title = title ?: appName,
-            text = text ?: "",
+            text = details?.details ?: text.orEmpty(),
             iconBitmap = iconBitmap,
             contentIntent = notification.contentIntent,
-            actions = actions.take(3),
+            actions = readNotificationActions(notification),
             timestamp = sbn.postTime,
-            progress = progress,
-            maxProgress = maxProgress,
-            isIndeterminate = isIndeterminate || (isNavigation && maxProgress <= 0),
-            isOngoing = isOngoing
+            progress = details?.percentage ?: -1,
+            maxProgress = if (details?.percentage != null) 100 else 0,
+            isIndeterminate = hasProgress && details?.percentage == null,
+            isOngoing = isOngoing,
+            isNavigation = isNavigation,
+            conversationId = if (!hasProgress && isMessage) {
+                notification.shortcutId?.takeIf { it.isNotBlank() }?.let { "${sbn.uid}:$packageName:$it" } ?: sbn.key
+            } else null,
+            liveActivityDetails = details,
+            popupDurationMs = if (hasProgress) null else com.droidisland.app.tools.resolveNotificationPopupDurationMs(
+                lightingCfg, packageName, com.droidisland.app.island.quicktools.IslandToolModes.state.value.discreet
+            )
         )
 
         if (hasProgress) {
@@ -1485,13 +1598,8 @@ class NotificationReceiverService : NotificationListenerService() {
             activeResumeAction = null
             IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
         }
-        if (systemCallKey == sbn.key || (sbn.notification != null && isOngoingCallNotification(sbn, sbn.notification))) {
-            systemCallKey = null
-            callTimerJob?.cancel()
-            callTimerJob = null
-            activeEndCallAction = null
-            activeMuteOrSpeakerAction = null
-            IslandStateManager.updateCallState(ActiveCallState(isActive = false))
+        if (systemCallKey == sbn.key) {
+            restoreOngoingCall(excludingKey = sbn.key)
         }
         if (systemTimerKey == sbn.key || (sbn.notification != null && isTimerNotification(sbn, sbn.notification))) {
             systemTimerKey = null

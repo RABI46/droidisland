@@ -51,6 +51,12 @@
     <string name="always_show_pill">Always Show Pill</string>
     <string name="anim_bounce">Bounce</string>
     <string name="anim_snap">Snap</string>
+    <string name="anim_preset_title">Animation preset</string>
+    <string name="anim_preset_smooth">Smooth</string>
+    <string name="anim_preset_snappy">Snappy</string>
+    <string name="anim_preset_bouncy">Bouncy</string>
+    <string name="anim_preset_custom">Custom curves. Choose a preset to reset the three curves.</string>
+    <string name="anim_preset_speed_help">The speed slider stays independent.</string>
     <string name="anim_speed">Animation Speed</string>
     <string name="anim_target_appear">Appear</string>
     <string name="anim_target_expand">Expand</string>
@@ -206,8 +212,8 @@
     <string name="droidbar_three_column_grid">3-column grid</string>
     <string name="droidbar_use_most_used">Use most used apps</string>
     <string name="droidbar_y_position">Y position</string>
-    <string name="dual_activity">Dual Activity on Minimised Island</string>
-    <string name="feedback_add_attachment">Add Attachment (Screenshot / Log)</string>
+    <string name="dual_activity">Up to 4 activities on the compact island</string>
+    <string name="feedback_add_attachment">Your draft is copied locally. Paste it into the new GitHub issue; add any attachments manually. Do not include private data.</string>
     <string name="feedback_attached_file">Attached file</string>
     <string name="feedback_description">Description *</string>
     <string name="feedback_email_chooser">Send Feedback via Email</string>
@@ -215,7 +221,7 @@
     <string name="feedback_hint_bug_subject">e.g. Media progress slider glitch</string>
     <string name="feedback_hint_feature_body">Describe your idea and how it should work...</string>
     <string name="feedback_hint_feature_subject">e.g. Add lock screen island support</string>
-    <string name="feedback_send_action">Send</string>
+    <string name="feedback_send_action">Copy &amp; open GitHub</string>
     <string name="feedback_subject">Subject</string>
     <string name="feedback_subtitle">Report a bug or share your feature ideas for Droidisland.</string>
     <string name="feedback_title">Send Feedback</string>
@@ -449,6 +455,7 @@
     <string name="cd_dismiss">Dismiss</string>
     <string name="cd_download_icon">Download Icon</string>
     <string name="cd_end_call">End Call</string>
+    <string name="call_hang_up_unavailable">Hang up in the call app or from its notification.</string>
     <string name="cd_end_timer">End Timer</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Live Activity</string>
@@ -458,6 +465,7 @@
     <string name="cd_next_track">Next Track</string>
     <string name="cd_notification_icon">Notification Icon</string>
     <string name="cd_open_alarms">Open Alarms</string>
+    <string name="island_shortcut_unavailable">Shortcut unavailable on this device.</string>
     <string name="cd_options">Options</string>
     <string name="cd_pick_icon">Pick icon</string>
     <string name="cd_play_pause">Play/Pause</string>
@@ -690,4 +698,23 @@
         <item quantity="one">%1$d Pending</item>
         <item quantity="other">%1$d Pending</item>
     </plurals>
+    <string name="home_tools_title">Your tools</string>
+    <string name="home_island_title">The island</string>
+    <string name="home_island_description">Your bubble and what it shows</string>
+    <string name="home_droidbar_description">Your shortcuts, close at hand</string>
+    <string name="home_tasks_description">Your automations</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">New themes, colors and notification styles. Current features stay free.</string>
+    <string name="home_plus_status">Store preview. Purchases are not available yet.</string>
+    <string name="home_plus_close">Close</string>
+    <string name="home_donate_unavailable">No browser available to open GitHub Sponsors.</string>
+    <string name="notifications_inherit_global">Global default</string>
+    <string name="notifications_profile_seconds">%1$d s</string>
+    <string name="notifications_profile_vibration">Extra vibration</string>
+    <string name="notifications_vibration_none">None</string>
+    <string name="notifications_vibration_short">Short</string>
+    <string name="notifications_vibration_double">Double</string>
+    <string name="notifications_profile_vibration_note">Adds vibration only when the notification channel and system allow it. Does not change the original app notification.</string>
+    <string name="notifications_profile_preview">Animation preview</string>
+    <string name="notifications_profile_duration_note">Applies to edge lighting and the island pop-in; auto-dismiss remains optional.</string>
 </resources>

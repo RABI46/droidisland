@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="charge_advanced_full">Batterie pleine</string>
+    <string name="charge_advanced_charging">En charge</string>
+    <string name="charge_advanced_paused">Branché · charge suspendue</string>
+    <string name="charge_advanced_waiting">En attente de mesures</string>
+    <string name="charge_advanced_temperature">%1$.1f °C</string>
+    <string name="charge_advanced_temp_unknown">Température indisponible</string>
+    <string name="charge_advanced_power">%1$.1f W côté batterie</string>
+    <string name="charge_advanced_eta_system">Environ %1$d min (Android)</string>
+    <string name="charge_advanced_eta_observed">Environ %1$d min (rythme observé)</string>
+    <string name="charge_advanced_eta_unknown">Durée restante inconnue</string>
+    <string name="charge_advanced_history_summary">%1$d%% → %2$d%% · %3$d min suivies</string>
+    <string name="charge_advanced_history_wait">Relevé en cours · %1$d min</string>
+    <string name="charge_advanced_history_empty">Aucune session observée</string>
+</resources>

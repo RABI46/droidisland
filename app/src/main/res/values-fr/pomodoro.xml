@@ -1,0 +1,15 @@
+<resources>
+    <string name="pomodoro_title">Pomodoro</string>
+    <string name="pomodoro_focus">Concentration (min)</string>
+    <string name="pomodoro_break">Pause (min)</string>
+    <string name="pomodoro_focus_phase">Concentration</string>
+    <string name="pomodoro_break_phase">Pause</string>
+    <string name="pomodoro_rounds">Cycles de travail</string>
+    <string name="pomodoro_start">Démarrer la session</string>
+    <string name="pomodoro_pause">Mettre en pause</string>
+    <string name="pomodoro_reset">Réinitialiser la session</string>
+    <string name="pomodoro_complete">Session terminée</string>
+    <string name="pomodoro_progress">%1$s · %2$d/%3$d · %4$s</string>
+    <string name="pomodoro_paused_label">En pause · %1$s</string>
+    <string name="pomodoro_help">Alterne concentration et pauses. La session est restaurée après fermeture sur le même démarrage du téléphone ; après un redémarrage, elle est mise en pause au dernier point enregistré. Pas d’alarme en arrière-plan.</string>
+</resources>

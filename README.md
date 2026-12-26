@@ -12,25 +12,20 @@ Un îlot flottant pour Android. Garde tes commandes de musique, d’appel et de 
   <a href="docs/presentation/03-DroidIsland-personnalisation.png"><img src="docs/presentation/03-DroidIsland-personnalisation.png" alt="Personnalisation : thèmes, dimensions et animations" width="31%"></a>
 </p>
 
-*Illustrations de présentation de la version stable. Cliquer sur une image pour l’agrandir.*
+*Illustrations de présentation de la version 1.6.0 (pas des captures de la 1.7.0). Cliquer sur une image pour l’agrandir.*
 
-## Nouveautés de la 1.5.0
+## Nouveautés de la 1.7.0
 
-- **Chrono + minuteur.** Lance les deux et ouvre l’îlot pour les voir en même temps. Chacun a ses commandes ; la bulle réduite n’affiche toujours qu’un seul des deux.
-- **Outils rapides.** Ouvre le panneau depuis l’îlot déployé ou depuis les réglages de l’îlot.
+- **Îlot multi-activités** : jusqu’à quatre bulles indépendantes et lisibles, selon la largeur disponible, avec défilement pour les activités supplémentaires. Les appels restent prioritaires.
+- **Alertes système** : casque Bluetooth ou filaire, volume, mode avion, Wi-Fi, VPN, partage de connexion, USB, économie d’énergie et autres états compatibles. Durée et visibilité personnalisables. La batterie du casque n'est affichée que si Android la fournit.
+- **Outils rapides** : chrono, minuteur, Pomodoro, alerte de charge, stationnement, calculatrice, mini-liste, ticket, sommeil, scanner QR et document, dessin, bibliothèque locale, compte à rebours daté et commandes volume/luminosité.
+- **Personnalisation** : thèmes clair, AMOLED, Porcelaine & Indigo, accents bleu et lagon ; styles de l’îlot Material, Verre et DroidIsland, dimensions et animations réglables.
+- **Suivi d’activités** : progression de livraison, GPS et téléchargements via les notifications Android compatibles ; mesures de charge réelles ; restauration locale des outils de chronométrage.
+- **Confidentialité** : scanner et bibliothèque hors ligne, import/export à la demande ; accès Caméra uniquement pour la capture et appareils à proximité pour les alertes Bluetooth. Les retours ouvrent un ticket du dépôt DroidIsland ; aucune adresse de support tierce et aucun envoi automatique de pièces jointes.
 
-| Outil | Ce qu’il fait |
-| --- | --- |
-| Pause de l’îlot | Le masque pendant 15, 30 ou 60 minutes sans couper les notifications Android. |
-| Alerte de charge | Te prévient quand la batterie atteint le seuil choisi, par exemple 80 %. |
-| Stationnement | Mémorise ta position sur demande et ouvre l’itinéraire retour quand tu en as besoin. |
-| Minuteur sommeil | Met en pause la musique ou le podcast après la durée choisie, si DroidIsland a accès aux commandes du média. |
-| Mode discret | Masque les noms, aperçus et réponses rapides dans l’îlot. |
-| Ticket épinglé | Ouvre rapidement un PDF ou une image de QR code que tu as choisi. |
-| Calcul express | Calcule une remise ou répartis une addition sans quitter ce que tu fais. |
-| Mini-liste | Garde une courte liste de tâches et coche-les depuis le panneau. |
+Les nouvelles interfaces sont disponibles en français et en anglais. Dans les autres langues proposées, les libellés non traduits utilisent l’anglais par défaut.
 
-Android peut retarder le minuteur sommeil en veille. Le thème **Porcelaine & Indigo**, la Droidbar et les automatismes restent disponibles.
+Les alertes et commandes dépendent des signaux fournis par Android et des autorisations choisies. Le scanner ne propose ni OCR ni correction automatique de perspective. Android peut retarder certaines actions pendant la veille ; le suivi des colis ne remplace pas un service de suivi dédié.
 
 ## Installer ou mettre à jour
 
@@ -48,7 +43,7 @@ DroidIsland demande **Android 10 ou plus récent**. Certaines commandes dépende
 
 L’affichage de l’îlot nécessite l’autorisation d’afficher par-dessus les autres applications. L’accès aux notifications sert aux aperçus, réponses et commandes média. L’accessibilité sert à certains gestes et actions système. Shizuku ou le root ne sont nécessaires que pour certaines commandes avancées.
 
-La localisation du stationnement est demandée quand tu choisis d’enregistrer un point, jamais en arrière-plan pour cet outil. Le point, le ticket épinglé et la mini-liste restent sur l’appareil. Ouvrir un itinéraire transmet le point à l’application de cartographie choisie. Les mises à jour consultent GitHub ; la météo et les paroles utilisent des services externes lorsqu’elles sont utilisées.
+La localisation du stationnement est demandée quand tu choisis d’enregistrer un point, jamais en arrière-plan pour cet outil. Le point, le ticket épinglé, la mini-liste et les fichiers de la bibliothèque sont conservés localement. Les fichiers de la bibliothèque sont exclus des sauvegardes Android ; les exports ne sont effectués que sur demande. Ouvrir un itinéraire transmet le point à l’application de cartographie choisie. Les mises à jour consultent GitHub ; la météo et les paroles utilisent des services externes lorsqu’elles sont utilisées.
 
 ## Développement
 
@@ -62,7 +57,7 @@ Le paquet Android est `com.droidisland.app`. Les APK destinés à la publication
 
 ## English summary
 
-DroidIsland is an Android overlay with a floating island, a sidebar and optional automations. Version 1.5.0 adds simultaneous stopwatch and countdown controls in the expanded island and eight quick tools. [Download the official APK](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk). Install it over the previous version to keep your settings.
+DroidIsland is an Android overlay with a floating island, a sidebar and optional automations. Version 1.7.0 adds up to four independent activities, configurable system alerts, expanded offline quick tools and appearance settings. [Download the official APK](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk). Install it over the previous version to keep your settings.
 
 ## Licence
 

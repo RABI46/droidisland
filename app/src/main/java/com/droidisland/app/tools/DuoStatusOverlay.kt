@@ -286,35 +286,9 @@ private fun readMobileDataLabel(context: Context): String? {
     val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return null
     if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return null
 
-    val netType = runCatching {
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            tm?.dataNetworkType ?: TelephonyManager.NETWORK_TYPE_UNKNOWN
-        } else {
-            @Suppress("DEPRECATION")
-            tm?.networkType ?: TelephonyManager.NETWORK_TYPE_UNKNOWN
-        }
-    }.getOrDefault(TelephonyManager.NETWORK_TYPE_UNKNOWN)
-
-    return when (netType) {
-        TelephonyManager.NETWORK_TYPE_NR -> "5G"
-        TelephonyManager.NETWORK_TYPE_LTE -> "LTE"
-        TelephonyManager.NETWORK_TYPE_HSPAP,
-        TelephonyManager.NETWORK_TYPE_HSPA,
-        TelephonyManager.NETWORK_TYPE_HSDPA,
-        TelephonyManager.NETWORK_TYPE_HSUPA -> "H+"
-        TelephonyManager.NETWORK_TYPE_UMTS,
-        TelephonyManager.NETWORK_TYPE_EVDO_0,
-        TelephonyManager.NETWORK_TYPE_EVDO_A,
-        TelephonyManager.NETWORK_TYPE_EVDO_B,
-        TelephonyManager.NETWORK_TYPE_EHRPD -> "3G"
-        TelephonyManager.NETWORK_TYPE_EDGE -> "E"
-        TelephonyManager.NETWORK_TYPE_GPRS,
-        TelephonyManager.NETWORK_TYPE_CDMA,
-        TelephonyManager.NETWORK_TYPE_1xRTT,
-        TelephonyManager.NETWORK_TYPE_GSM -> "2G"
-        else -> "4G"
-    }
+    // No phone-state permission is requested. Show verified cellular connectivity
+    // without guessing the radio generation (4G/5G).
+    return "Mobile"
 }
 
 private fun readSignalBars(context: Context): Int {

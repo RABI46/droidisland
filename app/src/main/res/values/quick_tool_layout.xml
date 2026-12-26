@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tools_customize">Customize tools</string>
+    <string name="quick_tools_customize_help">Choose which tools appear and their order. Active tools stay visible even when hidden.</string>
+    <string name="quick_tools_reset_layout">Reset order and visibility</string>
+    <string name="quick_tools_move_up">Move %1$s up</string>
+    <string name="quick_tools_move_down">Move %1$s down</string>
+    <string name="quick_tools_none_visible">No visible tools. Customize to show them again.</string>
+</resources>

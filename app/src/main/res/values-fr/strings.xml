@@ -52,6 +52,12 @@
     <string name="always_show_pill">Toujours afficher la pilule</string>
     <string name="anim_bounce">Rebond</string>
     <string name="anim_snap">Réactivité</string>
+    <string name="anim_preset_title">Style d’animation</string>
+    <string name="anim_preset_smooth">Fluide</string>
+    <string name="anim_preset_snappy">Rapide</string>
+    <string name="anim_preset_bouncy">Rebond</string>
+    <string name="anim_preset_custom">Courbes personnalisées. Choisir un style réinitialise les trois courbes.</string>
+    <string name="anim_preset_speed_help">La vitesse reste réglable indépendamment.</string>
     <string name="anim_speed">Vitesse d\'animation</string>
     <string name="anim_target_appear">Apparition</string>
     <string name="anim_target_expand">Déplier</string>
@@ -207,8 +213,8 @@
     <string name="droidbar_three_column_grid">Grille à 3 colonnes</string>
     <string name="droidbar_use_most_used">Utiliser les applications les plus utilisées</string>
     <string name="droidbar_y_position">Position Y</string>
-    <string name="dual_activity">Double activité sur l\'îlot réduit</string>
-    <string name="feedback_add_attachment">Ajouter une pièce jointe (capture / journal)</string>
+    <string name="dual_activity">Jusqu’à 4 activités sur l’îlot réduit</string>
+    <string name="feedback_add_attachment">Le brouillon est copié. Collez-le dans le nouveau ticket GitHub et ajoutez vos pièces jointes manuellement. N’y incluez pas de données privées.</string>
     <string name="feedback_attached_file">Fichier joint</string>
     <string name="feedback_description">Description *</string>
     <string name="feedback_email_chooser">Envoyer un commentaire par e-mail</string>
@@ -216,7 +222,7 @@
     <string name="feedback_hint_bug_subject">ex. problème du curseur de progression</string>
     <string name="feedback_hint_feature_body">Décrivez votre idée et son fonctionnement attendu...</string>
     <string name="feedback_hint_feature_subject">ex. prise en charge de l\'îlot sur l\'écran verrouillé</string>
-    <string name="feedback_send_action">Envoyer</string>
+    <string name="feedback_send_action">Copier et ouvrir GitHub</string>
     <string name="feedback_subject">Sujet</string>
     <string name="feedback_subtitle">Signalez un bug ou partagez vos idées de fonctionnalités pour Droidisland.</string>
     <string name="feedback_title">Envoyer un commentaire</string>
@@ -462,6 +468,7 @@
     <string name="cd_dismiss">Fermer</string>
     <string name="cd_download_icon">Icône de téléchargement</string>
     <string name="cd_end_call">Terminer l\'appel</string>
+    <string name="call_hang_up_unavailable">Raccroche dans l\'appli d\'appel ou depuis sa notification.</string>
     <string name="cd_end_timer">Arrêter le minuteur</string>
     <string name="cd_fps">FPS</string>
     <string name="cd_live_activity">Activité en direct</string>
@@ -471,6 +478,7 @@
     <string name="cd_next_track">Piste suivante</string>
     <string name="cd_notification_icon">Icône de notification</string>
     <string name="cd_open_alarms">Ouvrir les alarmes</string>
+    <string name="island_shortcut_unavailable">Raccourci indisponible sur cet appareil.</string>
     <string name="cd_options">Options</string>
     <string name="cd_pick_icon">Choisir une icône</string>
     <string name="cd_play_pause">Lecture/Pause</string>
@@ -687,4 +695,23 @@
     <string name="action_category_logic">Logique et variables</string>
     <string name="action_category_system">Système et appareil</string>
     <string name="action_category_flow">Flux et logique</string>
+    <string name="home_tools_title">Tes outils</string>
+    <string name="home_island_title">L’îlot</string>
+    <string name="home_island_description">La bulle et ce qu’elle affiche</string>
+    <string name="home_droidbar_description">Tes raccourcis à portée de main</string>
+    <string name="home_tasks_description">Tes automatismes</string>
+    <string name="home_plus_button">DroidIsland Plus</string>
+    <string name="home_plus_content">De nouveaux thèmes, couleurs et styles de notification. Les fonctions actuelles restent gratuites.</string>
+    <string name="home_plus_status">Aperçu de la boutique. Les achats ne sont pas encore disponibles.</string>
+    <string name="home_plus_close">Fermer</string>
+    <string name="home_donate_unavailable">Aucun navigateur disponible pour ouvrir GitHub Sponsors.</string>
+    <string name="notifications_inherit_global">Réglage global</string>
+    <string name="notifications_profile_seconds">%1$d s</string>
+    <string name="notifications_profile_vibration">Vibration supplémentaire</string>
+    <string name="notifications_vibration_none">Aucune</string>
+    <string name="notifications_vibration_short">Courte</string>
+    <string name="notifications_vibration_double">Double</string>
+    <string name="notifications_profile_vibration_note">Ajoute une vibration uniquement si le canal et le système le permettent. Ne modifie pas la notification de l\'application.</string>
+    <string name="notifications_profile_preview">Aperçu de l\'animation</string>
+    <string name="notifications_profile_duration_note">Durée de l’éclairage et de l’apparition dans l’îlot. La fermeture automatique reste facultative.</string>
 </resources>

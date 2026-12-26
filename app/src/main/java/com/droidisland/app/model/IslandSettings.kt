@@ -68,7 +68,9 @@ data class IslandSettings(
     val showWeather: Boolean = false,
     val showNetworkSpeed: Boolean = false,
     val showAlarm: Boolean = true,
+    val alarmCompactCountdown: Boolean = false,
     val showTimer: Boolean = true,
+    val lastIslandTimerMinutes: Int = 0,
     val autoDismissNotifications: Boolean = false,
     val notificationAutoDismissSeconds: Int = 3,
     val persistentCharging: Boolean = false,
@@ -122,8 +124,9 @@ data class IslandSettings(
     val droidbarShowBluetooth: Boolean = false,
     val droidbarEdgeSide: String = "RIGHT",
     val droidbarLayoutMode: String = "LIST",
-    val droidbarThreeColumnGridEnabled: Boolean = false
+    val droidbarThreeColumnGridEnabled: Boolean = false,
+    val activeScene: IslandScene? = null
 ) {
-    val isGlass: Boolean get() = designLanguage == DesignLanguage.GLASS || glassEnabled
+    val isGlass: Boolean get() = designLanguage == DesignLanguage.GLASS
     val isMaterial3: Boolean get() = designLanguage == DesignLanguage.MATERIAL3
 }

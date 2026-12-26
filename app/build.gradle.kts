@@ -47,8 +47,8 @@ android {
         minSdk = 29
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 17
+        versionName = "1.7.0"
     }
 
     signingConfigs {
@@ -64,7 +64,12 @@ android {
 
     buildTypes {
         debug {
-            // Local development only; never publish this APK.
+            // An independent test APK; never replaces or publishes the signed stable application.
+            applicationIdSuffix = ".alpha31test"
+            versionNameSuffix = "-test"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
             isMinifyEnabled = true
@@ -86,6 +91,12 @@ android {
       aidl = false
       buildConfig = false
       shaders = false
+    }
+
+    lint {
+        // English and French are maintained; other locales intentionally use
+        // Android's default English fallback for untranslated strings.
+        warning += "MissingTranslation"
     }
 
     testOptions {
@@ -143,6 +154,9 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
+  // Offline QR decoder (no remote service).
+  implementation("com.google.zxing:core:3.5.3")
 
   // Shizuku
   implementation("dev.rikka.shizuku:api:13.1.5")

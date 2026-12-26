@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_stopwatch">Chrono à tours</string>
+    <string name="island_clock_pause">Pause</string>
+    <string name="island_clock_resume">Reprendre</string>
+    <string name="island_clock_start">Démarrer</string>
+    <string name="island_clock_lap">Marquer un tour</string>
+    <string name="island_clock_reset">Remettre le chrono à zéro</string>
+    <string name="island_clock_lap_detail">Tour %1$d · %2$s</string>
+    <string name="island_clock_timer">Minuteur de l’îlot</string>
+    <string name="island_clock_finished">Minuteur terminé</string>
+    <string name="island_clock_enable_timer">Afficher dans l’îlot</string>
+    <string name="island_clock_duration_minutes">%1$d min</string>
+    <string name="island_clock_custom">Durée personnalisée (1 à 1 440 min)</string>
+    <string name="island_clock_restart">Relancer la dernière durée</string>
+    <string name="island_clock_stop">Arrêter le minuteur</string>
+    <string name="island_clock_alarm_option">Afficher le compte à rebours du réveil</string>
+    <string name="island_clock_alarm_help">Remplace l’heure dans la bulle compacte uniquement.</string>
+    <string name="island_clock_alarm_soon">&lt; 1 min</string>
+    <string name="island_clock_alarm_compact_hours">%1$d h %2$02d</string>
+    <string name="island_clock_alarm_compact_minutes">%1$d min</string>
+    <string name="island_clock_alarm_hours">Dans %1$d h %2$02d min</string>
+    <string name="island_clock_alarm_minutes">Dans %1$d min</string>
+    <string name="island_charge_from">%1$d%% → %2$d%% · %3$d min</string>
+    <string name="island_charge_since">Branché depuis %1$d min</string>
+    <string name="island_charge_observed">Suivi depuis %1$d min</string>
+    <string name="island_charge_tracking">Suivi de charge</string>
+    <string name="island_charge_tracking_help">Une fois branché, ouvre la bulle pour voir les détails de la charge.</string>
+</resources>

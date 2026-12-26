@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_app_theme_title">Thème de l’application</string>
+    <string name="appearance_app_theme_help">Modifie les réglages et les outils rapides. Le style de l’îlot se règle séparément ci-dessous.</string>
+    <string name="appearance_app_theme_system">Système (automatique)</string>
+    <string name="appearance_app_theme_light">Clair · Blanc et ardoise</string>
+    <string name="appearance_app_theme_amoled">AMOLED · Noir pur</string>
+    <string name="appearance_app_theme_classic">Classique · Porcelaine et indigo</string>
+    <string name="appearance_app_theme_accent">Couleur d’accent</string>
+    <string name="appearance_app_theme_lagoon">Lagon</string>
+    <string name="appearance_app_theme_blue">Bleu ardoise</string>
+</resources>

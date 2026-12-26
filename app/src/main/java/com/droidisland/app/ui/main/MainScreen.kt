@@ -55,10 +55,7 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
-import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -190,6 +187,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import com.droidisland.app.model.DEFAULT_MEDIA_LAYERS
 import com.droidisland.app.island.ExpandedMediaView
+import com.droidisland.app.island.islandSurface
 import com.droidisland.app.island.IslandStateManager
 import com.droidisland.app.island.MediaBottomWaveOverlay
 import com.droidisland.app.island.extractMediaAccentColor
@@ -212,7 +210,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -248,6 +245,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -269,6 +267,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.island.IslandAnimationPreset
 import com.droidisland.app.service.IslandOverlayService
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -438,21 +437,10 @@ fun MainScreen(
     var showFocusPrivacyGesturesPage by remember { mutableStateOf(false) }
     var selectedRootTab by remember { mutableIntStateOf(0) }
     var showFeedbackSheet by remember { mutableStateOf(false) }
+    var showPlusPreview by rememberSaveable { mutableStateOf(false) }
     var feedbackType by remember { mutableStateOf(FeedbackType.BUG) }
     var feedbackTitle by remember { mutableStateOf("") }
     var feedbackDescription by remember { mutableStateOf("") }
-    var attachmentUri by remember { mutableStateOf<Uri?>(null) }
-    var attachmentName by remember { mutableStateOf<String?>(null) }
-
-    val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            attachmentUri = uri
-            attachmentName = getAttachmentFileName(context, uri)
-        }
-    }
-
     // MainActivity refreshes permissions and starts the overlay once on resume.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -747,11 +735,12 @@ fun MainScreen(
                                         )
                                     }
                                     if (smoothProgress > 0.1f) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.doodle_rule),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(width = 82.dp, height = (smoothProgress * 8f).dp)
+                                        Spacer(
+                                            modifier = Modifier
+                                                .padding(top = 5.dp)
+                                                .size(width = 34.dp, height = 3.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(MaterialTheme.colorScheme.tertiary)
                                                 .alpha(smoothProgress)
                                         )
                                     }
@@ -780,29 +769,6 @@ fun MainScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                }
-                                FilledTonalIconButton(
-                                    onClick = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE))
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .align(Alignment.CenterEnd)
-                                        .graphicsLayer {
-                                            alpha = 0.7f + 0.3f * smoothProgress
-                                            val scale = 0.9f + 0.1f * smoothProgress
-                                            scaleX = scale
-                                            scaleY = scale
-                                        }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.doodle_heart),
-                                        contentDescription = stringResource(R.string.about_support_button)
-                                    )
                                 }
                             }
                         } else {
@@ -896,6 +862,19 @@ fun MainScreen(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         item {
+                                            HomeSupportActions(
+                                                onDonate = {
+                                                    try {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE)))
+                                                    } catch (_: android.content.ActivityNotFoundException) {
+                                                        Toast.makeText(context, R.string.home_donate_unavailable, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                onOpenPlus = { showPlusPreview = true },
+                                            )
+                                        }
+
+                                        item {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -937,75 +916,21 @@ fun MainScreen(
 
                                         item {
                                             SectionHeader(
-                                                title = stringResource(R.string.nav_utilities),
-                                                icon = Icons.Default.Widgets
+                                                title = stringResource(R.string.home_tools_title)
                                             )
                                         }
 
                                         item {
-                                            Column(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                SettingsCardItem(position = GroupPosition.TOP) {
-                                                    ListItem(
-                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold) },
-                                                        leadingContent = {
-                                                            CookieIconBox(icon = Icons.Default.Widgets)
-                                                        },
-                                                        trailingContent = {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = stringResource(R.string.cd_open_app),
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        },
-                                                        modifier = Modifier.clickable { showDroidislandPage = true }
-                                                    )
-                                                }
-
-                                                SettingsCardItem(position = GroupPosition.MIDDLE) {
-                                                    ListItem(
-                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text(stringResource(R.string.nav_droidbar), fontWeight = FontWeight.SemiBold) },
-                                                        leadingContent = {
-                                                            CookieIconBox(icon = Icons.Default.VerticalSplit)
-                                                        },
-                                                        trailingContent = {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = stringResource(R.string.cd_open_droidbar),
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        },
-                                                        modifier = Modifier.clickable { showDroidbarPage = true }
-                                                    )
-                                                }
-
-                                                SettingsCardItem(position = GroupPosition.BOTTOM) {
-                                                    ListItem(
-                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                                        headlineContent = { Text(stringResource(R.string.nav_tasks), fontWeight = FontWeight.SemiBold) },
-                                                        leadingContent = {
-                                                            CookieIconBox(icon = Icons.Default.Bolt)
-                                                        },
-                                                        trailingContent = {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                                                contentDescription = stringResource(R.string.cd_open_tasks),
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        },
-                                                        modifier = Modifier.clickable { showTasksPage = true }
-                                                    )
-                                                }
-                                            }
+                                            HomeUtilityCards(
+                                                onDroidIsland = { showDroidislandPage = true },
+                                                onDroidbar = { showDroidbarPage = true },
+                                                onTasks = { showTasksPage = true }
+                                            )
                                         }
 
+                                        item {
+                                            SceneSelector(settings.activeScene) { scene -> viewModel.updateSettings { it.copy(activeScene = scene) } }
+                                        }
                                         item { InstallationCheckCard(settings) }
 
                                         item {
@@ -1638,6 +1563,14 @@ fun MainScreen(
                 }
             }
 
+            item {
+                com.droidisland.app.island.IslandClockMenu(settings, viewModel::updateSettings)
+            }
+
+            item {
+                com.droidisland.app.island.quicktools.QuickToolActivityPanel()
+            }
+
             // SECTION 5B: SYSTEM ALERTS & INDICATORS (ALWAYS TOP PRIORITY)
             item {
                 SectionHeader(
@@ -1651,25 +1584,7 @@ fun MainScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    SettingsCardItem(position = GroupPosition.TOP, isActive = settings.showBluetooth) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text(stringResource(R.string.alert_bluetooth), fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.showBluetooth,
-                                    onCheckedChange = { show ->
-                                        viewModel.updateSettings { it.copy(showBluetooth = show) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showCharging) {
+                    SettingsCardItem(position = GroupPosition.TOP, isActive = settings.showCharging) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text(stringResource(R.string.alert_charging), fontWeight = FontWeight.SemiBold) },
@@ -1681,42 +1596,6 @@ fun MainScreen(
                                     checked = settings.showCharging,
                                     onCheckedChange = { show ->
                                         viewModel.updateSettings { it.copy(showCharging = show) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showRingerMode) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text(stringResource(R.string.alert_ring_modes), fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.showRingerMode,
-                                    onCheckedChange = { show ->
-                                        viewModel.updateSettings { it.copy(showRingerMode = show) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showAirplaneMode) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text(stringResource(R.string.alert_airplane), fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                Icon(Icons.Default.AirplanemodeActive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.showAirplaneMode,
-                                    onCheckedChange = { show ->
-                                        viewModel.updateSettings { it.copy(showAirplaneMode = show) }
                                     }
                                 )
                             }
@@ -1741,6 +1620,10 @@ fun MainScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                com.droidisland.app.island.alerts.SystemAlertsSettingsCard(settings, viewModel::updateSettings)
             }
 
             item {
@@ -1984,6 +1867,7 @@ fun MainScreen(
     }
 
     if (showSettingsBackup) SettingsBackupDialog(onDismiss = { showSettingsBackup = false })
+    if (showPlusPreview) PlusPreviewDialog(onDismiss = { showPlusPreview = false })
 
     // Feedback Bottom Sheet Dialog
     if (showFeedbackSheet) {
@@ -2107,61 +1991,11 @@ fun MainScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Attachment Section (optional)
-                if (attachmentUri == null) {
-                    FilledTonalButton(
-                        onClick = { filePickerLauncher.launch("*/*") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.feedback_add_attachment), fontSize = 13.sp)
-                    }
-                } else {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.AttachFile,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = attachmentName ?: stringResource(R.string.feedback_attached_file),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = {
-                                    attachmentUri = null
-                                    attachmentName = null
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.cd_remove_attachment),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.feedback_add_attachment),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 // Buttons: Cancel & Send
                 Row(
@@ -2199,65 +2033,17 @@ fun MainScreen(
                                 appendLine("----------------------------------------")
                             }
 
-                            val hasAttachment = attachmentUri != null
-                            val emailIntent = if (hasAttachment) {
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = context.contentResolver.getType(attachmentUri!!) ?: "*/*"
-                                    putExtra(Intent.EXTRA_EMAIL, arrayOf("velocityniele@gmail.com"))
-                                    putExtra(Intent.EXTRA_SUBJECT, subject)
-                                    putExtra(Intent.EXTRA_TEXT, body)
-                                    putExtra(Intent.EXTRA_STREAM, attachmentUri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                            } else {
-                                Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:velocityniele@gmail.com")).apply {
-                                    putExtra(Intent.EXTRA_EMAIL, arrayOf("velocityniele@gmail.com"))
-                                    putExtra(Intent.EXTRA_SUBJECT, subject)
-                                    putExtra(Intent.EXTRA_TEXT, body)
-                                }
-                            }
-
-                            // Copy details to clipboard as backup in case user wants to paste elsewhere
-                            try {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.feedback_title), body))
-                            } catch (_: Exception) {}
-
-                            val gmailIntent = Intent(emailIntent).setPackage("com.google.android.gm").apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                if (hasAttachment) {
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                            }
-
-                            try {
-                                if (context.packageManager.resolveActivity(gmailIntent, 0) != null) {
-                                    context.startActivity(gmailIntent)
-                                    Toast.makeText(context, context.getString(R.string.toast_opening_gmail, "velocityniele@gmail.com"), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    val chooser = Intent.createChooser(emailIntent, context.getString(R.string.feedback_email_chooser)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        if (hasAttachment) {
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                    }
-                                    context.startActivity(chooser)
-                                    Toast.makeText(context, context.getString(R.string.toast_choose_email, "velocityniele@gmail.com"), Toast.LENGTH_SHORT).show()
-                                }
-                            } catch (_: Exception) {
-                                val fallback = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:velocityniele@gmail.com?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(body))).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                runCatching {
-                                    context.startActivity(fallback)
-                                    Toast.makeText(context, context.getString(R.string.toast_opening_mail), Toast.LENGTH_SHORT).show()
-                                }
-                            }
+                            // Keep the draft local; GitHub opens an empty issue composer.
+                            // The user pastes the text, reviews it and attaches any files manually.
+                            val opened = runCatching {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("DroidIsland feedback", "$subject\n\n$body"))
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.ISSUES)))
+                            }.isSuccess
+                            if (!opened) return@Button
 
                             feedbackTitle = ""
                             feedbackDescription = ""
-                            attachmentUri = null
-                            attachmentName = null
                             showFeedbackSheet = false
                         },
                         enabled = feedbackDescription.isNotBlank(),
@@ -2397,22 +2183,6 @@ private const val PROGRESSIVE_BOTTOM_BLUR_AGSL = """
     }
 """
 
-// Keep system arrows and specialised glyphs; redraw only recognisable everyday icons.
-@Composable
-private fun notebookPainter(icon: androidx.compose.ui.graphics.vector.ImageVector): Painter {
-    val drawable = when (icon) {
-        Icons.Default.Settings, Icons.Default.Tune -> R.drawable.doodle_tools
-        Icons.Default.Smartphone -> R.drawable.doodle_phone
-        Icons.Default.CloudDownload -> R.drawable.doodle_download
-        Icons.Default.Widgets -> R.drawable.doodle_bubble
-        Icons.Default.VerticalSplit -> R.drawable.doodle_side
-        Icons.Default.Bolt -> R.drawable.doodle_bolt
-        Icons.Default.Notifications, Icons.Default.NotificationsActive -> R.drawable.doodle_bell
-        else -> null
-    }
-    return if (drawable != null) painterResource(drawable) else rememberVectorPainter(icon)
-}
-
 @Composable
 fun CookieIconBox(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -2421,7 +2191,7 @@ fun CookieIconBox(
     modifier: Modifier = Modifier
 ) {
     CookieIconBox(
-        painter = notebookPainter(icon),
+        painter = rememberVectorPainter(icon),
         contentDescription = contentDescription,
         isChecked = isChecked,
         modifier = modifier
@@ -2435,27 +2205,15 @@ fun CookieIconBox(
     isChecked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = MaterialTheme.colorScheme.primaryContainer
-    val iconTint = MaterialTheme.colorScheme.onPrimaryContainer
-    val cookieRotation by animateFloatAsState(
-        targetValue = if (isChecked) 45f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.45f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "cookieRotation"
-    )
+    val containerColor = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+    val iconTint = if (isChecked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
     Box(
-        modifier = modifier.size(38.dp),
+        modifier = modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { rotationZ = cookieRotation },
-            shape = M3Cookie6Shape,
-            color = containerColor
-        ) {}
         Icon(
             painter = painter,
             contentDescription = contentDescription,
@@ -2480,10 +2238,10 @@ fun ShortFloatingBottomNav(
 
     Surface(
         modifier = modifier,
-        shape = CircleShape,
+        shape = RoundedCornerShape(20.dp),
         color = barBackground,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
+        shadowElevation = 6.dp,
         border = BorderStroke(1.dp, barBorder)
     ) {
         Row(
@@ -2517,11 +2275,11 @@ fun ShortFloatingBottomNav(
                 Surface(
                     modifier = Modifier
                         .height(48.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(14.dp))
                         .selectable(selected = isSelected, role = androidx.compose.ui.semantics.Role.Tab) {
                             onSelectTab(idx)
                         },
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(16.dp),
                     color = itemBg,
                     contentColor = itemFg
                 ) {
@@ -2533,7 +2291,7 @@ fun ShortFloatingBottomNav(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            painter = notebookPainter(icon),
+                            imageVector = icon,
                             contentDescription = label,
                             tint = itemFg,
                             modifier = Modifier.size(22.dp)
@@ -2600,7 +2358,7 @@ fun SectionHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = notebookPainter(icon),
+                        imageVector = icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(16.dp)
@@ -2719,16 +2477,16 @@ fun SettingsCardItem(
     content: @Composable () -> Unit
 ) {
     val effectiveShape = if (isActive) {
-        RoundedCornerShape(20.dp)
+        RoundedCornerShape(14.dp)
     } else {
         getGroupedShape(position)
     }
 
     val animatedColor by animateColorAsState(
         targetValue = if (isActive) {
-            MaterialTheme.colorScheme.surfaceContainerHighest
+            MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerLowest
         },
         label = "itemBgColor"
     )
@@ -2737,7 +2495,8 @@ fun SettingsCardItem(
         modifier = modifier.fillMaxWidth(),
         shape = effectiveShape,
         color = animatedColor,
-        tonalElevation = if (isActive) 3.dp else 1.dp
+        tonalElevation = 0.dp,
+        border = if (isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
     ) {
         content()
     }
@@ -2798,19 +2557,7 @@ enum class FeedbackType {
     FEATURE
 }
 
-private fun getAttachmentFileName(context: Context, uri: Uri): String {
-    var name = "attachment"
-    try {
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (cursor.moveToFirst() && nameIndex >= 0) {
-                name = cursor.getString(nameIndex)
-            }
-        }
-    } catch (_: Exception) {
-    }
-    return name
-}
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2860,6 +2607,17 @@ fun DimensionsPage(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
+                CameraAlignment(settings) { placement ->
+                    onUpdateSettings { it.copy(
+                        isLeftCutout = placement.mode == CutoutModeOption.LEFT,
+                        isRightCutout = placement.mode == CutoutModeOption.RIGHT,
+                        isTeardropCutout = false,
+                        horizontalOffsetDp = placement.offsetX,
+                        topOffsetDp = placement.top,
+                    ) }
+                }
+            }
+            item {
                 val currentCutoutMode = when {
                     settings.isTeardropCutout -> CutoutModeOption.TEARDROP
                     settings.isLeftCutout -> CutoutModeOption.LEFT
@@ -2887,13 +2645,23 @@ fun DimensionsPage(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     SettingsCardItem(position = GroupPosition.TOP) {
-                        SliderSettingItem(
-                            label = stringResource(R.string.dim_width),
-                            value = settings.widthDp.toFloat(),
-                            unit = "dp",
-                            valueRange = 50f..260f,
-                            onValueChange = { onUpdateSettings { s -> s.copy(widthDp = it.roundToInt()) } }
-                        )
+                        Column {
+                            SliderSettingItem(
+                                label = stringResource(R.string.dim_width),
+                                value = settings.widthDp.toFloat(),
+                                unit = "dp",
+                                valueRange = 50f..260f,
+                                onValueChange = { onUpdateSettings { s -> s.copy(widthDp = it.roundToInt()) } }
+                            )
+                            if (settings.showDualActivityInCompact) {
+                                Text(
+                                    stringResource(R.string.multi_activity_width_hint),
+                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
 
                     SettingsCardItem(position = GroupPosition.MIDDLE) {
@@ -3265,6 +3033,7 @@ fun AppearancePage(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item { com.droidisland.app.theme.ThemeAppearanceCard() }
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -3376,6 +3145,27 @@ fun AppearancePage(
                                             )
                                         }
                                     }
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.section_preview),
+                                modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                                    .height(70.dp).clip(RoundedCornerShape(14.dp))
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFF43505A), Color(0xFF90999F)))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val previewHeight = settings.heightDp.dp.coerceIn(24.dp, 56.dp)
+                                val previewShape = RoundedCornerShape(settings.cornerRadiusDp.dp.coerceAtMost(previewHeight / 2))
+                                Box(
+                                    modifier = Modifier.width(settings.widthDp.dp.coerceIn(50.dp, 260.dp))
+                                        .height(previewHeight).clip(previewShape).islandSurface(settings, previewShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("02:45", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
                             }
                         }
@@ -3950,6 +3740,38 @@ fun AnimationCurveEditor(
                     Text(stringResource(R.string.action_reset))
                 }
             }
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                stringResource(R.string.anim_preset_title),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            val currentPreset = IslandAnimationPreset.selectedFor(settings)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IslandAnimationPreset.entries.forEach { preset ->
+                    val name = when (preset) {
+                        IslandAnimationPreset.SMOOTH -> R.string.anim_preset_smooth
+                        IslandAnimationPreset.SNAPPY -> R.string.anim_preset_snappy
+                        IslandAnimationPreset.BOUNCY -> R.string.anim_preset_bouncy
+                    }
+                    FilterChip(
+                        selected = currentPreset == preset,
+                        onClick = { onUpdateSettings(preset::applyTo) },
+                        label = { Text(stringResource(name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text(
+                stringResource(if (currentPreset == null) R.string.anim_preset_custom else R.string.anim_preset_speed_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
             Spacer(Modifier.height(10.dp))
 
             // Expand / Appear / Split segmented buttons matching screen record & live progress cards

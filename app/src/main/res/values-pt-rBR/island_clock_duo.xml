@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_duo_title">Cronômetro e temporizador juntos</string>
+    <string name="island_clock_duo_help">Mostra duas linhas na ilha expandida quando as duas ferramentas estão ativas. O modo compacto mostra só uma.</string>
+</resources>

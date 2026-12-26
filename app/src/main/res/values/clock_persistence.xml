@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_persistence_help">Clock tools resume after the app closes. After a phone restart, running tools pause at their last saved point. No background alarm when the app is closed.</string>
+</resources>

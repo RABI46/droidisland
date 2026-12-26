@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_calc_discount">Remise</string>
+    <string name="quick_calc_split">Partager l’addition</string>
+    <string name="quick_calc_amount">Montant</string>
+    <string name="quick_calc_people">Nombre de personnes</string>
+    <string name="quick_calc_percent" formatted="false">Remise (%)</string>
+    <string name="quick_calc_total_after">Prix final : %1$s</string>
+    <string name="quick_calc_saved">Économie : %1$s</string>
+    <string name="quick_calc_equal_share">Par personne : %1$s</string>
+    <string name="quick_calc_rounded_group">%1$d × %2$s</string>
+    <string name="quick_calc_invalid">Vérifie le montant et la deuxième valeur.</string>
+    <string name="quick_list_loading">Chargement de la liste…</string>
+    <string name="quick_list_load_failed">Impossible de lire la liste.</string>
+    <string name="quick_list_retry">Réessayer</string>
+    <string name="quick_list_save_failed">Impossible d’enregistrer la modification.</string>
+    <string name="quick_list_empty">Ta liste est vide.</string>
+    <string name="quick_list_progress">%1$d sur %2$d cochés</string>
+    <string name="quick_list_remove">Retirer %1$s</string>
+    <string name="quick_list_new">Nouvelle tâche</string>
+    <string name="quick_list_add">Ajouter</string>
+    <string name="quick_list_limit">Ta liste est pleine (%1$d tâches).</string>
+</resources>

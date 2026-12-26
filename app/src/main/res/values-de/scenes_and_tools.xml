@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_mobile">Mobilfunknetz</string>
+    <string name="network_generic">Netzwerk</string>
+    <string name="weather_unavailable">Wetter nicht verfügbar</string>
+    <string name="weather_last_known">%1$s · Letzter bekannter Stand %2$s</string>
+    <string name="weather_observed">%1$s · Stand %2$s</string>
+    <string name="scenes_title">Szenen</string>
+    <string name="scene_trip">Fahrt</string>
+    <string name="scene_work">Arbeit</string>
+    <string name="scene_night">Nacht</string>
+    <string name="scenes_description">Wähle eine Szene für Blase und Leiste. Beim Beenden gelten wieder deine Einstellungen.</string>
+    <string name="scene_trip_description">Navigation hat Vorrang. Die Leiste bietet die gespeicherte Route und Musiksteuerung.</string>
+    <string name="scene_work_description">Nachrichtenvorschauen sind ausgeblendet. Die Leiste bietet Timer, Notizen und Rechner.</string>
+    <string name="scene_night_description">Nachrichtenvorschauen, Vibrationen und Musikanimationen werden reduziert. Die Leiste bietet Helligkeit, Timer und Lautstärke.</string>
+    <string name="scene_start_trip">Fahrszene starten</string>
+    <string name="scene_end">Szene beenden</string>
+    <string name="camera_align">An meiner Kamera ausrichten</string>
+    <string name="camera_manual">Ziehe oben am Bildschirm, bis der Ring über der Kamera liegt.</string>
+    <string name="camera_detected">Kameraausschnitt erkannt. Ziehe oben am Bildschirm, um die Position anzupassen.</string>
+    <string name="camera_apply">Position übernehmen</string>
+    <string name="conversation_count">%1$d Unterhaltungen</string>
+    <string name="simulate_title">Automation simulieren</string>
+    <string name="simulate_description">Wähle einen Beispielauslöser für die Vorschau. Die Simulation nutzt temporäre Variablen und führt keine Geräteaktionen aus.</string>
+    <string name="simulate_manual">Manuell auslösen</string>
+    <string name="simulate_before">Akku vorher · %1$d%%</string>
+    <string name="simulate_after">Akku danach · %1$d%%</string>
+    <string name="simulate_no_match">Diese Änderung löst die Automation nicht aus.</string>
+    <string name="simulate_limit">Vorschau begrenzt. Nur die ersten Schritte werden angezeigt.</string>
+    <string name="simulate_write_settings">Berechtigung zum Ändern der Systemeinstellungen erforderlich.</string>
+    <string name="simulate_accessibility">Bedienungshilfedienst erforderlich.</string>
+    <string name="simulate_notifications">App- und Kanalbenachrichtigungen für diese Meldung aktivieren.</string>
+    <string name="simulate_listener">Benachrichtigungszugriff zum Entfernen von Meldungen anderer Apps erforderlich.</string>
+    <string name="simulate_bluetooth">Berechtigung für Bluetooth-Verbindungen zu Geräten in der Nähe erforderlich.</string>
+    <string name="simulate_panel">Öffnet die Android-Einstellungen.</string>
+    <string name="simulate_app_missing">Diese App ist auf dem Gerät nicht verfügbar.</string>
+    <string name="reply_unavailable">Diese Antwort kann nicht mehr gesendet werden.</string>
+</resources>

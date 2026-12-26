@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_app_theme_title">Application theme</string>
+    <string name="appearance_app_theme_help">Changes settings and quick tools. The island has its own style below.</string>
+    <string name="appearance_app_theme_system">System (automatic)</string>
+    <string name="appearance_app_theme_light">Light · White &amp; Slate</string>
+    <string name="appearance_app_theme_amoled">AMOLED · Pure black</string>
+    <string name="appearance_app_theme_classic">Classic · Porcelain &amp; Indigo</string>
+    <string name="appearance_app_theme_accent">Accent colour</string>
+    <string name="appearance_app_theme_lagoon">Lagoon</string>
+    <string name="appearance_app_theme_blue">Slate blue</string>
+</resources>

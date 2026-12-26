@@ -1,5 +1,6 @@
 package com.droidisland.app.island
 
+import com.droidisland.app.island.live.ProgressRegistry
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
 import com.droidisland.app.model.IslandPriority
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+internal const val INSTALLATION_PREVIEW_KEY = "droidisland:installation-preview"
 
 object IslandStateManager {
 
@@ -60,6 +63,10 @@ object IslandStateManager {
     fun setDeviceLocked(locked: Boolean) {
         if (_isDeviceLocked.value != locked) {
             _isDeviceLocked.value = locked
+            if (locked) {
+                clearInstallationPreview()
+                updateNotification(null)
+            }
             if (locked && _isExpanded.value) {
                 collapse()
             }
@@ -92,11 +99,43 @@ object IslandStateManager {
     private val _activeMedia = MutableStateFlow<MediaInfo?>(null)
     val activeMedia: StateFlow<MediaInfo?> = _activeMedia.asStateFlow()
 
+    private val burst = ConversationBurst()
+    private val _conversations = MutableStateFlow<List<NotificationInfo>>(emptyList())
+    val conversations = _conversations.asStateFlow()
+
     private val _activeNotification = MutableStateFlow<NotificationInfo?>(null)
     val activeNotification: StateFlow<NotificationInfo?> = _activeNotification.asStateFlow()
 
+    private val _installationPreview = MutableStateFlow<NotificationInfo?>(null)
+    internal val installationPreview = _installationPreview.asStateFlow()
+    private var installationPreviewJob: Job? = null
+
+    internal fun showInstallationPreview(sample: NotificationInfo) {
+        _installationPreview.value = sample
+        expand(IslandPriority.POP_NOTIFICATION)
+        installationPreviewJob?.cancel()
+        installationPreviewJob = scope.launch {
+            delay(6000)
+            clearInstallationPreview()
+        }
+    }
+
+    internal fun clearInstallationPreview() {
+        if (_installationPreview.value == null) return
+        dropInstallationPreview()
+        collapse()
+    }
+
+    private fun dropInstallationPreview() {
+        _installationPreview.value = null
+        installationPreviewJob?.cancel()
+        installationPreviewJob = null
+    }
+
     private val _activeProgress = MutableStateFlow<NotificationInfo?>(null)
     val activeProgress: StateFlow<NotificationInfo?> = _activeProgress.asStateFlow()
+    private val _activeProgressActivities = MutableStateFlow<List<NotificationInfo>>(emptyList())
+    val activeProgressActivities: StateFlow<List<NotificationInfo>> = _activeProgressActivities.asStateFlow()
 
     private val _screenRecordingState = MutableStateFlow(ScreenRecordingState())
     val screenRecordingState: StateFlow<ScreenRecordingState> = _screenRecordingState.asStateFlow()
@@ -147,7 +186,7 @@ object IslandStateManager {
     data class AlarmInfo(
         val triggerTimeMs: Long = 0L,
         val formattedTime: String = "",
-        val timeRemainingFormatted: String = "",
+        val remainingMinutes: Long? = null,
         val showIntent: android.app.PendingIntent? = null
     )
 
@@ -213,7 +252,7 @@ object IslandStateManager {
     var onTogglePauseRecording: (() -> Unit)? = null
 
     // Callbacks for active phone call controls
-    var onEndCall: (() -> Unit)? = null
+    var onEndCall: (() -> Boolean)? = null
     var onToggleCallMuteOrSpeaker: (() -> Unit)? = null
 
     // Callbacks for persistent widget actions
@@ -225,7 +264,7 @@ object IslandStateManager {
     var onDismissNotification: ((String) -> Unit)? = null
 
     // Callback to send direct reply to notification
-    var onSendReply: ((key: String, replyText: String) -> Unit)? = null
+    var onSendReply: ((key: String, replyText: String) -> Boolean)? = null
 
     private val _isFlashlightOn = MutableStateFlow(false)
     val isFlashlightOn: StateFlow<Boolean> = _isFlashlightOn.asStateFlow()
@@ -248,6 +287,9 @@ object IslandStateManager {
 
     val isTimerActive: Boolean
         get() = _activeTimerState.value.isActive
+
+    val isLocalTimerActive get() = IslandClockTools.countdown.value.active
+    val isStopwatchActive get() = IslandClockTools.stopwatch.value.active
 
     val isRecordingActive: Boolean
         get() = _screenRecordingState.value.isRecording
@@ -300,7 +342,7 @@ object IslandStateManager {
         get() = _alarmInfo.value != null
 
     val isOccupied: Boolean
-        get() = isCallActive || isRecordingActive || isTimerActive || isNotificationActive || isMediaActive || isProgressActive || isChargingActive || isUnlockActive || isBluetoothActive || isFlashlightActive || isRingerModeActive || isAirplaneModeActive || isClipboardActive || isAlarmActive
+        get() = isCallActive || isRecordingActive || isTimerActive || isLocalTimerActive || isStopwatchActive || isNotificationActive || isMediaActive || isProgressActive || isChargingActive || isUnlockActive || isBluetoothActive || isFlashlightActive || isRingerModeActive || isAirplaneModeActive || isClipboardActive || isAlarmActive
 
     // Live priority determination: Call is top priority, then Media, Flashlight, Progress, Screen Recording, and Notification alerts last
     val currentPriority: IslandPriority
@@ -311,7 +353,7 @@ object IslandStateManager {
                 isFlashlightActive -> IslandPriority.FLASHLIGHT
                 isProgressActive -> IslandPriority.PROGRESS
                 _screenRecordingState.value.isRecording -> IslandPriority.SCREEN_RECORDING
-                isTimerActive -> IslandPriority.TIMER
+                (isTimerActive || isLocalTimerActive || isStopwatchActive) -> IslandPriority.TIMER
                 _activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
                 isAlarmActive -> IslandPriority.ALARM
                 else -> IslandPriority.IDLE
@@ -433,8 +475,7 @@ object IslandStateManager {
 
     fun updatePersistentCharging(isCharging: Boolean, percentage: Int, wattage: Double? = null) {
         if (isCharging) {
-            val currentWattage = wattage ?: _persistentCharging.value?.wattage
-            _persistentCharging.value = ChargingInfo(percentage.coerceIn(0, 100), currentWattage)
+            _persistentCharging.value = ChargingInfo(percentage.coerceIn(0, 100), wattage)
         } else {
             _persistentCharging.value = null
         }
@@ -486,13 +527,21 @@ object IslandStateManager {
         }
     }
 
+    @Synchronized
     fun updateNotification(notification: NotificationInfo?) {
         if (notification != null && notification.hasProgress) {
             updateProgress(notification)
             return
         }
         autoDismissNotificationJob?.cancel()
+        if (_isDeviceLocked.value && notification != null) return
+        if (notification != null) clearInstallationPreview()
+        burst.post(notification, android.os.SystemClock.elapsedRealtime())
+        _conversations.value = burst.entries
         _activeNotification.value = notification
+        // A notification key belongs to a single activity kind. Publish the ordinary
+        // replacement before removing progress, so a transition never collapses the island.
+        if (notification != null) removeProgressItem(notification.key)
         if (notification == null) {
             _isPopInActive.value = false
             if (_isExpanded.value && (_expandedPriority.value == IslandPriority.POP_NOTIFICATION || !isOccupied)) {
@@ -503,61 +552,122 @@ object IslandStateManager {
                 }
             }
         } else {
-            triggerPopIn()
-            if (autoDismissNotifications) {
-                val notifKey = notification.key
-                autoDismissNotificationJob = scope.launch {
-                    delay(autoDismissNotificationSeconds * 1000L)
-                    if (_activeNotification.value?.key == notifKey && (!_isExpanded.value || _expandedPriority.value != IslandPriority.POP_NOTIFICATION)) {
-                        dismissCurrentNotification()
-                    }
-                }
+            triggerPopIn(notification.popupDurationMs ?: 4500L)
+            scheduleNotificationDismissal()
+        }
+    }
+
+    private fun scheduleNotificationDismissal() {
+        autoDismissNotificationJob?.cancel()
+        val active = _activeNotification.value ?: return
+        val key = active.key
+        if (!autoDismissNotifications) return
+        val duration = active.popupDurationMs?.coerceIn(2000L, 12000L) ?: autoDismissNotificationSeconds * 1000L
+        autoDismissNotificationJob = scope.launch {
+            delay(duration)
+            val reading = _isExpanded.value && _expandedPriority.value == IslandPriority.POP_NOTIFICATION
+            if (autoDismissNotifications && !reading && !_isKeyboardFocused.value && _activeNotification.value?.key == key) {
+                dismissCurrentNotification()
             }
         }
     }
 
+    private val progressRegistry = ProgressRegistry<NotificationInfo>(16, { it.key }, { it.isNavigation })
+    private var tripActive = false
+
+    @Synchronized
+    fun prioritizeNavigation(enabled: Boolean) {
+        tripActive = enabled
+        refreshProgress()
+    }
+
+    private fun refreshProgress() {
+        val entries = progressRegistry.snapshot(tripActive)
+        _activeProgressActivities.value = entries
+        _activeProgress.value = entries.firstOrNull()
+    }
+
+    @Synchronized
     fun updateProgress(progress: NotificationInfo?) {
-        _activeProgress.value = progress
-        if (progress == null) {
-            if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
-                if (!isOccupied) {
-                    collapse()
-                } else {
-                    _expandedPriority.value = null
-                }
-            }
-        }
+        if (progress == null) progressRegistry.clear()
+        else progressRegistry.put(progress)
+        refreshProgress()
+        if (progress == null) clearExpandedProgressIfEmpty()
+        else removeOrdinaryNotification(progress.key)
     }
 
-    fun removeNotification(key: String) {
-        var removed = false
-        if (_activeNotification.value?.key == key) {
-            autoDismissNotificationJob?.cancel()
-            _activeNotification.value = null
+    @Synchronized
+    fun removeProgressItem(key: String): Boolean {
+        if (!progressRegistry.remove(key)) return false
+        refreshProgress()
+        clearExpandedProgressIfEmpty()
+        return true
+    }
+
+    @Synchronized
+    fun removeProgressItems(predicate: (NotificationInfo) -> Boolean) {
+        progressRegistry.removeIf { predicate(it) }
+        refreshProgress()
+        clearExpandedProgressIfEmpty()
+    }
+
+    private fun clearExpandedProgressIfEmpty() {
+        if (!_isExpanded.value || _activeProgress.value != null) return
+        if (!isOccupied) collapse()
+        else if (_expandedPriority.value == IslandPriority.PROGRESS) _expandedPriority.value = null
+    }
+
+    // Called only by synchronized activity update/removal methods. Do not remove
+    // progress for the same key: a notification may have just changed activity kind.
+    private fun removeOrdinaryNotification(key: String): Boolean {
+        val contained = burst.entries.any { it.key == key }
+        val active = _activeNotification.value?.key == key
+        if (!contained && !active) return false
+        burst.remove(key)
+        _conversations.value = burst.entries
+        if (active) {
+            _activeNotification.value = burst.entries.firstOrNull()
+            if (_activeNotification.value == null && _expandedPriority.value == IslandPriority.POP_NOTIFICATION) {
+                _expandedPriority.value = null
+            }
+            scheduleNotificationDismissal()
             _isPopInActive.value = false
-            removed = true
         }
-        if (_activeProgress.value?.key == key) {
-            _activeProgress.value = null
-            removed = true
+        return true
+    }
+
+    @Synchronized
+    fun removeNotification(key: String) {
+        if (_installationPreview.value?.key == key) {
+            clearInstallationPreview()
+            return
         }
+        var removed = removeOrdinaryNotification(key)
+        if (removeProgressItem(key)) removed = true
         if (removed && _isExpanded.value && !isOccupied) {
             collapse()
         }
     }
 
-    fun triggerPopIn() {
+    fun triggerPopIn(durationMs: Long = 4500L) {
         _isPopInActive.value = true
         popInJob?.cancel()
         popInJob = scope.launch {
-            delay(4500) // Bubble pop-in for 4.5 seconds then auto-shrink to compact
+            delay(durationMs.coerceIn(2000L, 12000L)) // Per-app timing; default 4.5 seconds.
             _isPopInActive.value = false
         }
     }
 
+    @Synchronized
     fun dismissCurrentNotification(): Boolean {
+        if (_installationPreview.value != null) {
+            clearInstallationPreview()
+            return true
+        }
         autoDismissNotificationJob?.cancel()
-        val notif = _activeNotification.value ?: return false
+        if (_activeNotification.value == null) return false
+        burst.post(null, 0L)
+        _conversations.value = emptyList()
         // Dismiss card only, without cancelling actual system notification
         _activeNotification.value = null
         _isPopInActive.value = false
@@ -571,18 +681,13 @@ object IslandStateManager {
         return true
     }
 
-    fun dismissProgress(): Boolean {
-        val prog = _activeProgress.value ?: return false
-        // Dismiss card only, without cancelling actual system notification
-        _activeProgress.value = null
-        if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
-            if (!isOccupied) {
-                collapse()
-            } else {
-                _expandedPriority.value = null
-            }
-        }
-        return true
+    @Synchronized
+    fun dismissProgress(): Boolean = _activeProgress.value?.key?.let { dismissProgress(it) } ?: false
+
+    @Synchronized
+    fun dismissProgress(key: String): Boolean {
+        // Dismiss only this island item, not the underlying Android notification or unrelated activity.
+        return removeProgressItem(key)
     }
 
     fun updateRecordingState(state: ScreenRecordingState) {
@@ -594,6 +699,7 @@ object IslandStateManager {
     }
 
     fun updateCallState(state: ActiveCallState) {
+        if (state.isActive) clearInstallationPreview()
         val wasActive = _activeCallState.value.isActive
         _activeCallState.value = state
         if (wasActive && !state.isActive && _isExpanded.value && (_expandedPriority.value == IslandPriority.CALL || !isOccupied)) {
@@ -611,9 +717,12 @@ object IslandStateManager {
     }
 
     fun collapse() {
+        dropInstallationPreview()
+        val wasExpanded = _isExpanded.value
         _isExpanded.value = false
         _expandedPriority.value = null
         _isKeyboardFocused.value = false
+        if (wasExpanded && _activeNotification.value != null) scheduleNotificationDismissal()
     }
 
     fun toggleExpand(priority: IslandPriority? = null) {

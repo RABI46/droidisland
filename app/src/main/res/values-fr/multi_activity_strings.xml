@@ -1,0 +1,5 @@
+<resources>
+    <string name="multi_activity_count">%1$d activités en cours</string>
+    <string name="multi_activity_accessibility">%1$d activités visibles sur %2$d. Ouvrir l’îlot pour toutes les afficher.</string>
+    <string name="multi_activity_width_hint">Largeur préférée. L’îlot s’élargit si nécessaire pour afficher jusqu’à quatre activités lisibles.</string>
+</resources>

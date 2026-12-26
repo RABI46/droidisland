@@ -258,6 +258,8 @@ private fun TaskShortcutCard(
     val scale = remember { Animatable(1f) }
     val coroutineScope = rememberCoroutineScope()
     var showOptionsSheet by remember { mutableStateOf(false) }
+    var simulating by remember { mutableStateOf(false) }
+    if (simulating) SimulationDialog(shortcut.actions, shortcut.triggers) { simulating = false }
 
     fun triggerBounce() {
         coroutineScope.launch {
@@ -366,6 +368,9 @@ private fun TaskShortcutCard(
                     Text(stringResource(R.string.task_run_now), fontWeight = FontWeight.Bold)
                 }
 
+                OutlinedButton(onClick = { showOptionsSheet = false; simulating = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.simulate_title))
+                }
                 if (shortcut.triggers.isNotEmpty()) {
                     FilledTonalButton(
                         onClick = {

@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.model.IslandScene
+import com.droidisland.app.model.forActiveScene
 import com.droidisland.app.model.DEFAULT_FEATURE_PRIORITIES
 import com.droidisland.app.model.DEFAULT_MEDIA_LAYERS
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,7 @@ private val Context.dataStore by preferencesDataStore(name = "island_settings")
 class SettingsRepository(private val context: Context) {
 
     private object PreferencesKeys {
+        val ACTIVE_SCENE = stringPreferencesKey("active_scene")
         val IS_ENABLED = booleanPreferencesKey("is_enabled")
         val WIDTH_DP = intPreferencesKey("width_dp")
         val HEIGHT_DP = intPreferencesKey("height_dp")
@@ -60,7 +63,9 @@ class SettingsRepository(private val context: Context) {
         val SHOW_WEATHER = booleanPreferencesKey("show_weather")
         val SHOW_NETWORK_SPEED = booleanPreferencesKey("show_network_speed")
         val SHOW_ALARM = booleanPreferencesKey("show_alarm")
+        val ALARM_COMPACT_COUNTDOWN = booleanPreferencesKey("alarm_compact_countdown")
         val SHOW_TIMER = booleanPreferencesKey("show_timer")
+        val LAST_ISLAND_TIMER_MINUTES = intPreferencesKey("last_island_timer_minutes")
         val AUTO_DISMISS_NOTIFICATIONS = booleanPreferencesKey("auto_dismiss_notifications")
         val NOTIFICATION_AUTO_DISMISS_SECONDS = intPreferencesKey("notification_auto_dismiss_seconds")
         val PERSISTENT_CHARGING = booleanPreferencesKey("persistent_charging")
@@ -127,6 +132,7 @@ class SettingsRepository(private val context: Context) {
         }
 
         IslandSettings(
+            activeScene = IslandScene.fromName(preferences[PreferencesKeys.ACTIVE_SCENE]),
             isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
             widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
             heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
@@ -166,7 +172,9 @@ class SettingsRepository(private val context: Context) {
             showWeather = preferences[PreferencesKeys.SHOW_WEATHER] ?: false,
             showNetworkSpeed = preferences[PreferencesKeys.SHOW_NETWORK_SPEED] ?: false,
             showAlarm = preferences[PreferencesKeys.SHOW_ALARM] ?: true,
+            alarmCompactCountdown = preferences[PreferencesKeys.ALARM_COMPACT_COUNTDOWN] ?: false,
             showTimer = preferences[PreferencesKeys.SHOW_TIMER] ?: true,
+            lastIslandTimerMinutes = (preferences[PreferencesKeys.LAST_ISLAND_TIMER_MINUTES] ?: 0).coerceIn(0, 1440),
             autoDismissNotifications = preferences[PreferencesKeys.AUTO_DISMISS_NOTIFICATIONS] ?: false,
             notificationAutoDismissSeconds = preferences[PreferencesKeys.NOTIFICATION_AUTO_DISMISS_SECONDS] ?: 3,
             persistentCharging = preferences[PreferencesKeys.PERSISTENT_CHARGING] ?: false,
@@ -246,6 +254,8 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    val effectiveSettingsFlow = settingsFlow.map(IslandSettings::forActiveScene)
+
     suspend fun updateSettings(update: (IslandSettings) -> IslandSettings) {
         context.dataStore.edit { preferences ->
             val resolvedSpeed = preferences[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] ?: run {
@@ -257,6 +267,7 @@ class SettingsRepository(private val context: Context) {
             }
 
             val current = IslandSettings(
+                activeScene = IslandScene.fromName(preferences[PreferencesKeys.ACTIVE_SCENE]),
                 isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
                 widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
                 heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
@@ -295,8 +306,10 @@ class SettingsRepository(private val context: Context) {
                 showRam = preferences[PreferencesKeys.SHOW_RAM] ?: false,
                 showWeather = preferences[PreferencesKeys.SHOW_WEATHER] ?: false,
                 showNetworkSpeed = preferences[PreferencesKeys.SHOW_NETWORK_SPEED] ?: false,
-                    showAlarm = preferences[PreferencesKeys.SHOW_ALARM] ?: true,
-            showTimer = preferences[PreferencesKeys.SHOW_TIMER] ?: true,
+                showAlarm = preferences[PreferencesKeys.SHOW_ALARM] ?: true,
+                alarmCompactCountdown = preferences[PreferencesKeys.ALARM_COMPACT_COUNTDOWN] ?: false,
+                showTimer = preferences[PreferencesKeys.SHOW_TIMER] ?: true,
+                lastIslandTimerMinutes = (preferences[PreferencesKeys.LAST_ISLAND_TIMER_MINUTES] ?: 0).coerceIn(0, 1440),
                 autoDismissNotifications = preferences[PreferencesKeys.AUTO_DISMISS_NOTIFICATIONS] ?: false,
                 notificationAutoDismissSeconds = preferences[PreferencesKeys.NOTIFICATION_AUTO_DISMISS_SECONDS] ?: 3,
                 persistentCharging = preferences[PreferencesKeys.PERSISTENT_CHARGING] ?: false,
@@ -377,6 +390,8 @@ class SettingsRepository(private val context: Context) {
 
             val newSettings = update(current)
 
+            newSettings.activeScene?.let { preferences[PreferencesKeys.ACTIVE_SCENE] = it.name }
+                ?: preferences.remove(PreferencesKeys.ACTIVE_SCENE)
             preferences[PreferencesKeys.IS_ENABLED] = newSettings.isEnabled
             preferences[PreferencesKeys.WIDTH_DP] = newSettings.widthDp
             preferences[PreferencesKeys.HEIGHT_DP] = newSettings.heightDp
@@ -417,7 +432,9 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.SHOW_WEATHER] = newSettings.showWeather
             preferences[PreferencesKeys.SHOW_NETWORK_SPEED] = newSettings.showNetworkSpeed
             preferences[PreferencesKeys.SHOW_ALARM] = newSettings.showAlarm
+            preferences[PreferencesKeys.ALARM_COMPACT_COUNTDOWN] = newSettings.alarmCompactCountdown
             preferences[PreferencesKeys.SHOW_TIMER] = newSettings.showTimer
+            preferences[PreferencesKeys.LAST_ISLAND_TIMER_MINUTES] = newSettings.lastIslandTimerMinutes.coerceIn(0, 1440)
             preferences[PreferencesKeys.AUTO_DISMISS_NOTIFICATIONS] = newSettings.autoDismissNotifications
             preferences[PreferencesKeys.NOTIFICATION_AUTO_DISMISS_SECONDS] = newSettings.notificationAutoDismissSeconds
             preferences[PreferencesKeys.PERSISTENT_CHARGING] = newSettings.persistentCharging

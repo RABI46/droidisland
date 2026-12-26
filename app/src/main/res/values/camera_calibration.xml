@@ -1,0 +1,11 @@
+<resources>
+    <string name="camera_use_detected">Use detected position</string>
+    <string name="camera_detected_limited">The cutout is outside the available adjustment range. The closest safe position is shown.</string>
+    <string name="camera_screen_too_small">The screen is too small for this bubble. Rotate the device or reduce the bubble dimensions.</string>
+    <string name="camera_coordinates">Horizontal: %1$d dp · Vertical: %2$d dp</string>
+    <string name="camera_nudge_left">← Left (1 dp)</string>
+    <string name="camera_nudge_right">Right (1 dp) →</string>
+    <string name="camera_nudge_up">↑ Up (1 dp)</string>
+    <string name="camera_nudge_down">↓ Down (1 dp)</string>
+    <string name="camera_reset">Reset position</string>
+</resources>

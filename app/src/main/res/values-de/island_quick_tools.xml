@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tools_title">Schnellwerkzeuge</string>
+    <string name="quick_tools_back">Zurück</string>
+    <string name="quick_tools_close">Schließen</string>
+    <string name="quick_tools_active">Aktiv</string>
+    <string name="quick_tools_pause">Insel pausieren</string>
+    <string name="quick_tools_charge">Ladehinweis</string>
+    <string name="quick_tools_parking">Parkplatz</string>
+    <string name="quick_tools_sleep">Einschlaftimer</string>
+    <string name="quick_tools_discreet">Diskreter Modus</string>
+    <string name="quick_tools_ticket">Angeheftetes Ticket</string>
+    <string name="quick_tools_calculator">Schnellrechner</string>
+    <string name="quick_tools_checklist">Checkliste</string>
+    <string name="quick_tools_pause_help">Die Insel erscheint automatisch wieder. Android-Benachrichtigungen bleiben aktiv.</string>
+    <string name="quick_tools_remaining">Kehrt in etwa %1$d Min. zurück</string>
+    <string name="quick_tools_resume">Insel jetzt anzeigen</string>
+    <string name="quick_tools_pause_minutes">Für %1$d Min. ausblenden</string>
+    <string name="quick_tools_discreet_help">Blendet Namen, Vorschauen und Schnellantworten in der Insel aus.</string>
+    <string name="quick_tools_private_notification">Benachrichtigung ausgeblendet</string>
+    <string name="quick_tools_private_call">Laufender Anruf</string>
+</resources>

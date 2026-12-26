@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_duo_title">Stopwatch and timer together</string>
+    <string name="island_clock_duo_help">Show two rows in the expanded island when both tools are active. Compact mode still shows one.</string>
+</resources>

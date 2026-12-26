@@ -37,6 +37,11 @@ object PermissionHelper {
         return NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
     }
 
+    /** Optional permission for actual Bluetooth device names and reported battery data. */
+    fun isBluetoothConnectGranted(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
     fun isNotificationPostingGranted(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(

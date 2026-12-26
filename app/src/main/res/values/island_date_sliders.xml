@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_date_countdown_title">Dated countdown</string>
+    <string name="quick_date_countdown_help">Choose a future date and time. The countdown is kept on your device, including after a restart. No wake-up alarm is scheduled.</string>
+    <string name="quick_date_countdown_finished">Countdown complete</string>
+    <string name="quick_date_countdown_days_hms">%1$d d · %2$02d:%3$02d:%4$02d</string>
+    <string name="quick_date_countdown_hms">%1$02d:%2$02d:%3$02d</string>
+    <string name="quick_date_countdown_target">Target: %1$s at %2$s</string>
+    <string name="quick_date_countdown_invalid">Choose a valid date and time in the future.</string>
+    <string name="quick_date_countdown_save_error">The countdown could not be saved.</string>
+    <string name="quick_date_countdown_change">Change</string>
+    <string name="quick_date_countdown_pick">Choose a date and time</string>
+    <string name="quick_date_countdown_clear">Remove</string>
+    <string name="quick_sliders_title">Volume and brightness</string>
+    <string name="quick_sliders_help">Adjust actual media volume and the phone’s manual brightness setting. These controls reflect the values reported by Android.</string>
+    <string name="quick_sliders_media_volume">Media volume</string>
+    <string name="quick_sliders_brightness">Screen brightness</string>
+    <string name="quick_sliders_percent">%1$d%%</string>
+    <string name="quick_sliders_unavailable">Unavailable</string>
+    <string name="quick_sliders_system_limit">Android did not apply the requested setting.</string>
+    <string name="quick_sliders_auto_brightness">Adaptive brightness is enabled. Change it in system settings before adjusting brightness manually.</string>
+    <string name="quick_sliders_unavailable_brightness_mode">The phone did not report its brightness mode; manual changes are unavailable.</string>
+    <string name="quick_sliders_display_settings">Display settings</string>
+    <string name="quick_sliders_permission_help">Android requires permission to change system brightness. Volume works without this permission.</string>
+    <string name="quick_sliders_permission">Allow brightness controls</string>
+</resources>

@@ -1,6 +1,9 @@
 package com.droidisland.app.theme
 
 import android.os.Build
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -26,6 +29,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,33 +39,51 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
 private val AppShapes = Shapes(
-  extraSmall = RoundedCornerShape(10.dp),
-  small = RoundedCornerShape(14.dp),
-  medium = RoundedCornerShape(20.dp),
-  large = RoundedCornerShape(26.dp),
-  extraLarge = RoundedCornerShape(34.dp),
+  extraSmall = RoundedCornerShape(8.dp),
+  small = RoundedCornerShape(12.dp),
+  medium = RoundedCornerShape(16.dp),
+  large = RoundedCornerShape(20.dp),
+  extraLarge = RoundedCornerShape(28.dp),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DroidislandTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
-  // Use the notebook palette by default, regardless of the wallpaper.
+  // Stable app-specific colours, independent of the wallpaper by default.
   dynamicColor: Boolean = false,
   fontFamily: androidx.compose.ui.text.font.FontFamily = GoogleSansFlex,
   content: @Composable () -> Unit,
 ) {
-  val colorScheme =
-    when {
-      dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-        val context = LocalContext.current
-        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+  val appearance = rememberAppAppearance()
+  val palette = AppAppearancePolicy.resolve(appearance.mode, appearance.accent, darkTheme)
+  val useDark = AppAppearancePolicy.isDark(palette)
+  val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+      appearance.mode == AppAppearancePolicy.Mode.SYSTEM) {
+    val context = LocalContext.current
+    if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+  } else {
+    appearanceColorScheme(palette)
+  }
+  // Edge-to-edge's default follows Android's theme, not a local theme override.
+  // Keep status/navigation glyph contrast correct as the user changes appearance.
+  val view = LocalView.current
+  val activity = remember(view) {
+    generateSequence<Context>(view.context) { current ->
+      (current as? ContextWrapper)?.baseContext?.takeIf { it !== current }
+    }.filterIsInstance<Activity>().firstOrNull()
+  }
+  SideEffect {
+    activity?.let {
+      WindowCompat.getInsetsController(it.window, view).apply {
+        isAppearanceLightStatusBars = !useDark
+        isAppearanceLightNavigationBars = !useDark
       }
-      darkTheme -> BrandDarkColorScheme
-      else -> BrandLightColorScheme
     }
+  }
 
   MaterialExpressiveTheme(
     colorScheme = colorScheme,

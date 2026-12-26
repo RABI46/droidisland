@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_date_countdown_title">Compte à rebours daté</string>
+    <string name="quick_date_countdown_help">Choisis une date et une heure futures. Le compte à rebours reste sur ton téléphone, même après un redémarrage. Aucune alarme de réveil ne sera programmée.</string>
+    <string name="quick_date_countdown_finished">Compte à rebours terminé</string>
+    <string name="quick_date_countdown_days_hms">%1$d j · %2$02d:%3$02d:%4$02d</string>
+    <string name="quick_date_countdown_hms">%1$02d:%2$02d:%3$02d</string>
+    <string name="quick_date_countdown_target">Échéance : %1$s à %2$s</string>
+    <string name="quick_date_countdown_invalid">Choisis une date et une heure valides dans le futur.</string>
+    <string name="quick_date_countdown_save_error">Le compte à rebours n’a pas pu être enregistré.</string>
+    <string name="quick_date_countdown_change">Modifier</string>
+    <string name="quick_date_countdown_pick">Choisir une date et une heure</string>
+    <string name="quick_date_countdown_clear">Supprimer</string>
+    <string name="quick_sliders_title">Volume et luminosité</string>
+    <string name="quick_sliders_help">Règle le volume multimédia et la luminosité manuelle de ton téléphone. Les curseurs affichent les valeurs indiquées par Android.</string>
+    <string name="quick_sliders_media_volume">Volume multimédia</string>
+    <string name="quick_sliders_brightness">Luminosité</string>
+    <string name="quick_sliders_percent">%1$d%%</string>
+    <string name="quick_sliders_unavailable">Indisponible</string>
+    <string name="quick_sliders_system_limit">Android n’a pas appliqué le réglage demandé.</string>
+    <string name="quick_sliders_auto_brightness">La luminosité adaptative est activée. Désactive-la dans les paramètres système avant de régler la luminosité manuellement.</string>
+    <string name="quick_sliders_unavailable_brightness_mode">Le téléphone n’indique pas son mode de luminosité. Le réglage manuel est indisponible.</string>
+    <string name="quick_sliders_display_settings">Paramètres de l’écran</string>
+    <string name="quick_sliders_permission_help">Android demande une autorisation pour changer la luminosité de l’écran. Le volume fonctionne sans cette autorisation.</string>
+    <string name="quick_sliders_permission">Autoriser le réglage de la luminosité</string>
+</resources>

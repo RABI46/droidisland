@@ -57,13 +57,25 @@ import com.droidisland.app.util.StartupGuard
 import com.droidisland.app.R
 import com.droidisland.app.data.SettingsRepository
 import com.droidisland.app.island.IslandOverlayRoot
+import com.droidisland.app.island.IslandClockTools
+import com.droidisland.app.island.IslandChargeTelemetry
+import com.droidisland.app.island.quicktools.ChargeSleepTools
 import com.droidisland.app.droidbar.DroidbarOverlay
+import com.droidisland.app.island.quicktools.IslandToolModes
+import com.droidisland.app.island.quicktools.QuickToolsActivity
 import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.island.alerts.SystemAlertCenter
+import com.droidisland.app.island.alerts.SystemAlertLogic
+import com.droidisland.app.island.alerts.SystemAlertMonitor
+import com.droidisland.app.island.alerts.SystemAlertPreferences
+import com.droidisland.app.island.alerts.SYSTEM_ALERT_EXTRA_DP
+import com.droidisland.app.island.INSTALLATION_PREVIEW_KEY
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.os.Looper
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.tasks.matchesBatteryTransition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,6 +101,17 @@ class IslandOverlayService : Service() {
         const val UPDATE_NOTIFICATION_ID = 2002
 
         private var serviceInstance: IslandOverlayService? = null
+
+        // Called only by the installation dialog in this process. No broadcast or system alert.
+        internal fun showInstallationPreview(): Int? {
+            val service = serviceInstance ?: return R.string.installation_check_preview_unavailable
+            return service.renderInstallationPreview()
+        }
+
+        /** OEMs may omit the volume broadcast; read actual level after a physical key event. */
+        internal fun onPhysicalVolumeKey() {
+            serviceInstance?.systemAlertMonitor?.scheduleVolumeReadback()
+        }
 
         fun onAccessibilityServiceChanged(accessibilityService: IslandAccessibilityService?) {
             serviceInstance?.handleAccessibilityServiceChanged(accessibilityService)
@@ -150,6 +173,7 @@ class IslandOverlayService : Service() {
     private var maxTorchStrengthLevel: Int = 1
     private var torchCallback: CameraManager.TorchCallback? = null
     private var persistentTelemetryManager: PersistentWidgetTelemetryManager? = null
+    private var systemAlertMonitor: SystemAlertMonitor? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -181,16 +205,7 @@ class IslandOverlayService : Service() {
             if (!shortcut.automationEnabled || shortcut.triggers.isEmpty()) continue
             val matched = shortcut.triggers.any { trigger ->
                 if (trigger !is com.droidisland.app.tasks.TaskTrigger.DeviceEvent) return@any false
-                val target = trigger.batteryThreshold.coerceIn(1, 100)
-                when (trigger.eventType) {
-                    com.droidisland.app.tasks.DeviceEventType.BATTERY_AT_LEVEL ->
-                        currentPct == target && previousPct != target
-                    com.droidisland.app.tasks.DeviceEventType.BATTERY_BELOW_LEVEL ->
-                        currentPct <= target && (previousPct == null || previousPct > target)
-                    com.droidisland.app.tasks.DeviceEventType.BATTERY_ABOVE_LEVEL ->
-                        currentPct >= target && (previousPct == null || previousPct < target)
-                    else -> false
-                }
+                trigger.matchesBatteryTransition(previousPct, currentPct)
             }
             if (matched) {
                 com.droidisland.app.tasks.TaskExecutor.execute(this@IslandOverlayService, shortcut)
@@ -258,15 +273,12 @@ class IslandOverlayService : Service() {
                 lastRingerMode = currentMode
                 when (currentMode) {
                     AudioManager.RINGER_MODE_SILENT -> {
-                        if (currentSettings.showRingerMode) IslandStateManager.triggerRingerModeEvent(RingerMode.SILENT)
                         fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.RINGER_SILENT)
                     }
                     AudioManager.RINGER_MODE_VIBRATE -> {
-                        if (currentSettings.showRingerMode) IslandStateManager.triggerRingerModeEvent(RingerMode.VIBRATE)
                         fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.RINGER_VIBRATE)
                     }
                     AudioManager.RINGER_MODE_NORMAL -> {
-                        if (currentSettings.showRingerMode) IslandStateManager.triggerRingerModeEvent(RingerMode.RING)
                         fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.RINGER_NORMAL)
                     }
                 }
@@ -278,9 +290,6 @@ class IslandOverlayService : Service() {
                     return
                 }
                 lastAirplaneModeState = state
-                if (currentSettings.showAirplaneMode) {
-                    IslandStateManager.triggerAirplaneModeEvent(state)
-                }
                 fireDeviceEventAutomations(
                     if (state) com.droidisland.app.tasks.DeviceEventType.AIRPLANE_MODE_ON
                     else com.droidisland.app.tasks.DeviceEventType.AIRPLANE_MODE_OFF
@@ -296,6 +305,8 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_OFF) {
+                IslandClockTools.setInteractive(false)
+                persistentTelemetryManager?.onScreenInteractiveChanged(false)
                 IslandStateManager.setDeviceLocked(true)
                 IslandStateManager.setKeyboardFocused(false)
                 IslandStateManager.collapse()
@@ -303,6 +314,9 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_SCREEN_ON) {
+                ChargeSleepTools.onScreenOn()
+                IslandClockTools.setInteractive(true)
+                persistentTelemetryManager?.onScreenInteractiveChanged(true)
                 val locked = overlaysLocked()
                 IslandStateManager.setDeviceLocked(locked)
                 if (!locked) {
@@ -312,9 +326,6 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED) {
-                if (currentSettings.showBluetooth) {
-                    IslandStateManager.triggerBluetoothEvent()
-                }
                 fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.BLUETOOTH_CONNECTED)
                 return
             }
@@ -328,9 +339,6 @@ class IslandOverlayService : Service() {
             ) {
                 val state = intent.getIntExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, -1)
                 if (state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
-                    if (currentSettings.showBluetooth) {
-                        IslandStateManager.triggerBluetoothEvent()
-                    }
                     fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.BLUETOOTH_CONNECTED)
                     return
                 } else if (state == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
@@ -357,6 +365,7 @@ class IslandOverlayService : Service() {
             if (action == Intent.ACTION_POWER_CONNECTED || action == "android.os.action.CHARGING") {
                 val ctx = context ?: return
                 val batteryIntent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                IslandChargeTelemetry.observe(ctx, batteryIntent)
                 val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
                 val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
                 val pct = if (level >= 0 && scale > 0) {
@@ -364,6 +373,11 @@ class IslandOverlayService : Service() {
                 } else {
                     100
                 }
+                IslandClockTools.batterySample(
+                    plugged = true,
+                    connectedEvent = action == Intent.ACTION_POWER_CONNECTED,
+                    percent = pct.takeIf { level in 0..scale && scale > 0 }
+                )
                 val wattage = BatteryUtils.getChargingWattage(ctx, batteryIntent)
                 if (currentSettings.showCharging) {
                     IslandStateManager.triggerChargingEvent(pct, wattage)
@@ -386,11 +400,16 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_POWER_DISCONNECTED) {
+                IslandChargeTelemetry.disconnect()
+                ChargeSleepTools.onPowerDisconnected()
+                IslandClockTools.batterySample(false, false, null)
                 IslandStateManager.updatePersistentCharging(false, 0, null)
                 fireDeviceEventAutomations(com.droidisland.app.tasks.DeviceEventType.CHARGING_DISCONNECTED)
                 return
             }
             if (action == Intent.ACTION_BATTERY_CHANGED) {
+                IslandChargeTelemetry.observe(this@IslandOverlayService, intent)
+                ChargeSleepTools.onBatteryIntent(intent)
                 val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                 val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
                 val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -400,6 +419,9 @@ class IslandOverlayService : Service() {
                 } else {
                     100
                 }
+                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
+                IslandClockTools.batterySample(plugged > 0 || (plugged < 0 && isCharging), false,
+                    pct.takeIf { level in 0..scale && scale > 0 })
                 val prevPct = lastBatteryPercentage
                 lastBatteryPercentage = pct
                 evaluateBatteryThresholdAutomations(prevPct, pct)
@@ -508,7 +530,7 @@ class IslandOverlayService : Service() {
         settingsRepository = SettingsRepository(this)
         currentSettings = runBlocking(Dispatchers.IO) {
             try {
-                settingsRepository.settingsFlow.first()
+                settingsRepository.effectiveSettingsFlow.first()
             } catch (_: Exception) {
                 IslandSettings()
             }
@@ -517,8 +539,16 @@ class IslandOverlayService : Service() {
         IslandStateManager.autoDismissNotifications = currentSettings.autoDismissNotifications
         IslandStateManager.autoDismissNotificationSeconds = currentSettings.notificationAutoDismissSeconds
         val initialBattery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        IslandChargeTelemetry.observe(this, initialBattery)
+        ChargeSleepTools.attach(this, serviceScope, initialBattery)
+        IslandClockTools.setInteractive(getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true)
         val initialStatus = initialBattery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val initialCharging = initialStatus == BatteryManager.BATTERY_STATUS_CHARGING || initialStatus == BatteryManager.BATTERY_STATUS_FULL
+        val pluggedAtStartup = initialBattery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) ?: -1
+        val initialLevel = initialBattery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val initialScale = initialBattery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        IslandClockTools.batterySample(pluggedAtStartup > 0 || (pluggedAtStartup < 0 && initialCharging), false,
+            if (initialScale > 0 && initialLevel in 0..initialScale) (100f * initialLevel / initialScale).roundToInt() else null)
         if (initialCharging) {
             val level = initialBattery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = initialBattery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -544,6 +574,22 @@ class IslandOverlayService : Service() {
         startAutoUpdateChecker()
         startSystemToolsScheduleChecker()
         initSystemToolsOverlaysObserver()
+        IslandToolModes.initialize(this)
+        serviceScope.launch {
+            IslandToolModes.state.collectLatest { modes ->
+                if (modes.hideIsland()) {
+                    SystemAlertCenter.clear()
+                    IslandStateManager.setKeyboardFocused(false)
+                    IslandStateManager.collapse()
+                }
+                updateWindowState(IslandStateManager.isExpanded.value)
+                val remaining = modes.remaining()
+                if (modes.pauseDeadlineElapsed > 0) {
+                    if (remaining > 0) delay(remaining)
+                    IslandToolModes.expirePause(modes.pauseDeadlineElapsed)
+                }
+            }
+        }
 
         persistentTelemetryManager = PersistentWidgetTelemetryManager(this).apply { start(currentSettings) }
 
@@ -575,6 +621,7 @@ class IslandOverlayService : Service() {
         try {
             lastAirplaneModeState = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
         } catch (_: Exception) {}
+        systemAlertMonitor = SystemAlertMonitor(this) { currentSettings }.also { it.start() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -662,11 +709,15 @@ class IslandOverlayService : Service() {
             this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
         )
 
+        val toolsIntent = PendingIntent.getActivity(
+            this, 119, QuickToolsActivity.launchIntent(this), PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_island)
             .setContentTitle("Droidisland is active")
             .setContentText("Dynamic Island is running")
             .setContentIntent(pendingIntent)
+            .addAction(R.drawable.ic_notification_island, getString(R.string.quick_tools_title), toolsIntent)
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
@@ -706,6 +757,28 @@ class IslandOverlayService : Service() {
         }
     }
 
+    private fun renderInstallationPreview(): Int? {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (!currentSettings.isEnabled || composeView?.isAttachedToWindow != true ||
+            overlaysLocked() || (landscape && !currentSettings.showInLandscape) ||
+            IslandToolModes.state.value.hideIsland()
+        ) return R.string.installation_check_preview_unavailable
+        if (IslandStateManager.isCallActive || IslandStateManager.activeNotification.value != null ||
+            IslandStateManager.isExpanded.value
+        ) return R.string.installation_check_preview_busy
+
+        IslandStateManager.showInstallationPreview(
+            NotificationInfo(
+                key = INSTALLATION_PREVIEW_KEY,
+                packageName = "",
+                appName = "DroidIsland",
+                title = getString(R.string.installation_check_sample_title),
+                text = getString(R.string.installation_check_sample_body)
+            )
+        )
+        return null
+    }
+
     private fun overlaysLocked(): Boolean {
         val keyguard = getSystemService(KeyguardManager::class.java)
         val power = getSystemService(android.os.PowerManager::class.java)
@@ -735,12 +808,12 @@ class IslandOverlayService : Service() {
         val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape) && !isDeviceLocked
         val isOccupied = IslandStateManager.isOccupied && allowedInOrientation
         val hasPersistentWidgets = (currentSettings.showFps || currentSettings.showRam || currentSettings.showWeather || currentSettings.showNetworkSpeed || (currentSettings.showAlarm && IslandStateManager.isAlarmActive) || (currentSettings.persistentCharging && IslandStateManager.isPersistentChargingActive)) && allowedInOrientation
-        val shouldShowCompact = (isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets) && allowedInOrientation
+        val shouldShowCompact = (isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets || visibleSystemAlert()) && allowedInOrientation
 
         val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
         val dualRightEdge = mainHalf + 8f + currentSettings.heightDp + 44f
         val chargingEdge = ((currentSettings.widthDp + 20f).coerceAtLeast(156f) + 80f) / 2f
-        val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(215f)
+        val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(232f)
 
         val (compactWidth, compactHeight, compactGravity) = getCompactWindowSpec(density, isLandscape, totalWidthDp)
         val initialWidth = if (shouldShowCompact) compactWidth else 1
@@ -783,16 +856,25 @@ class IslandOverlayService : Service() {
             fitsSystemWindows = false
 
             setContent {
-                val liveSettings by settingsRepository.settingsFlow.collectAsState(initial = currentSettings)
+                val liveSettings by settingsRepository.effectiveSettingsFlow.collectAsState(initial = currentSettings)
 
                 val activeFont = remember(liveSettings.fontKey) {
                     com.droidisland.app.theme.getIslandFontFamily(liveSettings.fontKey)
                 }
-                val overlayColorScheme = remember {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val overlayColorScheme = remember(liveSettings.designLanguage) {
+                    if (liveSettings.isMaterial3 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         dynamicDarkColorScheme(this@IslandOverlayService)
-                    } else {
+                    } else if (liveSettings.isMaterial3) {
                         darkColorScheme()
+                    } else {
+                        darkColorScheme(
+                            primary = androidx.compose.ui.graphics.Color(0xFFE5E5EA),
+                            onPrimary = androidx.compose.ui.graphics.Color.Black,
+                            surface = androidx.compose.ui.graphics.Color(0xFF17171A),
+                            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF2C2C2E),
+                            onSurface = androidx.compose.ui.graphics.Color.White,
+                            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFB8B8C0)
+                        )
                     }
                 }
                 MaterialExpressiveTheme(
@@ -852,7 +934,11 @@ class IslandOverlayService : Service() {
                         IslandStateManager.persistentCharging
                     ) { _, _ -> Unit },
                     IslandStateManager.isUnlocked,
-                    IslandStateManager.isBluetoothConnected,
+                    kotlinx.coroutines.flow.combine(
+                        IslandStateManager.isBluetoothConnected,
+                        IslandStateManager.activeAirplaneMode,
+                        SystemAlertCenter.active
+                    ) { _, _, _ -> Unit },
                     IslandStateManager.activeRingerMode,
                     IslandStateManager.isFlashlightOn
                 ) { _, _, _, _, _ -> Unit },
@@ -861,7 +947,7 @@ class IslandOverlayService : Service() {
                     IslandStateManager.alarmInfo,
                     IslandStateManager.activeTaskConfirmation,
                     IslandStateManager.activeClipboardEvent,
-                    IslandStateManager.activeTimerState
+                    kotlinx.coroutines.flow.combine(IslandStateManager.activeTimerState, IslandClockTools.countdown, IslandClockTools.stopwatch) { _, _, _ -> Unit }
                 ) { _, _, _, _, _ -> Unit }
             ) { expanded, _, _, _ -> expanded }.collectLatest { expanded ->
                 updateWindowState(expanded)
@@ -885,7 +971,7 @@ class IslandOverlayService : Service() {
 
         // Listen for settings changes
         serviceScope.launch {
-            settingsRepository.settingsFlow.collectLatest { settings ->
+            settingsRepository.effectiveSettingsFlow.collectLatest { settings ->
                 currentSettings = settings
                 persistentTelemetryManager?.updateSettings(settings)
                 IslandStateManager.dismissMediaOnPause = settings.dismissMediaOnPause
@@ -905,7 +991,7 @@ class IslandOverlayService : Service() {
         // Recreate the edge window only when needed. A hidden app gets no touch window.
         serviceScope.launch {
             combine(
-                settingsRepository.settingsFlow,
+                settingsRepository.effectiveSettingsFlow,
                 ContextBarStore.get(applicationContext).rules,
                 IslandAccessibilityService.foregroundPackage,
                 IslandStateManager.isDeviceLocked,
@@ -925,8 +1011,18 @@ class IslandOverlayService : Service() {
     private var collapseJob: kotlinx.coroutines.Job? = null
     private var wasExpanded = false
 
+    private fun visibleSystemAlert(): Boolean {
+        val alert = SystemAlertCenter.active.value ?: return false
+        val allowed = alert.preview || SystemAlertPreferences.enabled(this, alert.kind, currentSettings)
+        return currentSettings.isEnabled && allowed && SystemAlertLogic.visible(
+            true, IslandStateManager.isDeviceLocked.value, IslandToolModes.state.value.hideIsland(),
+            IslandStateManager.isExpanded.value
+        )
+    }
+
     private fun getCompactWindowSpec(density: Float, isLandscape: Boolean, totalWidthDp: Float): Triple<Int, Int, Int> {
-        val thicknessPx = ((currentSettings.topOffsetDp + currentSettings.heightDp + 12) * density).toInt()
+        val extra = if (visibleSystemAlert()) SYSTEM_ALERT_EXTRA_DP else 0
+        val thicknessPx = ((currentSettings.topOffsetDp + currentSettings.heightDp + 12 + extra) * density).toInt()
         val spanPx = if (currentSettings.isLeftCutout || currentSettings.isRightCutout) {
             WindowManager.LayoutParams.MATCH_PARENT
         } else {
@@ -986,9 +1082,12 @@ class IslandOverlayService : Service() {
         IslandStateManager.setDeviceLocked(isDeviceLocked)
         val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape || expanded) && !isDeviceLocked
 
-        if (!allowedInOrientation) {
+        if (!allowedInOrientation || IslandToolModes.state.value.hideIsland()) {
+            if (isDeviceLocked || !currentSettings.isEnabled || IslandToolModes.state.value.hideIsland()) SystemAlertCenter.clear()
             collapseJob?.cancel()
             isCollapsing = false
+            wasExpanded = false
+            IslandStateManager.clearInstallationPreview()
             applyLayoutParams(
                 view = view,
                 params = params,
@@ -1034,7 +1133,8 @@ class IslandOverlayService : Service() {
                     (currentSettings.showNotifications && IslandStateManager.isNotificationActive) ||
                     (currentSettings.showLiveProgress && IslandStateManager.isProgressActive) ||
                     (currentSettings.showScreenRecording && IslandStateManager.isRecordingActive) ||
-                    (currentSettings.showTimer && IslandStateManager.isTimerActive) ||
+                    (currentSettings.showTimer && (IslandStateManager.isTimerActive || IslandStateManager.isLocalTimerActive)) ||
+                    IslandStateManager.isStopwatchActive ||
                     isFlashlight ||
                     isCharging ||
                     isUnlock ||
@@ -1045,14 +1145,15 @@ class IslandOverlayService : Service() {
                     isAlarm ||
                     isTaskConfirmation
             val hasPersistentWidgets = currentSettings.showFps || currentSettings.showRam || currentSettings.showWeather || currentSettings.showNetworkSpeed || isAlarm
-            val shouldShowCompact = isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets
+            val hasSystemAlert = visibleSystemAlert()
+            val shouldShowCompact = isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets || hasSystemAlert
 
             // Use a unified compact window width across all compact states (single, dual, charging, unlock, ringer)
             // so WindowManager never resizes params.width mid-animation, completely eliminating horizontal teleporting!
             val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
             val dualRightEdge = mainHalf + 8f + currentSettings.heightDp + 44f
             val chargingEdge = ((currentSettings.widthDp + 20f).coerceAtLeast(156f) + 80f) / 2f
-            val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(215f)
+            val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(232f)
 
             fun applyCompactBounds() {
                 collapseJob?.cancel()
@@ -1087,7 +1188,7 @@ class IslandOverlayService : Service() {
                 }
             }
 
-            if (isTemporaryCharging || isUnlock || isBluetooth || isRingerMode || isAirplaneMode || isClipboard) {
+            if (isTemporaryCharging || isUnlock || isBluetooth || isRingerMode || isAirplaneMode || isClipboard || hasSystemAlert) {
                 isCollapsing = false
                 collapseJob?.cancel()
             } else if (isCollapsing) {
@@ -1108,12 +1209,12 @@ class IslandOverlayService : Service() {
                         applyCompactBounds()
                     }
                 }
-            } else if (!isOccupied && !currentSettings.alwaysShowPill && !hasPersistentWidgets) {
+            } else if (!isOccupied && !currentSettings.alwaysShowPill && !hasPersistentWidgets && !hasSystemAlert) {
                 // When unoccupied and not always showing pill and no persistent widgets, keep bounds briefly for the smooth shrink-to-middle animation, then collapse
                 collapseJob?.cancel()
                 collapseJob = serviceScope.launch {
                     kotlinx.coroutines.delay((420f / speedFactor).toLong().coerceIn(320L, 750L))
-                    if (!isOccupied && !IslandStateManager.isExpanded.value && !currentSettings.alwaysShowPill && !hasPersistentWidgets) {
+                    if (!isOccupied && !IslandStateManager.isExpanded.value && !currentSettings.alwaysShowPill && !hasPersistentWidgets && !visibleSystemAlert()) {
                         applyLayoutParams(
                             view = view,
                             params = params,
@@ -1133,6 +1234,7 @@ class IslandOverlayService : Service() {
     }
 
     private fun removeOverlay() {
+        IslandStateManager.clearInstallationPreview()
         touchManager?.detach()
         touchManager = null
         composeView?.let { view ->
@@ -1192,7 +1294,7 @@ class IslandOverlayService : Service() {
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setContent {
-                val liveSettings by settingsRepository.settingsFlow.collectAsState(initial = currentSettings)
+                val liveSettings by settingsRepository.effectiveSettingsFlow.collectAsState(initial = currentSettings)
                 val overlayColorScheme = remember {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         dynamicDarkColorScheme(this@IslandOverlayService)
@@ -1285,6 +1387,9 @@ class IslandOverlayService : Service() {
     }
 
 override fun onDestroy() {
+        systemAlertMonitor?.stop()
+        systemAlertMonitor = null
+        ChargeSleepTools.detach(this)
         removeDroidbar()
         removePixelGridOverlay()
         removeLightingOverlay()

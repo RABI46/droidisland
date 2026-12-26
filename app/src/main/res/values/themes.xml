@@ -2,6 +2,6 @@
 <resources>
 
     <style name="Theme.Droidisland" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F2F6F5</item>
+        <item name="android:windowBackground">#FAF7F1</item>
     </style>
 </resources>

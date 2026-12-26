@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_backup_title">Settings backup</string>
-    <string name="settings_backup_explanation">Save the appearance and layout of Droidbubble and Droidbar to a file. It does not contain notification data, app selections, permissions or automations.</string>
-    <string name="settings_backup_export">Save to a file</string>
+    <string name="settings_backup_explanation">Save the appearance, layout and animation settings of Droidbubble and Droidbar to a JSON file (older text backups can still be opened). The file contains no notification data, app selections, permissions or automations.</string>
+    <string name="settings_backup_export">Save JSON backup</string>
     <string name="settings_backup_select_file">Open a backup</string>
     <string name="settings_backup_preview">Preview backup</string>
     <string name="settings_backup_preview_bubble">Droidbubble: %1$d × %2$d dp, %3$s</string>
     <string name="settings_backup_preview_bar">Droidbar: %1$s · %2$s</string>
-    <string name="settings_backup_replace_warning">Restoring replaces the current appearance and layout of the bubble and bar. Other settings stay unchanged.</string>
+    <string name="settings_backup_replace_warning">Restoring replaces the appearance and layout of the bubble and bar, including animation curves when present. Other settings stay unchanged.</string>
     <string name="settings_backup_restore">Restore</string>
     <string name="settings_backup_close">Close</string>
     <string name="settings_backup_cancel">Cancel</string>
@@ -17,4 +17,6 @@
     <string name="settings_backup_read_error">Could not open this backup. Choose a valid DroidIsland backup file.</string>
     <string name="settings_backup_restore_error">Could not restore the settings.</string>
     <string name="settings_backup_picker_error">Could not open the Android file picker.</string>
+    <string name="settings_backup_preview_legacy">Legacy text backup: current animation curves will be kept.</string>
+    <string name="settings_backup_preview_json">JSON backup: animation curves included.</string>
 </resources>

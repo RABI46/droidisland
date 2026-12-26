@@ -82,6 +82,7 @@ private fun WriteSettingsPermissionBanner(
     onRefresh: () -> Unit
 ) {
     val context = LocalContext.current
+    val localizedResources = androidx.compose.ui.platform.LocalResources.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!canWriteSettings && !requireShizukuBanner) {
             Surface(
@@ -153,7 +154,7 @@ private fun WriteSettingsPermissionBanner(
                                             onRefresh()
                                             Toast.makeText(
                                                 context,
-                                                if (ok) context.getString(R.string.shizuku_granted) else context.getString(R.string.shizuku_active),
+                                                if (ok) localizedResources.getString(R.string.shizuku_granted) else localizedResources.getString(R.string.shizuku_active),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -188,6 +189,7 @@ fun DisplaySettingsPage(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val localizedResources = androidx.compose.ui.platform.LocalResources.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val manager = remember { SystemToolsManager.getInstance(context) }
@@ -699,7 +701,7 @@ fun DisplaySettingsPage(
                                                 onClick = {
                                                     manager.runBrightnessRoutineNow(routine)
                                                     brightnessPercent = routine.brightnessPercent.toFloat()
-                                                    Toast.makeText(context, context.getString(R.string.toast_routine_applied, routine.name), Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, localizedResources.getString(R.string.toast_routine_applied, routine.name), Toast.LENGTH_SHORT).show()
                                                 }
                                             ) {
                                                 Icon(
@@ -1095,7 +1097,8 @@ private fun BrightnessRoutineEditorDialog(
     onDelete: (() -> Unit)?
 ) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(initialRoutine?.name ?: context.getString(R.string.display_night_routine_default)) }
+    val localizedResources = androidx.compose.ui.platform.LocalResources.current
+    var name by remember { mutableStateOf(initialRoutine?.name ?: localizedResources.getString(R.string.display_night_routine_default)) }
     var startHour by remember { mutableIntStateOf(initialRoutine?.startHour ?: 22) }
     var startMinute by remember { mutableIntStateOf(initialRoutine?.startMinute ?: 0) }
     var endHour by remember { mutableIntStateOf(initialRoutine?.endHour ?: 7) }
@@ -1230,7 +1233,7 @@ private fun BrightnessRoutineEditorDialog(
                         onSave(
                             BrightnessThemeRoutine(
                                 id = initialRoutine?.id ?: java.util.UUID.randomUUID().toString(),
-                                name = name.ifBlank { context.getString(R.string.display_routine_default) },
+                                name = name.ifBlank { localizedResources.getString(R.string.display_routine_default) },
                                 enabled = initialRoutine?.enabled ?: true,
                                 startHour = startHour,
                                 startMinute = startMinute,
@@ -1829,6 +1832,7 @@ fun DeviceInfoTabContent(
     contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)
 ) {
     val context = LocalContext.current
+    val localizedResources = androidx.compose.ui.platform.LocalResources.current
     val view = LocalView.current
 
     val manufacturer = remember {
@@ -1926,7 +1930,7 @@ fun DeviceInfoTabContent(
         runCatching {
             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cb?.setPrimaryClip(ClipData.newPlainText(label, value))
-            Toast.makeText(context, context.getString(R.string.toast_copied, label), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, localizedResources.getString(R.string.toast_copied, label), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1983,7 +1987,7 @@ fun DeviceInfoTabContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                copyInfo(context.getString(R.string.info_memory), "${formatBytesToGb(usedRam)} / ${formatBytesToGb(totalRam)}")
+                                copyInfo(localizedResources.getString(R.string.info_memory), "${formatBytesToGb(usedRam)} / ${formatBytesToGb(totalRam)}")
                             }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -2031,7 +2035,7 @@ fun DeviceInfoTabContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                copyInfo(context.getString(R.string.info_internal_storage), "${formatBytesToGb(usedStorage)} / ${formatBytesToGb(totalStorage)}")
+                                copyInfo(localizedResources.getString(R.string.info_internal_storage), "${formatBytesToGb(usedStorage)} / ${formatBytesToGb(totalStorage)}")
                             }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -2091,35 +2095,35 @@ fun DeviceInfoTabContent(
                     icon = Icons.Default.Business,
                     label = stringResource(R.string.info_manufacturer),
                     value = "$manufacturer ($brand)",
-                    onClick = { copyInfo(context.getString(R.string.info_manufacturer), "$manufacturer ($brand)") }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_manufacturer), "$manufacturer ($brand)") }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Smartphone,
                     label = stringResource(R.string.info_model),
                     value = "$model ($deviceCodename / $product)",
-                    onClick = { copyInfo(context.getString(R.string.info_model), "$model ($deviceCodename)") }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_model), "$model ($deviceCodename)") }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.DeveloperBoard,
                     label = stringResource(R.string.info_hardware),
                     value = hardware,
-                    onClick = { copyInfo(context.getString(R.string.info_hardware), hardware) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_hardware), hardware) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.FitScreen,
                     label = stringResource(R.string.info_display),
                     value = displaySummary,
-                    onClick = { copyInfo(context.getString(R.string.info_display), displaySummary) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_display), displaySummary) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.BOTTOM,
                     icon = Icons.Default.BatteryStd,
                     label = stringResource(R.string.info_battery),
                     value = batterySummary,
-                    onClick = { copyInfo(context.getString(R.string.info_battery), batterySummary) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_battery), batterySummary) }
                 )
             }
         }
@@ -2139,35 +2143,35 @@ fun DeviceInfoTabContent(
                     icon = Icons.Default.Android,
                     label = stringResource(R.string.info_android_version),
                     value = androidVersion,
-                    onClick = { copyInfo(context.getString(R.string.info_android_version), androidVersion) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_android_version), androidVersion) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Security,
                     label = stringResource(R.string.info_security_patch),
                     value = securityPatch,
-                    onClick = { copyInfo(context.getString(R.string.info_security_patch), securityPatch) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_security_patch), securityPatch) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Build,
                     label = stringResource(R.string.info_build_number),
                     value = buildDisplay,
-                    onClick = { copyInfo(context.getString(R.string.info_build_number), buildDisplay) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_build_number), buildDisplay) }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.MIDDLE,
                     icon = Icons.Default.Code,
                     label = stringResource(R.string.info_cpu_kernel),
                     value = "$abiList • Linux $kernelVersion",
-                    onClick = { copyInfo(context.getString(R.string.info_arch_kernel), "$abiList • Linux $kernelVersion") }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_arch_kernel), "$abiList • Linux $kernelVersion") }
                 )
                 DeviceInfoRowCard(
                     position = GroupPosition.BOTTOM,
                     icon = Icons.Default.Schedule,
                     label = stringResource(R.string.info_uptime),
                     value = uptimeText,
-                    onClick = { copyInfo(context.getString(R.string.info_uptime), uptimeText) }
+                    onClick = { copyInfo(localizedResources.getString(R.string.info_uptime), uptimeText) }
                 )
             }
         }

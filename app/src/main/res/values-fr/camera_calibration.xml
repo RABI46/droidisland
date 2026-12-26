@@ -1,0 +1,11 @@
+<resources>
+    <string name="camera_use_detected">Utiliser la position détectée</string>
+    <string name="camera_detected_limited">La caméra est hors de la plage de réglage. La position sûre la plus proche est affichée.</string>
+    <string name="camera_screen_too_small">L’écran est trop petit pour cette bulle. Tourne le téléphone ou réduis ses dimensions.</string>
+    <string name="camera_coordinates">Horizontal : %1$d dp · Vertical : %2$d dp</string>
+    <string name="camera_nudge_left">← Gauche (1 dp)</string>
+    <string name="camera_nudge_right">Droite (1 dp) →</string>
+    <string name="camera_nudge_up">↑ Haut (1 dp)</string>
+    <string name="camera_nudge_down">↓ Bas (1 dp)</string>
+    <string name="camera_reset">Réinitialiser la position</string>
+</resources>

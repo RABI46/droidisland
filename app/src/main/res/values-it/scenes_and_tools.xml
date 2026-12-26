@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_mobile">Rete mobile</string>
+    <string name="network_generic">Rete</string>
+    <string name="weather_unavailable">Meteo non disponibile</string>
+    <string name="weather_last_known">%1$s · Ultimo dato noto %2$s</string>
+    <string name="weather_observed">%1$s · Aggiornato %2$s</string>
+    <string name="scenes_title">Scene</string>
+    <string name="scene_trip">Viaggio</string>
+    <string name="scene_work">Lavoro</string>
+    <string name="scene_night">Notte</string>
+    <string name="scenes_description">Scegli una scena per la bolla e la barra. Termina la scena per tornare alle tue impostazioni.</string>
+    <string name="scene_trip_description">La navigazione ha la priorità. La barra offre il percorso salvato e i controlli musicali.</string>
+    <string name="scene_work_description">Le anteprime dei messaggi sono nascoste. La barra offre timer, note e calcolatrice.</string>
+    <string name="scene_night_description">Anteprime, vibrazioni e animazioni musicali sono ridotte. La barra offre luminosità, timer e volume.</string>
+    <string name="scene_start_trip">Avvia scena Viaggio</string>
+    <string name="scene_end">Termina scena</string>
+    <string name="camera_align">Allinea alla fotocamera</string>
+    <string name="camera_manual">Trascina in alto sullo schermo per posizionare il cerchio sulla fotocamera.</string>
+    <string name="camera_detected">Fotocamera rilevata. Trascina in alto per regolare la posizione.</string>
+    <string name="camera_apply">Applica posizione</string>
+    <string name="conversation_count">%1$d conversazioni</string>
+    <string name="simulate_title">Simula automazione</string>
+    <string name="simulate_description">Scegli un evento di esempio per vedere i passaggi. La simulazione usa variabili temporanee e non esegue azioni sul dispositivo.</string>
+    <string name="simulate_manual">Attivazione manuale</string>
+    <string name="simulate_before">Batteria prima · %1$d%%</string>
+    <string name="simulate_after">Batteria dopo · %1$d%%</string>
+    <string name="simulate_no_match">Questa variazione non attiva la routine.</string>
+    <string name="simulate_limit">Limite di simulazione raggiunto. Sono visibili solo i primi passaggi.</string>
+    <string name="simulate_write_settings">Serve il permesso di modificare le impostazioni di sistema.</string>
+    <string name="simulate_accessibility">Serve il servizio di accessibilità.</string>
+    <string name="simulate_notifications">Attiva le notifiche dell’app e del canale per mostrare questo avviso.</string>
+    <string name="simulate_listener">Serve l’accesso alle notifiche per rimuovere avvisi di altre app.</string>
+    <string name="simulate_bluetooth">Serve il permesso di connettersi ai dispositivi Bluetooth nelle vicinanze.</string>
+    <string name="simulate_panel">Apre le impostazioni di Android.</string>
+    <string name="simulate_app_missing">Questa app non è disponibile sul dispositivo.</string>
+    <string name="reply_unavailable">Questa risposta non può più essere inviata.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_duo_title">Stoppuhr und Timer zusammen</string>
+    <string name="island_clock_duo_help">Zeigt im geöffneten Island beide Werkzeuge an, wenn sie aktiv sind. Kompakt bleibt nur eines sichtbar.</string>
+</resources>
