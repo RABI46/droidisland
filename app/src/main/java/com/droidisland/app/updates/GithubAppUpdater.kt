@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -72,6 +73,7 @@ fun GithubUpdatesTabContent(
     contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
 ) {
     val context = LocalContext.current
+    val localizedResources = LocalResources.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
@@ -98,12 +100,12 @@ fun GithubUpdatesTabContent(
 
     fun openTrackedRelease(app: TrackedGithubApp) {
         if (!repo.openReleasePage(app)) {
-            Toast.makeText(context, context.getString(R.string.github_open_releases_failed), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, localizedResources.getString(R.string.github_open_releases_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun showTrackingMutationFailure() {
-        Toast.makeText(context, context.getString(R.string.github_tracking_change_failed), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, localizedResources.getString(R.string.github_tracking_change_failed), Toast.LENGTH_SHORT).show()
     }
 
     LaunchedEffect(repo, packageSyncRequest) {
@@ -201,11 +203,11 @@ fun GithubUpdatesTabContent(
                                             refreshTrigger++
                                             val message = when (result.status) {
                                                 TrackedRefreshStatus.STORAGE_UNAVAILABLE ->
-                                                    context.getString(R.string.github_refresh_storage_unavailable, result.checked)
+                                                    localizedResources.getString(R.string.github_refresh_storage_unavailable, result.checked)
                                                 TrackedRefreshStatus.PARTIAL, TrackedRefreshStatus.FAILED ->
-                                                    context.getString(R.string.github_refresh_partial, result.checked, result.failed, result.skipped)
-                                                TrackedRefreshStatus.NOTHING_TO_CHECK -> context.getString(R.string.github_refresh_none)
-                                                TrackedRefreshStatus.COMPLETE -> context.getString(R.string.github_refresh_complete, result.checked)
+                                                    localizedResources.getString(R.string.github_refresh_partial, result.checked, result.failed, result.skipped)
+                                                TrackedRefreshStatus.NOTHING_TO_CHECK -> localizedResources.getString(R.string.github_refresh_none)
+                                                TrackedRefreshStatus.COMPLETE -> localizedResources.getString(R.string.github_refresh_complete, result.checked)
                                             }
                                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                         } finally {
@@ -602,7 +604,7 @@ fun GithubUpdatesTabContent(
                         onClick = {
                             val parsed = repo.parseGithubUrl(githubInput)
                             if (parsed == null) {
-                                errorMessage = context.getString(R.string.github_invalid_repository)
+                                errorMessage = localizedResources.getString(R.string.github_invalid_repository)
                                 return@Button
                             }
                             isVerifying = true
@@ -657,9 +659,9 @@ fun GithubUpdatesTabContent(
                                     ) {
                                         refreshTrigger++
                                         showAddSheet = false
-                                        Toast.makeText(context, context.getString(R.string.github_added, owner, repoName), Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, localizedResources.getString(R.string.github_added, owner, repoName), Toast.LENGTH_SHORT).show()
                                     } else {
-                                        errorMessage = context.getString(R.string.github_tracking_save_failed)
+                                        errorMessage = localizedResources.getString(R.string.github_tracking_save_failed)
                                     }
                                 }
                             }
