@@ -19,8 +19,10 @@ class NativeAppearancePaletteTest {
     }
 
     @Test fun lagoonAndBlueAreDistinctAndClassicStaysUnchanged() {
-        assertNotEquals(appearanceColorScheme(AppAppearancePolicy.Palette.LAGOON_LIGHT).primary,
-            appearanceColorScheme(AppAppearancePolicy.Palette.BLUE_LIGHT).primary)
+        assertNotEquals(
+            appearanceColorScheme(AppAppearancePolicy.Palette.LAGOON_LIGHT).primary,
+            appearanceColorScheme(AppAppearancePolicy.Palette.BLUE_LIGHT).primary,
+        )
         assertEquals(BrandLightColorScheme, appearanceColorScheme(AppAppearancePolicy.Palette.PORCELAIN_LIGHT))
         assertEquals(BrandDarkColorScheme, appearanceColorScheme(AppAppearancePolicy.Palette.PORCELAIN_DARK))
     }
@@ -36,18 +38,19 @@ class NativeAppearancePaletteTest {
         }
     }
 
-    private fun pairs(s: ColorScheme) = listOf(
-        Triple("body background", s.onBackground, s.background),
-        Triple("body surface", s.onSurface, s.surface),
-        Triple("section text", s.onSurfaceVariant, s.surfaceContainerHigh),
-        Triple("settings text", s.onSurface, s.surfaceContainerHighest),
-        Triple("primary", s.onPrimary, s.primary),
-        Triple("primary container", s.onPrimaryContainer, s.primaryContainer),
-        Triple("secondary", s.onSecondary, s.secondary),
-        Triple("secondary container", s.onSecondaryContainer, s.secondaryContainer),
-        Triple("tertiary", s.onTertiary, s.tertiary),
-        Triple("tertiary container", s.onTertiaryContainer, s.tertiaryContainer),
-        Triple("error", s.onError, s.error),
-        Triple("error container", s.onErrorContainer, s.errorContainer),
-    )
+    private fun pairs(s: ColorScheme) =
+        listOf(
+            Triple("body background", s.onBackground, s.background),
+            Triple("body surface", s.onSurface, s.surface),
+            Triple("section text", s.onSurfaceVariant, s.surfaceContainerHigh),
+            Triple("settings text", s.onSurface, s.surfaceContainerHighest),
+            Triple("primary", s.onPrimary, s.primary),
+            Triple("primary container", s.onPrimaryContainer, s.primaryContainer),
+            Triple("secondary", s.onSecondary, s.secondary),
+            Triple("secondary container", s.onSecondaryContainer, s.secondaryContainer),
+            Triple("tertiary", s.onTertiary, s.tertiary),
+            Triple("tertiary container", s.onTertiaryContainer, s.tertiaryContainer),
+            Triple("error", s.onError, s.error),
+            Triple("error container", s.onErrorContainer, s.errorContainer),
+        )
 }

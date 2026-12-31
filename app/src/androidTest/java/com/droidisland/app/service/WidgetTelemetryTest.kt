@@ -19,9 +19,10 @@ import java.io.File
 class WidgetTelemetryTest {
     @get:Rule val folder = TemporaryFolder()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = object : ContextWrapper(instrumentation.targetContext) {
-        override fun getNoBackupFilesDir(): File = folder.root
-    }
+    private val context =
+        object : ContextWrapper(instrumentation.targetContext) {
+            override fun getNoBackupFilesDir(): File = folder.root
+        }
 
     @Test fun missingReportDoesNotInventTemperatureOrSwitchCities() {
         val forecast = WeatherInfo(7, "Rainy", "Paris", 1_798_900_000_000L)

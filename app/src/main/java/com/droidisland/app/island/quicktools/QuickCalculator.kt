@@ -3,7 +3,11 @@ package com.droidisland.app.island.quicktools
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-internal data class QuickDiscount(val total: BigDecimal, val savings: BigDecimal)
+internal data class QuickDiscount(
+    val total: BigDecimal,
+    val savings: BigDecimal,
+)
+
 internal data class QuickSplit(
     val lowerShare: BigDecimal,
     val lowerCount: Int,
@@ -21,7 +25,10 @@ private fun parseAmount(raw: String): BigDecimal? {
     return value.filterNot(Char::isWhitespace).replace(',', '.').toBigDecimalOrNull()
 }
 
-internal fun discountResult(amount: String, percentage: String): QuickDiscount? {
+internal fun discountResult(
+    amount: String,
+    percentage: String,
+): QuickDiscount? {
     val price = parseAmount(amount)?.setScale(2) ?: return null
     val pctText = percentage.trim()
     if (!percentagePattern.matches(pctText)) return null
@@ -31,7 +38,10 @@ internal fun discountResult(amount: String, percentage: String): QuickDiscount? 
     return QuickDiscount(price - savings, savings)
 }
 
-internal fun splitResult(amount: String, people: String): QuickSplit? {
+internal fun splitResult(
+    amount: String,
+    people: String,
+): QuickSplit? {
     val price = parseAmount(amount) ?: return null
     val peopleText = people.trim()
     if (!peoplePattern.matches(peopleText)) return null

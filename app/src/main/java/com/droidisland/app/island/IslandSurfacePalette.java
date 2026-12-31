@@ -1,4 +1,6 @@
 package com.droidisland.app.island;
+
+import com.droidisland.app.model.DesignLanguage;
 /** A selected island theme determines its surface, independently from the app's settings UI theme. */
 public final class IslandSurfacePalette {
     public final int top, bottom, edge;
@@ -6,12 +8,12 @@ public final class IslandSurfacePalette {
     private IslandSurfacePalette(int top, int bottom, int edge, boolean gradient) {
         this.top=top;this.bottom=bottom;this.edge=edge;this.gradient=gradient;
     }
-    public static IslandSurfacePalette resolve(String design,int opacity,int materialAccent) {
-        if ("GLASS".equals(design)) {
+    public static IslandSurfacePalette resolve(DesignLanguage design,int opacity,int materialAccent) {
+        if (design == DesignLanguage.GLASS) {
             int alpha=Math.round(Math.max(0,Math.min(100,opacity))*255f/100f);
-            return new IslandSurfacePalette(0xe8000000,alpha<<24,0x55ffffff,true);
+            return new IslandSurfacePalette(0xe82a3846,(alpha<<24)|0x101a24,0x75d7ebff,true);
         }
-        if ("MATERIAL3".equals(design)) {
+        if (design == DesignLanguage.MATERIAL3) {
             int tinted=blend(0xff17191e,materialAccent,0.12f);
             return new IslandSurfacePalette(tinted,tinted,0,false);
         }

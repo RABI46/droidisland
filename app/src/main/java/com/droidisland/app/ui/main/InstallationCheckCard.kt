@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,14 +37,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.droidisland.app.R
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.permissions.PermissionHelper
 import com.droidisland.app.service.IslandOverlayService
+import com.droidisland.app.ui.components.CookieIconBox
+import com.droidisland.app.ui.components.GroupPosition
+import com.droidisland.app.ui.components.SettingsCardItem
 
 private data class Checks(
     val overlay: Boolean,
     val accessibility: Boolean,
     val listener: Boolean,
     val postingGranted: Boolean,
-    val appNotificationsEnabled: Boolean
+    val appNotificationsEnabled: Boolean,
 ) {
     val canPost: Boolean get() = postingGranted && appNotificationsEnabled
 }
@@ -57,7 +60,7 @@ private fun readChecks(context: Context): Checks {
         accessibility = PermissionHelper.isAccessibilityGranted(context),
         listener = PermissionHelper.isNotificationListenerGranted(context),
         postingGranted = PermissionHelper.isNotificationPostingGranted(context),
-        appNotificationsEnabled = manager?.areNotificationsEnabled() == true
+        appNotificationsEnabled = manager?.areNotificationsEnabled() == true,
     )
 }
 
@@ -72,7 +75,7 @@ internal fun InstallationCheckCard(settings: IslandSettings) {
             headlineContent = {
                 Text(stringResource(R.string.installation_check_title), fontWeight = FontWeight.SemiBold)
             },
-            supportingContent = { Text(stringResource(R.string.installation_check_summary)) }
+            supportingContent = { Text(stringResource(R.string.installation_check_summary)) },
         )
     }
 
@@ -80,7 +83,10 @@ internal fun InstallationCheckCard(settings: IslandSettings) {
 }
 
 @Composable
-private fun InstallationCheckDialog(settings: IslandSettings, onClose: () -> Unit) {
+private fun InstallationCheckDialog(
+    settings: IslandSettings,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     var checks by remember(context) { mutableStateOf(readChecks(context)) }
     var statusRes by remember { mutableStateOf<Int?>(null) }
@@ -105,7 +111,7 @@ private fun InstallationCheckDialog(settings: IslandSettings, onClose: () -> Uni
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 CheckLine(R.string.permission_overlay_title, checks.overlay) { openPermission("overlay") }
                 CheckLine(R.string.permission_accessibility_title, checks.accessibility) { openPermission("accessibility") }
@@ -122,7 +128,7 @@ private fun InstallationCheckDialog(settings: IslandSettings, onClose: () -> Uni
                         statusRes = IslandOverlayService.showInstallationPreview()
                         if (statusRes == null) onClose()
                         checks = readChecks(context)
-                    }
+                    },
                 ) {
                     Text(stringResource(R.string.installation_check_preview))
                 }
@@ -131,29 +137,34 @@ private fun InstallationCheckDialog(settings: IslandSettings, onClose: () -> Uni
                 statusRes?.let {
                     Text(
                         stringResource(it),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } }
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } },
     )
 }
 
 @Composable
-private fun CheckLine(labelRes: Int, enabled: Boolean, onMissingClick: (() -> Unit)? = null) {
+private fun CheckLine(
+    labelRes: Int,
+    enabled: Boolean,
+    onMissingClick: (() -> Unit)? = null,
+) {
     val label = stringResource(labelRes)
-    val state = stringResource(
-        R.string.installation_check_state,
-        label,
-        stringResource(if (enabled) R.string.installation_check_on else R.string.installation_check_off)
-    )
+    val state =
+        stringResource(
+            R.string.installation_check_state,
+            label,
+            stringResource(if (enabled) R.string.installation_check_on else R.string.installation_check_off),
+        )
     if (!enabled && onMissingClick != null) {
         ListItem(
             modifier = Modifier.clickable(role = Role.Button, onClick = onMissingClick),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = { Text(state, style = MaterialTheme.typography.bodyMedium) },
-            supportingContent = { Text(stringResource(R.string.installation_check_open_permission)) }
+            supportingContent = { Text(stringResource(R.string.installation_check_open_permission)) },
         )
     } else {
         Text(state, style = MaterialTheme.typography.bodyMedium)

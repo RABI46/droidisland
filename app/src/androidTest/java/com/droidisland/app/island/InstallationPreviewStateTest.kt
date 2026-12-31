@@ -16,35 +16,37 @@ class InstallationPreviewStateTest {
     private val real = NotificationInfo("real", "example.real", "Example", "Real alert", "Real message")
 
     @Test
-    fun sampleDoesNotBecomeARealNotificationOrConversation() = onMain {
-        try {
-            IslandStateManager.showInstallationPreview(sample)
-            assertEquals(sample, IslandStateManager.installationPreview.value)
-            assertTrue(IslandStateManager.isExpanded.value)
-            assertNull(IslandStateManager.activeNotification.value)
-            assertTrue(IslandStateManager.conversations.value.isEmpty())
+    fun sampleDoesNotBecomeARealNotificationOrConversation() =
+        onMain {
+            try {
+                IslandStateManager.showInstallationPreview(sample)
+                assertEquals(sample, IslandStateManager.installationPreview.value)
+                assertTrue(IslandStateManager.isExpanded.value)
+                assertNull(IslandStateManager.activeNotification.value)
+                assertTrue(IslandStateManager.conversations.value.isEmpty())
 
-            IslandStateManager.removeNotification(sample.key)
-            assertNull(IslandStateManager.installationPreview.value)
-            assertFalse(IslandStateManager.isExpanded.value)
-        } finally {
-            IslandStateManager.clearInstallationPreview()
+                IslandStateManager.removeNotification(sample.key)
+                assertNull(IslandStateManager.installationPreview.value)
+                assertFalse(IslandStateManager.isExpanded.value)
+            } finally {
+                IslandStateManager.clearInstallationPreview()
+            }
         }
-    }
 
     @Test
-    fun realNotificationReplacesSampleWithoutLeakingSampleIntoConversation() = onMain {
-        try {
-            IslandStateManager.showInstallationPreview(sample)
-            IslandStateManager.updateNotification(real)
-            assertNull(IslandStateManager.installationPreview.value)
-            assertEquals(real, IslandStateManager.activeNotification.value)
-            assertTrue(IslandStateManager.conversations.value.none { it.key == sample.key })
-        } finally {
-            IslandStateManager.clearInstallationPreview()
-            IslandStateManager.updateNotification(null)
+    fun realNotificationReplacesSampleWithoutLeakingSampleIntoConversation() =
+        onMain {
+            try {
+                IslandStateManager.showInstallationPreview(sample)
+                IslandStateManager.updateNotification(real)
+                assertNull(IslandStateManager.installationPreview.value)
+                assertEquals(real, IslandStateManager.activeNotification.value)
+                assertTrue(IslandStateManager.conversations.value.none { it.key == sample.key })
+            } finally {
+                IslandStateManager.clearInstallationPreview()
+                IslandStateManager.updateNotification(null)
+            }
         }
-    }
 
     private fun onMain(block: () -> Unit) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { block() }

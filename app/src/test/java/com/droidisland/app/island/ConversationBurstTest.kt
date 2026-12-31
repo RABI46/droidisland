@@ -5,8 +5,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ConversationBurstTest {
-    private fun message(key: String, thread: String?) =
-        NotificationInfo(key, "app", "App", key, "message", conversationId = thread)
+    private fun message(
+        key: String,
+        thread: String?,
+    ) = NotificationInfo(key, "app", "App", key, "message", conversationId = thread)
 
     @Test fun updatesReplaceTheRightConversationAndRemovalsUseAndroidKeys() {
         val burst = ConversationBurst()

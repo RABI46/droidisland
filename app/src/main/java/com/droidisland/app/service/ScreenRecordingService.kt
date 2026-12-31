@@ -1,6 +1,5 @@
 package com.droidisland.app.service
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,7 +12,6 @@ import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
@@ -24,6 +22,7 @@ import androidx.core.app.NotificationCompat
 import com.droidisland.app.MainActivity
 import com.droidisland.app.R
 import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.island.RecordingActionCallbacks
 import com.droidisland.app.model.ScreenRecordingState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +38,6 @@ import java.util.Date
 import java.util.Locale
 
 class ScreenRecordingService : Service() {
-
     companion object {
         const val ACTION_START = "com.droidisland.app.action.START_RECORDING"
         const val ACTION_STOP = "com.droidisland.app.action.STOP_RECORDING"
@@ -54,6 +52,8 @@ class ScreenRecordingService : Service() {
     private var timerJob: Job? = null
     private var durationSeconds: Long = 0L
     private var isPaused: Boolean = false
+    private var recordingStarted = false
+    private var islandRecordingOwner: Any? = null
 
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -65,37 +65,36 @@ class ScreenRecordingService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-
-        IslandStateManager.onStopRecording = {
-            stopRecording()
-        }
-
-        IslandStateManager.onTogglePauseRecording = {
-            togglePauseRecording()
-        }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         when (intent?.action) {
             ACTION_START -> {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
-                val resultData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(EXTRA_RESULT_DATA)
-                }
+                val resultData =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(EXTRA_RESULT_DATA)
+                    }
 
                 if (resultCode != 0 && resultData != null) {
-                    startForegroundServiceWithNotification()
+                    promoteToForegroundWithNotification()
                     startRecording(resultCode, resultData)
                 } else {
                     stopSelf()
                 }
             }
+
             ACTION_STOP -> {
                 stopRecording()
             }
+
             ACTION_PAUSE_RESUME -> {
                 togglePauseRecording()
             }
@@ -103,53 +102,70 @@ class ScreenRecordingService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startForegroundServiceWithNotification() {
-        val stopIntent = Intent(this, ScreenRecordingService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this, 1, stopIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+    private fun promoteToForegroundWithNotification() {
+        val stopIntent =
+            Intent(this, ScreenRecordingService::class.java).apply {
+                action = ACTION_STOP
+            }
+        val stopPendingIntent =
+            PendingIntent.getService(
+                this,
+                1,
+                stopIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
 
         val openIntent = Intent(this, MainActivity::class.java)
-        val openPendingIntent = PendingIntent.getActivity(
-            this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("Recording Screen")
-            .setContentText("Tap Stop to finish screen capture")
-            .setContentIntent(openPendingIntent)
-            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        val openPendingIntent =
+            PendingIntent.getActivity(
+                this,
+                0,
+                openIntent,
+                PendingIntent.FLAG_IMMUTABLE,
             )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+
+        val notification =
+            NotificationCompat
+                .Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.presence_video_online)
+                .setContentTitle("Recording Screen")
+                .setContentText("Tap Stop to finish screen capture")
+                .setContentIntent(openPendingIntent)
+                .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+
+        startForeground(
+            NOTIFICATION_ID,
+            notification,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+        )
     }
 
-    private fun startRecording(resultCode: Int, resultData: Intent) {
+    private fun startRecording(
+        resultCode: Int,
+        resultData: Intent,
+    ) {
         try {
             val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mediaProjection = projectionManager.getMediaProjection(resultCode, resultData)
+            if (recordingStarted) return
+            val projection = checkNotNull(projectionManager.getMediaProjection(resultCode, resultData))
+            mediaProjection = projection
 
             val windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val metrics = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            windowManager.defaultDisplay.getRealMetrics(metrics)
-
-            val width = (metrics.widthPixels / 2) * 2 // Must be even
-            val height = (metrics.heightPixels / 2) * 2
-            val density = metrics.densityDpi
+            val dimensions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bounds = windowManager.maximumWindowMetrics.bounds
+                recordingDimensions(bounds.width(), bounds.height(), resources.displayMetrics.densityDpi)
+            } else {
+                val metrics = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(metrics)
+                recordingDimensions(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
+            }
+            val width = dimensions.width
+            val height = dimensions.height
+            val density = dimensions.densityDpi
 
             val moviesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
             val appRecordingsDir = File(moviesDir, "Droidisland")
@@ -158,12 +174,14 @@ class ScreenRecordingService : Service() {
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             videoFile = File(appRecordingsDir, "REC_$timestamp.mp4")
 
-            mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                MediaRecorder(this)
-            } else {
-                @Suppress("DEPRECATION")
-                MediaRecorder()
-            }.apply {
+            val recorder =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    MediaRecorder(this)
+                } else {
+                    @Suppress("DEPRECATION")
+                    MediaRecorder()
+                }.also { mediaRecorder = it }
+            recorder.apply {
                 setVideoSource(MediaRecorder.VideoSource.SURFACE)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setVideoEncoder(MediaRecorder.VideoEncoder.H264)
@@ -174,122 +192,154 @@ class ScreenRecordingService : Service() {
                 prepare()
             }
 
-            virtualDisplay = mediaProjection?.createVirtualDisplay(
-                "DroidislandScreenCapture",
-                width,
-                height,
-                density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                mediaRecorder?.surface,
-                null,
-                null
-            )
+            virtualDisplay =
+                checkNotNull(
+                    projection.createVirtualDisplay(
+                        "DroidislandScreenCapture",
+                        width,
+                        height,
+                        density,
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        recorder.surface,
+                        null,
+                        null,
+                    ),
+                )
 
-            mediaRecorder?.start()
+            recorder.start()
+            recordingStarted = true
+            val owner = Any()
+            islandRecordingOwner = owner
             durationSeconds = 0L
             isPaused = false
-            IslandStateManager.updateRecordingState(
-                ScreenRecordingState(isRecording = true, durationSeconds = 0L, isPaused = false)
+            IslandStateManager.publishRecording(
+                owner,
+                ScreenRecordingState(isRecording = true, durationSeconds = 0L, isPaused = false),
+                RecordingActionCallbacks(
+                    stop = { IslandStateManager.ownsRecordingActions(owner) && stopRecording() },
+                    togglePause = { IslandStateManager.ownsRecordingActions(owner) && togglePauseRecording() },
+                ),
             )
 
-            startTimer()
+            startTimer(owner)
         } catch (e: Exception) {
             Log.e("ScreenRecordingService", "Failed to start screen recording", e)
-            stopRecording()
+            cleanupRecording(publishFile = false, finishService = true)
         }
     }
 
-    private fun startTimer() {
+    private fun startTimer(owner: Any) {
         timerJob?.cancel()
-        timerJob = serviceScope.launch {
-            while (isActive) {
-                delay(1000)
-                if (!isPaused) {
-                    durationSeconds++
-                    IslandStateManager.updateRecordingState(
-                        ScreenRecordingState(isRecording = true, durationSeconds = durationSeconds, isPaused = false)
-                    )
+        timerJob =
+            serviceScope.launch {
+                while (isActive) {
+                    delay(1000)
+                    if (!IslandStateManager.ownsRecordingActions(owner)) break
+                    if (!isPaused) {
+                        durationSeconds++
+                        IslandStateManager.updateRecordingState(
+                            owner, ScreenRecordingState(isRecording = true, durationSeconds = durationSeconds, isPaused = false),
+                        )
+                    }
                 }
             }
-        }
     }
 
-    private fun togglePauseRecording() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && mediaRecorder != null) {
-            if (isPaused) {
-                mediaRecorder?.resume()
-                isPaused = false
-            } else {
-                mediaRecorder?.pause()
-                isPaused = true
-            }
-            IslandStateManager.updateRecordingState(
-                ScreenRecordingState(isRecording = true, durationSeconds = durationSeconds, isPaused = isPaused)
-            )
-        }
+    private fun togglePauseRecording(): Boolean {
+        val recorder = mediaRecorder ?: return false
+        if (!recordingStarted) return false
+        val targetPaused = !isPaused
+        return applyConfirmedRecorderOperation(
+            operation = { if (targetPaused) recorder.pause() else recorder.resume() },
+            publish = {
+                isPaused = targetPaused
+                islandRecordingOwner?.let { owner ->
+                    IslandStateManager.updateRecordingState(
+                        owner, ScreenRecordingState(isRecording = true, durationSeconds = durationSeconds, isPaused = isPaused),
+                    )
+                }
+            },
+            onFailure = { Log.w("ScreenRecordingService", "Recorder did not accept pause or resume", it) },
+        )
     }
 
-    private fun stopRecording() {
+    private fun stopRecording(): Boolean {
+        val recorder = mediaRecorder ?: return false
+        if (!recordingStarted) return false
+        return applyConfirmedRecorderOperation(
+            operation = { recorder.stop() },
+            publish = {
+                recordingStarted = false
+                cleanupRecording(publishFile = true, finishService = true)
+            },
+            onFailure = { Log.w("ScreenRecordingService", "Recorder did not accept stop", it) },
+        )
+    }
+
+    /** Lifecycle destruction always releases resources, but only a successful stop exposes a saved video. */
+    private fun cleanupRecording(publishFile: Boolean, finishService: Boolean) {
         timerJob?.cancel()
-        try {
-            mediaRecorder?.stop()
-            mediaRecorder?.reset()
-            mediaRecorder?.release()
-        } catch (e: Exception) {
-            Log.w("ScreenRecordingService", "Error stopping mediaRecorder", e)
-        }
+        timerJob = null
+        val recorder = mediaRecorder
         mediaRecorder = null
-
+        recordingStarted = false
+        try {
+            recorder?.reset()
+        } catch (e: Exception) {
+            Log.w("ScreenRecordingService", "Error resetting recorder", e)
+        }
+        try {
+            recorder?.release()
+        } catch (e: Exception) {
+            Log.w("ScreenRecordingService", "Error releasing recorder", e)
+        }
         try {
             virtualDisplay?.release()
         } catch (e: Exception) {
             Log.w("ScreenRecordingService", "Error releasing virtualDisplay", e)
         }
         virtualDisplay = null
-
         try {
             mediaProjection?.stop()
         } catch (e: Exception) {
             Log.w("ScreenRecordingService", "Error stopping mediaProjection", e)
         }
         mediaProjection = null
-
-        IslandStateManager.updateRecordingState(
-            ScreenRecordingState(isRecording = false, durationSeconds = 0L, isPaused = false)
-        )
-
-        videoFile?.let { file ->
-            if (file.exists()) {
-                android.media.MediaScannerConnection.scanFile(
-                    this,
-                    arrayOf(file.absolutePath),
-                    arrayOf("video/mp4"),
-                    null
-                )
-            }
+        islandRecordingOwner?.let(IslandStateManager::releaseRecordingActions)
+        islandRecordingOwner = null
+        val output = videoFile
+        videoFile = null
+        if (publishFile && output?.isFile == true && output.length() > 0L) {
+            runCatching {
+                android.media.MediaScannerConnection.scanFile(this, arrayOf(output.absolutePath), arrayOf("video/mp4"), null)
+            }.onFailure { Log.w("ScreenRecordingService", "Could not index saved recording", it) }
         }
-
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            .onFailure { Log.w("ScreenRecordingService", "Could not remove foreground recording notification", it) }
+        if (finishService) stopSelf()
     }
 
     override fun onDestroy() {
-        super.onDestroy()
-        stopRecording()
+        // If Android destroys the service independently of the UI, release every resource regardless of stop outcome.
+        val recorder = mediaRecorder
+        val stopped = recordingStarted && recorder != null && dispatchExternalAction(true, { recorder.stop() }) {
+            Log.w("ScreenRecordingService", "Recorder stop failed during destruction", it)
+        }
+        cleanupRecording(publishFile = stopped, finishService = false)
         serviceScope.cancel()
+        super.onDestroy()
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+        val channel =
+            NotificationChannel(
                 CHANNEL_ID,
                 "Droidisland Screen Recording",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = "Shows notifications when screen recording is active"
             }
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
-        }
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.createNotificationChannel(channel)
     }
 }

@@ -1,16 +1,13 @@
 package com.droidisland.app.tools
 
-import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
-import android.os.Build
 import android.telephony.TelephonyManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -37,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
@@ -57,7 +53,7 @@ fun DuoStatusOverlay(
     showBatteryNumber: Boolean = true,
     showNetworkIcon: Boolean = true,
     showSignalDots: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val scale = (sizeDp / 34f).coerceIn(0.6f, 1.8f)
@@ -69,33 +65,40 @@ fun DuoStatusOverlay(
     var signalBars by remember { mutableIntStateOf(readSignalBars(context)) }
 
     DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, intent: Intent?) {
-                when (intent?.action) {
-                    Intent.ACTION_BATTERY_CHANGED -> {
-                        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-                        if (level >= 0) {
-                            batteryPct = ((level * 100f) / scale).toInt().coerceIn(0, 100)
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    c: Context?,
+                    intent: Intent?,
+                ) {
+                    when (intent?.action) {
+                        Intent.ACTION_BATTERY_CHANGED -> {
+                            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                            if (level >= 0) {
+                                batteryPct = ((level * 100f) / scale).toInt().coerceIn(0, 100)
+                            }
+                            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                                status == BatteryManager.BATTERY_STATUS_FULL
                         }
-                        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                        isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                            status == BatteryManager.BATTERY_STATUS_FULL
-                    }
-                    WifiManager.WIFI_STATE_CHANGED_ACTION,
-                    ConnectivityManager.CONNECTIVITY_ACTION -> {
-                        isWifiConnected = readWifiConnected(context)
-                        mobileDataLabel = readMobileDataLabel(context)
+
+                        WifiManager.WIFI_STATE_CHANGED_ACTION,
+                        ConnectivityManager.CONNECTIVITY_ACTION,
+                        -> {
+                            isWifiConnected = readWifiConnected(context)
+                            mobileDataLabel = readMobileDataLabel(context)
+                        }
                     }
                 }
             }
-        }
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
-            @Suppress("DEPRECATION")
-            addAction(ConnectivityManager.CONNECTIVITY_ACTION)
-        }
+        val filter =
+            IntentFilter().apply {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+                @Suppress("DEPRECATION")
+                addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            }
         context.registerReceiver(receiver, filter)
         onDispose {
             runCatching { context.unregisterReceiver(receiver) }
@@ -111,16 +114,17 @@ fun DuoStatusOverlay(
         }
     }
 
-    val activeBatteryColor = when {
-        isCharging -> Color(0xFF30D158)
-        batteryPct <= 15 -> Color(0xFFFF453A)
-        else -> Color.White
-    }
+    val activeBatteryColor =
+        when {
+            isCharging -> Color(0xFF30D158)
+            batteryPct <= 15 -> Color(0xFFFF453A)
+            else -> Color.White
+        }
     val trackColor = Color.White.copy(alpha = 0.28f)
 
     Box(
         modifier = modifier.size(sizeDp.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
@@ -146,7 +150,7 @@ fun DuoStatusOverlay(
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                style = Stroke(width = ringStroke, cap = StrokeCap.Round),
             )
             drawArc(
                 color = trackColor,
@@ -155,7 +159,7 @@ fun DuoStatusOverlay(
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                style = Stroke(width = ringStroke, cap = StrokeCap.Round),
             )
 
             val p = (batteryPct / 100f).coerceIn(0f, 1f)
@@ -170,7 +174,7 @@ fun DuoStatusOverlay(
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                    style = Stroke(width = ringStroke, cap = StrokeCap.Round),
                 )
             }
             if (rightFrac > 0.01f) {
@@ -181,7 +185,7 @@ fun DuoStatusOverlay(
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                    style = Stroke(width = ringStroke, cap = StrokeCap.Round),
                 )
             }
 
@@ -192,7 +196,7 @@ fun DuoStatusOverlay(
                 drawCircle(
                     color = Color.White,
                     radius = wifiDotR,
-                    center = Offset(cx, wifiCy)
+                    center = Offset(cx, wifiCy),
                 )
                 val wifiStroke = (1.45f * scale).dp.toPx()
                 val r1 = (3.5f * scale).dp.toPx()
@@ -204,7 +208,7 @@ fun DuoStatusOverlay(
                     useCenter = false,
                     topLeft = Offset(cx - r1, wifiCy - r1),
                     size = Size(r1 * 2f, r1 * 2f),
-                    style = Stroke(width = wifiStroke, cap = StrokeCap.Round)
+                    style = Stroke(width = wifiStroke, cap = StrokeCap.Round),
                 )
                 drawArc(
                     color = Color.White,
@@ -213,7 +217,7 @@ fun DuoStatusOverlay(
                     useCenter = false,
                     topLeft = Offset(cx - r2, wifiCy - r2),
                     size = Size(r2 * 2f, r2 * 2f),
-                    style = Stroke(width = wifiStroke, cap = StrokeCap.Round)
+                    style = Stroke(width = wifiStroke, cap = StrokeCap.Round),
                 )
             }
 
@@ -229,7 +233,7 @@ fun DuoStatusOverlay(
                     drawCircle(
                         color = if (i < signalBars) Color.White else trackColor,
                         radius = dotRadius,
-                        center = Offset(dx, dy)
+                        center = Offset(dx, dy),
                     )
                 }
             }
@@ -243,9 +247,10 @@ fun DuoStatusOverlay(
                 fontWeight = FontWeight.ExtraBold,
                 lineHeight = (9f * scale).sp,
                 maxLines = 1,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = (0.5f * scale).dp)
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .offset(y = (0.5f * scale).dp),
             )
         }
 
@@ -254,11 +259,12 @@ fun DuoStatusOverlay(
                 text = "$batteryPct",
                 color = Color.White,
                 fontSize = (9.5f * scale).sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = (10f * scale).sp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = (-1.5f * scale).dp)
+                fontWeight = FontWeight.Bold,
+                lineHeight = (10f * scale).sp,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = (-1.5f * scale).dp),
             )
         }
     }
@@ -284,23 +290,16 @@ private fun readWifiConnected(context: Context): Boolean {
 private fun readMobileDataLabel(context: Context): String? {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
     val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return null
-    if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return null
-
-    // No phone-state permission is requested. Show verified cellular connectivity
-    // without guessing the radio generation (4G/5G).
-    return "Mobile"
+    return cellularConnectionLabel(caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
 }
+
+/** No phone-state permission is requested; connectivity never proves a radio generation. */
+internal fun cellularConnectionLabel(isCellular: Boolean): String? = if (isCellular) "Mobile" else null
 
 private fun readSignalBars(context: Context): Int {
     return runCatching {
         val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager ?: return 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val level = tm.signalStrength?.level ?: 0
-            level.coerceIn(0, 4)
-        } else {
-            val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-            if (hasPerm) 3 else 0
-        }
+        val level = tm.signalStrength?.level ?: 0
+        level.coerceIn(0, 4)
     }.getOrDefault(0)
 }

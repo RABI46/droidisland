@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_history_purge_pending">El registro del historial está desactivado. No se ha confirmado la eliminación del historial guardado anteriormente.</string>
+    <string name="notifications_history_purge_retry">Reintentar eliminación</string>
+</resources>

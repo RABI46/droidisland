@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_recovery_save">L’enregistrement précédent n’a pas été confirmé. Réessayez uniquement si vous souhaitez toujours ces modifications. Les données non reconnues ne seront pas écrasées.</string>
+</resources>

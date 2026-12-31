@@ -4,17 +4,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NotificationLightingPolicyTest {
-    private val config = NotificationLightingConfig(
-        enabled = true, durationSeconds = 4,
-        perAppConfigs = listOf(
-            PerAppLightingConfig("com.chat", "Chat", colorArgb = 0xFF112233L,
-                style = NotificationLightingStyle.OUTLINE, durationSeconds = 9,
-                animationSpeed = 1.5f, vibration = LightingVibration.DOUBLE),
-            PerAppLightingConfig("com.old", "Old"),
-            PerAppLightingConfig("com.off", "Off", enabled = false,
-                durationSeconds = 10, vibration = LightingVibration.SHORT)
+    private val config =
+        NotificationLightingConfig(
+            enabled = true,
+            durationSeconds = 4,
+            perAppConfigs =
+                listOf(
+                    PerAppLightingConfig(
+                        "com.chat",
+                        "Chat",
+                        colorArgb = 0xFF112233L,
+                        style = NotificationLightingStyle.OUTLINE,
+                        durationSeconds = 9,
+                        animationSpeed = 1.5f,
+                        vibration = LightingVibration.DOUBLE,
+                    ),
+                    PerAppLightingConfig("com.old", "Old"),
+                    PerAppLightingConfig(
+                        "com.off",
+                        "Off",
+                        enabled = false,
+                        durationSeconds = 10,
+                        vibration = LightingVibration.SHORT,
+                    ),
+                ),
         )
-    )
 
     @Test fun matchingRuleOverridesOnlyThatApp() {
         val chat = resolveNotificationLighting(config, "com.chat", null)
@@ -39,9 +53,13 @@ class NotificationLightingPolicyTest {
     }
 
     @Test fun corruptedValuesAreBounded() {
-        val malformed = config.copy(perAppConfigs = listOf(
-            PerAppLightingConfig("com.chat", "Chat", durationSeconds = 90, animationSpeed = Float.NaN)
-        ))
+        val malformed =
+            config.copy(
+                perAppConfigs =
+                    listOf(
+                        PerAppLightingConfig("com.chat", "Chat", durationSeconds = 90, animationSpeed = Float.NaN),
+                    ),
+            )
         val result = resolveNotificationLighting(malformed, "com.chat", null)
         assertEquals(12000L, result.durationMs)
         assertEquals(1f, result.animationSpeed, 0f)

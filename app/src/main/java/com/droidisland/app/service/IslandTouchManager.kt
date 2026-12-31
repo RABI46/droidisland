@@ -2,6 +2,8 @@ package com.droidisland.app.service
 
 import android.graphics.Rect
 import android.graphics.Region
+import android.util.Log
+import java.lang.reflect.InvocationTargetException
 import android.view.View
 import android.view.ViewTreeObserver
 import java.lang.reflect.InvocationHandler
@@ -14,10 +16,20 @@ import java.lang.reflect.Proxy
  * allowing touches on the status bar (clock, battery, Wi-Fi) and underlying apps
  * to pass directly through without any window resize or repositioning glitches.
  */
-class IslandTouchManager(private val overlayView: View) {
-
+class IslandTouchManager(
+    private val overlayView: View,
+) {
     private var insetsListener: Any? = null
     private var isRegistered = false
+    private enum class InsetsOperation { REGISTER, APPLY, REMOVE }
+    private val reportedFailures = mutableSetOf<InsetsOperation>()
+
+    /** An incompatible platform method can fail on every layout; report once per operation/attachment. */
+    private fun reportFailure(operation: InsetsOperation, failure: Exception) {
+        if (!reportedFailures.add(operation)) return
+        val cause = (failure as? InvocationTargetException)?.targetException ?: failure
+        Log.w("IslandTouchManager", "Touch insets ${operation.name.lowercase()} failed (${cause.javaClass.simpleName})")
+    }
 
     @Volatile
     var isExpanded = false
@@ -27,16 +39,23 @@ class IslandTouchManager(private val overlayView: View) {
 
     private val compactRects = mutableListOf<Rect>()
 
-    private val attachStateListener = object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(v: View) {
-            registerListener()
-        }
-        override fun onViewDetachedFromWindow(v: View) {
-            isRegistered = false
-        }
-    }
+    private val attachStateListener =
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                reportedFailures.clear()
+                registerListener()
+            }
 
-    fun updateCompactBounds(rects: List<Rect>, occupied: Boolean, expanded: Boolean) {
+            override fun onViewDetachedFromWindow(v: View) {
+                isRegistered = false
+            }
+        }
+
+    fun updateCompactBounds(
+        rects: List<Rect>,
+        occupied: Boolean,
+        expanded: Boolean,
+    ) {
         synchronized(compactRects) {
             compactRects.clear()
             compactRects.addAll(rects)
@@ -46,9 +65,7 @@ class IslandTouchManager(private val overlayView: View) {
         overlayView.post {
             overlayView.requestLayout()
             overlayView.invalidate()
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT_WATCH) {
-                overlayView.requestApplyInsets()
-            }
+            overlayView.requestApplyInsets()
         }
     }
 
@@ -65,7 +82,7 @@ class IslandTouchManager(private val overlayView: View) {
             val removeMethod = ViewTreeObserver::class.java.getMethod("removeOnComputeInternalInsetsListener", listenerClass)
             removeMethod.invoke(overlayView.viewTreeObserver, insetsListener)
         } catch (e: Exception) {
-            e.printStackTrace()
+            reportFailure(InsetsOperation.REMOVE, e)
         }
         isRegistered = false
         insetsListener = null
@@ -81,20 +98,21 @@ class IslandTouchManager(private val overlayView: View) {
             val addMethod = ViewTreeObserver::class.java.getMethod("addOnComputeInternalInsetsListener", listenerClass)
 
             if (insetsListener == null) {
-                val handler = InvocationHandler { _, method, args ->
-                    if (method.name == "onComputeInternalInsets" && args != null && args.isNotEmpty()) {
-                        val insetsInfo = args[0]
-                        applyInsets(insetsInfo)
+                val handler =
+                    InvocationHandler { _, method, args ->
+                        if (method.name == "onComputeInternalInsets" && args != null && args.isNotEmpty()) {
+                            val insetsInfo = args[0]
+                            applyInsets(insetsInfo)
+                        }
+                        null
                     }
-                    null
-                }
                 insetsListener = Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass), handler)
             }
 
             addMethod.invoke(vto, insetsListener)
             isRegistered = true
         } catch (e: Exception) {
-            e.printStackTrace()
+            reportFailure(InsetsOperation.REGISTER, e)
         }
     }
 
@@ -122,7 +140,7 @@ class IslandTouchManager(private val overlayView: View) {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            reportFailure(InsetsOperation.APPLY, e)
         }
     }
 }

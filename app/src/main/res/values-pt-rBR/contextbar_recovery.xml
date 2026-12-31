@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_recovery_save">O salvamento anterior não foi confirmado. Tente novamente somente se ainda quiser essas alterações. Dados não reconhecidos não serão substituídos.</string>
+</resources>

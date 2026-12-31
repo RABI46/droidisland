@@ -8,7 +8,10 @@ internal class ConversationBurst {
     var entries: List<NotificationInfo> = emptyList()
         private set
 
-    fun post(item: NotificationInfo?, now: Long) {
+    fun post(
+        item: NotificationInfo?,
+        now: Long,
+    ) {
         if (item?.conversationId == null) {
             entries = emptyList()
             return

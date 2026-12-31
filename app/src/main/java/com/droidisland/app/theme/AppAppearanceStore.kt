@@ -13,7 +13,7 @@ import com.droidisland.app.theme.AppAppearancePolicy.Mode
 
 /** Preferences are local to this APK; the overlay appearance remains independent. */
 internal data class AppAppearancePreference(
-    val mode: Mode = Mode.SYSTEM,
+    val mode: Mode = Mode.HARMONY,
     val accent: Accent = Accent.LAGOON,
 )
 
@@ -25,16 +25,23 @@ internal object AppAppearanceStore {
     internal fun preferences(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    internal fun read(prefs: SharedPreferences): AppAppearancePreference = AppAppearancePreference(
-        mode = AppAppearancePolicy.decodeMode(runCatching { prefs.getString(MODE, null) }.getOrNull()),
-        accent = AppAppearancePolicy.decodeAccent(runCatching { prefs.getString(ACCENT, null) }.getOrNull()),
-    )
+    internal fun read(prefs: SharedPreferences, defaultMode: Mode = Mode.HARMONY): AppAppearancePreference =
+        AppAppearancePreference(
+            mode = AppAppearancePolicy.decodeMode(runCatching { prefs.getString(MODE, defaultMode.name) }.getOrNull()),
+            accent = AppAppearancePolicy.decodeAccent(runCatching { prefs.getString(ACCENT, null) }.getOrNull()),
+        )
 
-    fun setMode(context: Context, mode: Mode) {
+    fun setMode(
+        context: Context,
+        mode: Mode,
+    ) {
         preferences(context).edit().putString(MODE, mode.name).apply()
     }
 
-    fun setAccent(context: Context, accent: Accent) {
+    fun setAccent(
+        context: Context,
+        accent: Accent,
+    ) {
         preferences(context).edit().putString(ACCENT, accent.name).apply()
     }
 }
@@ -44,14 +51,16 @@ internal object AppAppearanceStore {
 internal fun rememberAppAppearance(): AppAppearancePreference {
     val context = LocalContext.current.applicationContext
     val prefs = remember(context) { AppAppearanceStore.preferences(context) }
-    val appearance = remember(prefs) { mutableStateOf(AppAppearanceStore.read(prefs)) }
+    val defaultMode = Mode.HARMONY
+    val appearance = remember(prefs, defaultMode) { mutableStateOf(AppAppearanceStore.read(prefs, defaultMode)) }
     DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            appearance.value = AppAppearanceStore.read(prefs)
-        }
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                appearance.value = AppAppearanceStore.read(prefs, defaultMode)
+            }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         // Catch a change made between the initial composition and registration.
-        appearance.value = AppAppearanceStore.read(prefs)
+        appearance.value = AppAppearanceStore.read(prefs, defaultMode)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val value by appearance

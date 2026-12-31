@@ -20,7 +20,7 @@ class QuickToolActivityPanelTest {
         compose.setContent {
             DroidislandTheme {
                 QuickToolActivityPanel(
-                    QuickToolActivityStatus(sleepRemainingMs = 60_000, chargeThreshold = 90, discreet = true)
+                    QuickToolActivityStatus(sleepRemainingMs = 60_000, chargeThreshold = 90, discreet = true),
                 ) { opened = it }
             }
         }

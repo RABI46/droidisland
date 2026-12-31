@@ -1,6 +1,7 @@
 package com.droidisland.app.ui.main
 
 import com.droidisland.app.model.IslandScene
+import com.droidisland.app.model.CutoutMode
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.model.forActiveScene
 import org.junit.Assert.*
@@ -8,7 +9,7 @@ import org.junit.Test
 
 class CameraPlacementTest {
     @Test fun mapsCameraCentersToTheSamePhysicalAnchorAsTheOverlay() {
-        for ((x, mode) in listOf(24f to CutoutModeOption.LEFT, 179f to CutoutModeOption.CENTER, 328f to CutoutModeOption.RIGHT)) {
+        for ((x, mode) in listOf(24f to CutoutMode.LEFT, 179f to CutoutMode.CENTER, 328f to CutoutMode.RIGHT)) {
             val p = CameraPlacement.fromCenter(x, 24f, width = 360f, height = 32)
             assertEquals(mode, p.mode)
             assertEquals(x, p.centerX(360f), 0.01f)
@@ -40,7 +41,7 @@ class CameraPlacementTest {
 
     @Test fun fineNudgesStayOnSafeAnchorAndRetainBounds() {
         val p = CameraPlacement.fit(28f, 30f, 360f, 120f, 180, 36)!!
-        assertEquals(CutoutModeOption.LEFT, p.mode)
+        assertEquals(CutoutMode.LEFT, p.mode)
         val moved = p.nudge(1, -1, 360f, 120f, 180, 36)!!
         assertEquals(p.offsetX + 1, moved.offsetX)
         assertEquals(p.top - 1, moved.top)

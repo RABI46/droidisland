@@ -10,6 +10,7 @@
     <string name="local_library_saved">Enregistré dans la bibliothèque locale.</string>
     <string name="local_library_exported">Fichier exporté.</string>
     <string name="local_library_file_error">Impossible d’enregistrer ou d’ouvrir ce fichier. Vérifie le format et l’espace disponible (16 Mo par fichier, 100 Mo au total).</string>
+    <string name="local_library_load_failed">Impossible de lire toute la bibliothèque. Les modifications sont désactivées pour protéger les fichiers existants. Réessaie.</string>
     <string name="local_library_deleted">Fichier supprimé définitivement.</string>
     <string name="local_library_trashed">Déplacé dans la corbeille.</string>
     <string name="local_library_restored">Fichier restauré.</string>

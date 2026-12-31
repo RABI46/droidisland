@@ -17,8 +17,13 @@ import com.droidisland.app.model.DesignLanguage
 import com.droidisland.app.model.NotificationInfo
 
 @Composable
-internal fun ConversationPicker(notification: NotificationInfo?, onCollapse: () -> Unit, scale: Float,
-                                maxLines: Int, designLanguage: DesignLanguage) {
+internal fun ConversationPicker(
+    notification: NotificationInfo?,
+    onCollapse: () -> Unit,
+    scale: Float,
+    maxLines: Int,
+    designLanguage: DesignLanguage,
+) {
     val items by IslandStateManager.conversations.collectAsState()
     var selected by remember { mutableStateOf(notification?.conversationId?.takeIf { items.size <= 1 }) }
     val grouped = items.size > 1
@@ -26,23 +31,40 @@ internal fun ConversationPicker(notification: NotificationInfo?, onCollapse: () 
     Column(Modifier.fillMaxSize()) {
         if (grouped) {
             val label = stringResource(R.string.conversation_count, items.size)
-            Text(label, color = Color.White, style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.fillMaxWidth().clickable(enabled = current != null) {
-                    IslandStateManager.setKeyboardFocused(false)
-                    selected = null
-                }.padding(vertical = 6.dp))
+            Text(
+                label,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = current != null) {
+                            IslandStateManager.setKeyboardFocused(false)
+                            selected = null
+                        }.padding(vertical = 6.dp),
+            )
         }
         if (grouped && current == null) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 items.forEach { item ->
-                    Text("${item.title} · ${item.appName}", color = Color.White, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth()
-                            .clickable { selected = item.conversationId }.padding(vertical = 10.dp))
+                    Text(
+                        "${item.title} · ${item.appName}",
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { selected = item.conversationId }
+                                .padding(vertical = 10.dp),
+                    )
                 }
             }
-        } else key(current?.key) {
-            DisposableEffect(Unit) { onDispose { IslandStateManager.setKeyboardFocused(false) } }
-            ExpandedNotificationView(current, onCollapse, scale, maxLines, designLanguage)
+        } else {
+            key(current?.key) {
+                DisposableEffect(Unit) { onDispose { IslandStateManager.setKeyboardFocused(false) } }
+                ExpandedNotificationView(current, onCollapse, scale, maxLines, designLanguage)
+            }
         }
     }
 }

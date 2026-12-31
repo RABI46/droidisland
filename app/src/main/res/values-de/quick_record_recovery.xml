@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_record_read_error">Gespeicherte Daten konnten nicht gelesen werden. Änderungen sind bis zum erfolgreichen Lesen gesperrt. Versuchen Sie es erneut.</string>
+</resources>

@@ -35,4 +35,5 @@
     <string name="simulate_panel">Apre le impostazioni di Android.</string>
     <string name="simulate_app_missing">Questa app non è disponibile sul dispositivo.</string>
     <string name="reply_unavailable">Questa risposta non può più essere inviata.</string>
+    <string name="task_execution_limit">Attività interrotta: limite di esecuzione raggiunto.</string>
 </resources>

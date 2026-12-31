@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_recovery_save">Das vorherige Speichern wurde nicht bestätigt. Versuchen Sie es nur erneut, wenn Sie diese Änderungen weiterhin wünschen. Unbekannte Daten werden nicht überschrieben.</string>
+</resources>

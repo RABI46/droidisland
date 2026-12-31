@@ -6,12 +6,17 @@ internal const val MAX_FAVORITE_ADDRESS_LENGTH = 180
 internal const val WAZE_PACKAGE = "com.waze"
 internal const val MAPS_PACKAGE = "com.google.android.apps.maps"
 
-internal fun validFavoriteAddress(value: String): Boolean =
-    value.length <= MAX_FAVORITE_ADDRESS_LENGTH && value.none(Char::isISOControl)
+internal fun validFavoriteAddress(value: String): Boolean = value.length <= MAX_FAVORITE_ADDRESS_LENGTH && value.none(Char::isISOControl)
 
-internal data class FavoriteRouteTarget(val packageName: String?, val uri: String)
+internal data class FavoriteRouteTarget(
+    val packageName: String?,
+    val uri: String,
+)
 
-internal fun favoriteRouteTargets(rawAddress: String, foregroundApp: String?): List<FavoriteRouteTarget> {
+internal fun favoriteRouteTargets(
+    rawAddress: String,
+    foregroundApp: String?,
+): List<FavoriteRouteTarget> {
     if (!validFavoriteAddress(rawAddress)) return emptyList()
     val address = rawAddress.trim().takeIf { it.isNotEmpty() } ?: return emptyList()
     val query = URLEncoder.encode(address, "UTF-8").replace("+", "%20")

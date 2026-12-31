@@ -8,12 +8,11 @@ import org.junit.Rule
 import org.junit.Test
 
 class MainScreenTest {
-
     @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun mainScreenShowsAppName() {
-        val appName = composeTestRule.activity.getString(R.string.app_name)
+        val appName = composeTestRule.activity.getString(R.string.harmony_brand)
         composeTestRule.onAllNodesWithText(appName)[0].assertExists()
     }
 }

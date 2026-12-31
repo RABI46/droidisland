@@ -4,11 +4,11 @@ package com.droidisland.app.theme;
 public final class AppAppearancePolicy {
     private AppAppearancePolicy() {}
 
-    public enum Mode { SYSTEM, LIGHT, AMOLED, PORCELAIN }
+    public enum Mode { SYSTEM, LIGHT, AMOLED, PORCELAIN, HARMONY }
     public enum Accent { LAGOON, BLUE }
     public enum Palette {
         LAGOON_LIGHT, LAGOON_AMOLED, BLUE_LIGHT, BLUE_AMOLED,
-        PORCELAIN_LIGHT, PORCELAIN_DARK
+        PORCELAIN_LIGHT, PORCELAIN_DARK, HARMONY_LIGHT
     }
 
     public static Mode decodeMode(String stored) {
@@ -26,6 +26,7 @@ public final class AppAppearancePolicy {
     }
 
     public static Palette resolve(Mode mode, Accent accent, boolean systemDark) {
+        if (mode == Mode.HARMONY) return Palette.HARMONY_LIGHT;
         if (mode == Mode.PORCELAIN) return systemDark ? Palette.PORCELAIN_DARK : Palette.PORCELAIN_LIGHT;
         boolean dark = mode == Mode.AMOLED || (mode == Mode.SYSTEM && systemDark);
         if (accent == Accent.BLUE) return dark ? Palette.BLUE_AMOLED : Palette.BLUE_LIGHT;

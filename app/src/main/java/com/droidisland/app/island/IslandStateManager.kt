@@ -1,16 +1,18 @@
 package com.droidisland.app.island
 
+import com.droidisland.app.island.clock.IslandClockTools
 import com.droidisland.app.island.live.ProgressRegistry
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
+import com.droidisland.app.model.FpsInfo
 import com.droidisland.app.model.IslandPriority
 import com.droidisland.app.model.MediaInfo
-import com.droidisland.app.model.NotificationInfo
-import com.droidisland.app.model.ScreenRecordingState
-import com.droidisland.app.model.FpsInfo
-import com.droidisland.app.model.RamInfo
-import com.droidisland.app.model.WeatherInfo
 import com.droidisland.app.model.NetworkSpeedInfo
+import com.droidisland.app.model.NotificationInfo
+import com.droidisland.app.model.NotificationAction
+import com.droidisland.app.model.RamInfo
+import com.droidisland.app.model.ScreenRecordingState
+import com.droidisland.app.model.WeatherInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +26,7 @@ import kotlinx.coroutines.launch
 internal const val INSTALLATION_PREVIEW_KEY = "droidisland:installation-preview"
 
 object IslandStateManager {
-
+    private const val TRANSIENT_EVENT_DURATION_MS = 1_500L
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var popInJob: Job? = null
     private var chargingJob: Job? = null
@@ -32,7 +34,7 @@ object IslandStateManager {
     data class ChargingInfo(
         val percentage: Int,
         val wattage: Double? = null,
-        val timestamp: Long = System.currentTimeMillis()
+        val timestamp: Long = System.currentTimeMillis(),
     )
 
     private val _activeCharging = MutableStateFlow<ChargingInfo?>(null)
@@ -80,7 +82,7 @@ object IslandStateManager {
     enum class RingerMode {
         SILENT,
         VIBRATE,
-        RING
+        RING,
     }
 
     private val _activeRingerMode = MutableStateFlow<RingerMode?>(null)
@@ -106,28 +108,29 @@ object IslandStateManager {
     private val _activeNotification = MutableStateFlow<NotificationInfo?>(null)
     val activeNotification: StateFlow<NotificationInfo?> = _activeNotification.asStateFlow()
 
-    private val _installationPreview = MutableStateFlow<NotificationInfo?>(null)
-    internal val installationPreview = _installationPreview.asStateFlow()
+    private val installationPreviewState = MutableStateFlow<NotificationInfo?>(null)
+    internal val installationPreview = installationPreviewState.asStateFlow()
     private var installationPreviewJob: Job? = null
 
     internal fun showInstallationPreview(sample: NotificationInfo) {
-        _installationPreview.value = sample
+        installationPreviewState.value = sample
         expand(IslandPriority.POP_NOTIFICATION)
         installationPreviewJob?.cancel()
-        installationPreviewJob = scope.launch {
-            delay(6000)
-            clearInstallationPreview()
-        }
+        installationPreviewJob =
+            scope.launch {
+                delay(6000)
+                clearInstallationPreview()
+            }
     }
 
     internal fun clearInstallationPreview() {
-        if (_installationPreview.value == null) return
+        if (installationPreviewState.value == null) return
         dropInstallationPreview()
         collapse()
     }
 
     private fun dropInstallationPreview() {
-        _installationPreview.value = null
+        installationPreviewState.value = null
         installationPreviewJob?.cancel()
         installationPreviewJob = null
     }
@@ -137,11 +140,13 @@ object IslandStateManager {
     private val _activeProgressActivities = MutableStateFlow<List<NotificationInfo>>(emptyList())
     val activeProgressActivities: StateFlow<List<NotificationInfo>> = _activeProgressActivities.asStateFlow()
 
-    private val _screenRecordingState = MutableStateFlow(ScreenRecordingState())
-    val screenRecordingState: StateFlow<ScreenRecordingState> = _screenRecordingState.asStateFlow()
+    private val recordingActivity = OwnedRenderedActivity<ScreenRecordingState, RecordingActionCallbacks>(
+        ScreenRecordingState(), { it.activityPublication }, { state, token -> state.copy(activityPublication = token) },
+    )
+    val screenRecordingState: StateFlow<ScreenRecordingState> = recordingActivity.state
 
-    private val _activeCallState = MutableStateFlow(ActiveCallState())
-    val activeCallState: StateFlow<ActiveCallState> = _activeCallState.asStateFlow()
+    private val callActivity = OwnedCallActivity()
+    val activeCallState: StateFlow<ActiveCallState> = callActivity.state
 
     private val _isExpanded = MutableStateFlow(false)
     val isExpanded: StateFlow<Boolean> = _isExpanded.asStateFlow()
@@ -182,12 +187,11 @@ object IslandStateManager {
         }
     }
 
-
     data class AlarmInfo(
         val triggerTimeMs: Long = 0L,
         val formattedTime: String = "",
         val remainingMinutes: Long? = null,
-        val showIntent: android.app.PendingIntent? = null
+        val showIntent: android.app.PendingIntent? = null,
     )
 
     private val _alarmInfo = MutableStateFlow<AlarmInfo?>(null)
@@ -202,7 +206,7 @@ object IslandStateManager {
     data class TaskConfirmation(
         val iconName: String,
         val taskName: String,
-        val timestamp: Long = System.currentTimeMillis()
+        val timestamp: Long = System.currentTimeMillis(),
     )
 
     private val _activeTaskConfirmation = MutableStateFlow<TaskConfirmation?>(null)
@@ -212,13 +216,17 @@ object IslandStateManager {
     val isTaskConfirmationActive: Boolean
         get() = _activeTaskConfirmation.value != null
 
-    fun triggerTaskConfirmation(iconName: String, taskName: String) {
+    fun triggerTaskConfirmation(
+        iconName: String,
+        taskName: String,
+    ) {
         _activeTaskConfirmation.value = TaskConfirmation(iconName, taskName)
         taskConfirmationJob?.cancel()
-        taskConfirmationJob = scope.launch {
-            delay(2200)
-            _activeTaskConfirmation.value = null
-        }
+        taskConfirmationJob =
+            scope.launch {
+                delay(2200)
+                _activeTaskConfirmation.value = null
+            }
     }
 
     private val _expandedPriority = MutableStateFlow<IslandPriority?>(null)
@@ -236,35 +244,119 @@ object IslandStateManager {
 
     private var lastMediaPlayingTime = 0L
 
-    // Callbacks for media transport controls
-    var onPlayPause: (() -> Unit)? = null
-    var onPauseMedia: (() -> Unit)? = null
-    var onSkipNext: (() -> Unit)? = null
-    var onSkipPrevious: (() -> Unit)? = null
-    var onSeekTo: ((Long) -> Unit)? = null
-    var onToggleLike: (() -> Unit)? = null
+    // A media session owner installs and releases the whole callback group.
+    private val mediaActions = OwnedActionSlot<MediaActionCallbacks>()
+    val onPlayPause: (() -> Boolean)? get() = mediaActions.actions?.playPause
+    val onPauseMedia: (() -> Boolean)? get() = mediaActions.actions?.pause
+    val onSkipNext: (() -> Boolean)? get() = mediaActions.actions?.skipNext
+    val onSkipPrevious: (() -> Boolean)? get() = mediaActions.actions?.skipPrevious
+    val onSeekTo: ((Long) -> Unit)? get() = mediaActions.actions?.seekTo
+    val onToggleLike: (() -> Unit)? get() = mediaActions.actions?.toggleLike
+
+    internal fun bindMediaActions(owner: Any, actions: MediaActionCallbacks) = mediaActions.bind(owner, actions)
+
+    internal fun ownsMediaActions(owner: Any): Boolean = mediaActions.isOwner(owner)
+
+    internal fun releaseMediaActions(owner: Any): Boolean = mediaActions.release(owner)
 
     var dismissedMediaPackage: String? = null
         private set
 
-    // Callbacks for screen recording controls
-    var onStopRecording: (() -> Unit)? = null
-    var onTogglePauseRecording: (() -> Unit)? = null
+    // Local capture and observed external recordings have distinct identity-bound owners.
+    internal fun publishRecording(owner: Any, state: ScreenRecordingState, actions: RecordingActionCallbacks) =
+        recordingActivity.publish(owner, state, actions)
 
-    // Callbacks for active phone call controls
-    var onEndCall: (() -> Boolean)? = null
-    var onToggleCallMuteOrSpeaker: (() -> Unit)? = null
+    internal fun ownsRecordingActions(owner: Any): Boolean = recordingActivity.owns(owner)
+    internal fun releaseRecordingActions(owner: Any): Boolean = recordingActivity.release(owner)
+    internal fun updateRecordingState(owner: Any, state: ScreenRecordingState): Boolean = recordingActivity.update(owner, state)
+
+    internal fun stopRecording(recording: ScreenRecordingState): Boolean =
+        recordingActivity.dispatch(recording, { it.isRecording }) { it.stop() }
+
+    internal fun togglePauseRecording(recording: ScreenRecordingState): Boolean =
+        recordingActivity.dispatch(recording, { it.isRecording && it.isPaused == recording.isPaused }) { it.togglePause() }
+
+    internal fun ownsCall(owner: Any): Boolean = callActivity.owns(owner)
+    internal fun releaseCall(owner: Any): Boolean = callActivity.release(owner)
+    internal fun tickCall(owner: Any, elapsedSeconds: Long): Boolean = callActivity.tick(owner, elapsedSeconds)
+    internal fun isCurrentCall(call: ActiveCallState): Boolean = callActivity.isCurrent(call)
+    internal fun endCall(call: ActiveCallState): Boolean = callActivity.end(call)
+    internal fun toggleCallAudio(call: ActiveCallState): Boolean = callActivity.toggleAudio(call)
 
     // Callbacks for persistent widget actions
     var onRefreshWeather: (() -> Unit)? = null
     var onResetNetworkSession: (() -> Unit)? = null
     var onRecalibrateFps: (() -> Unit)? = null
 
+    private data class NotificationCardActions(
+        val button: (NotificationButtonRequest) -> Boolean,
+        val content: (NotificationContentRequest) -> Boolean,
+    )
+
+    private val notificationCardActions = OwnedActionSlot<NotificationCardActions>()
+
+    internal fun bindNotificationCardActions(
+        owner: Any,
+        button: (NotificationButtonRequest) -> Boolean,
+        content: (NotificationContentRequest) -> Boolean,
+    ) = notificationCardActions.bind(owner, NotificationCardActions(button, content))
+
+    internal fun ownsNotificationCardActions(owner: Any): Boolean = notificationCardActions.isOwner(owner)
+
+    internal fun releaseNotificationCardActions(owner: Any): Boolean = notificationCardActions.release(owner)
+
+    internal fun dispatchNotificationButton(
+        notification: NotificationInfo?,
+        action: NotificationAction,
+        kind: NotificationCardKind,
+        replyText: String? = null,
+    ): Boolean {
+        val request = notificationButtonRequest(notification, action, kind, replyText) ?: return false
+        return notificationCardActions.actions?.button?.invoke(request) == true
+    }
+
+    @Synchronized
+    internal fun currentNotificationButton(request: NotificationButtonRequest): NotificationInfo? =
+        currentNotificationButtonCard(
+            request,
+            listOfNotNull(_activeNotification.value) + _conversations.value,
+            _activeProgressActivities.value,
+        )
+
+    @Synchronized
+    internal fun currentNotificationContent(request: NotificationContentRequest): NotificationInfo? =
+        currentNotificationContentCard(
+            request,
+            listOfNotNull(_activeNotification.value) + _conversations.value,
+            _activeProgressActivities.value,
+        )
+
+    /** Only the accepted, still-current ordinary publication may be dismissed. */
+    @Synchronized
+    internal fun dismissOpenedNotification(request: NotificationContentRequest): Boolean {
+        if (request.kind != NotificationCardKind.NOTIFICATION || currentNotificationContent(request) == null) return false
+        return removeOrdinaryNotification(request.key)
+    }
+
+    internal fun dispatchNotificationContent(context: android.content.Context, request: NotificationContentRequest): Boolean =
+        when (request.publication) {
+            is NotificationContentPublication.Listener -> notificationCardActions.actions?.content?.invoke(request) == true
+            is NotificationContentPublication.LocalTask -> synchronized(this) {
+                val card = currentNotificationContent(request) ?: return@synchronized false
+                // Local task progress has no external content intent or listener authority.
+                if (card.packageName != context.packageName || card.contentIntent != null) return@synchronized false
+                completeNotificationContentOpen(
+                    request, card,
+                    allowed = { notificationContentVisible(context) },
+                    current = { currentNotificationContent(request) },
+                    launch = { launchAppOrIntent(context, context.packageName) },
+                    dismiss = {},
+                )
+            }
+        }
+
     // Callback to dismiss notification from listener
     var onDismissNotification: ((String) -> Unit)? = null
-
-    // Callback to send direct reply to notification
-    var onSendReply: ((key: String, replyText: String) -> Boolean)? = null
 
     private val _isFlashlightOn = MutableStateFlow(false)
     val isFlashlightOn: StateFlow<Boolean> = _isFlashlightOn.asStateFlow()
@@ -276,26 +368,38 @@ object IslandStateManager {
     val maxFlashlightLevel: StateFlow<Int> = _maxFlashlightLevel.asStateFlow()
 
     // Callbacks for flashlight controls
-    var onSetFlashlightLevel: ((Int) -> Unit)? = null
-    var onTurnOffFlashlight: (() -> Unit)? = null
+    var onSetFlashlightLevel: ((Int) -> Boolean)? = null
+    var onTurnOffFlashlight: (() -> Boolean)? = null
 
-    private val _activeTimerState = MutableStateFlow(ActiveTimerState())
-    val activeTimerState: StateFlow<ActiveTimerState> = _activeTimerState.asStateFlow()
+    private val timerActivity = OwnedRenderedActivity<ActiveTimerState, TimerActionCallbacks>(
+        ActiveTimerState(), { it.activityPublication }, { state, token -> state.copy(activityPublication = token) },
+    )
+    val activeTimerState: StateFlow<ActiveTimerState> = timerActivity.state
 
-    var onTogglePauseTimer: (() -> Unit)? = null
-    var onEndTimer: (() -> Unit)? = null
+    internal fun publishTimer(owner: Any, state: ActiveTimerState, actions: TimerActionCallbacks) =
+        timerActivity.publish(owner, state, actions)
+
+    internal fun ownsTimerActions(owner: Any): Boolean = timerActivity.owns(owner)
+    internal fun releaseTimerActions(owner: Any): Boolean = timerActivity.release(owner)
+    internal fun updateTimerState(owner: Any, state: ActiveTimerState): Boolean = timerActivity.update(owner, state)
+
+    internal fun togglePauseTimer(timer: ActiveTimerState): Boolean =
+        timerActivity.dispatch(timer, { it.isActive && !it.isFinished && it.isPaused == timer.isPaused }) { it.togglePause() }
+
+    internal fun endTimer(timer: ActiveTimerState): Boolean =
+        timerActivity.dispatch(timer, { it.isActive }) { it.end() }
 
     val isTimerActive: Boolean
-        get() = _activeTimerState.value.isActive
+        get() = activeTimerState.value.isActive
 
     val isLocalTimerActive get() = IslandClockTools.countdown.value.active
     val isStopwatchActive get() = IslandClockTools.stopwatch.value.active
 
     val isRecordingActive: Boolean
-        get() = _screenRecordingState.value.isRecording
+        get() = screenRecordingState.value.isRecording
 
     val isCallActive: Boolean
-        get() = _activeCallState.value.isActive
+        get() = activeCallState.value.isActive
 
     val isNotificationActive: Boolean
         get() = _activeNotification.value != null
@@ -308,9 +412,7 @@ object IslandStateManager {
     val isMediaActive: Boolean
         get() {
             val media = _activeMedia.value ?: return false
-            if (dismissMediaOnPause && !media.isPlaying) return false
-            // Keep active whenever a media session exists with a title so the island remains visible & expandable when paused!
-            return media.title.isNotBlank()
+            return islandMediaPresent(media.isPlaying, media.title.isNotBlank(), dismissMediaOnPause)
         }
 
     val isProgressActive: Boolean
@@ -337,108 +439,66 @@ object IslandStateManager {
     val isRingerModeActive: Boolean
         get() = _activeRingerMode.value != null
 
-
     val isAlarmActive: Boolean
         get() = _alarmInfo.value != null
 
-    val isOccupied: Boolean
-        get() = isCallActive || isRecordingActive || isTimerActive || isLocalTimerActive || isStopwatchActive || isNotificationActive || isMediaActive || isProgressActive || isChargingActive || isUnlockActive || isBluetoothActive || isFlashlightActive || isRingerModeActive || isAirplaneModeActive || isClipboardActive || isAlarmActive
-
-    // Live priority determination: Call is top priority, then Media, Flashlight, Progress, Screen Recording, and Notification alerts last
-    val currentPriority: IslandPriority
-        get() {
-            return when {
-                isCallActive -> IslandPriority.CALL
-                isMediaActive -> IslandPriority.MEDIA
-                isFlashlightActive -> IslandPriority.FLASHLIGHT
-                isProgressActive -> IslandPriority.PROGRESS
-                _screenRecordingState.value.isRecording -> IslandPriority.SCREEN_RECORDING
-                (isTimerActive || isLocalTimerActive || isStopwatchActive) -> IslandPriority.TIMER
-                _activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
-                isAlarmActive -> IslandPriority.ALARM
-                else -> IslandPriority.IDLE
-            }
-        }
-
-    val activeExpandedPriority: IslandPriority
-        get() = _expandedPriority.value ?: currentPriority
-
-    fun updateFlashlightState(enabled: Boolean, level: Int = _flashlightLevel.value, maxLevel: Int = 4) {
+    fun updateFlashlightState(
+        enabled: Boolean,
+        level: Int = _flashlightLevel.value,
+        maxLevel: Int = 4,
+    ) {
         _isFlashlightOn.value = enabled
         _flashlightLevel.value = level.coerceIn(1, 4)
         _maxFlashlightLevel.value = 4
-        if (!enabled && _isExpanded.value && (_expandedPriority.value == IslandPriority.FLASHLIGHT || !isOccupied)) {
-            collapse()
-        }
-    }
-
-    fun updateTimerState(state: ActiveTimerState) {
-        _activeTimerState.value = state
-        if (!state.isActive && _isExpanded.value && (_expandedPriority.value == IslandPriority.TIMER || !isOccupied)) {
-            collapse()
-        }
     }
 
     fun updateFlashlightLevel(level: Int) {
         _flashlightLevel.value = level.coerceIn(1, 4)
     }
 
-    fun setFlashlightBrightness(level: Int) {
-        val clamped = level.coerceIn(1, 4)
-        _flashlightLevel.value = clamped
-        onSetFlashlightLevel?.invoke(clamped)
-    }
+    fun setFlashlightBrightness(level: Int): Boolean = onSetFlashlightLevel?.invoke(level.coerceIn(1, 4)) == true
 
-    fun turnOffFlashlight() {
-        _isFlashlightOn.value = false
-        onTurnOffFlashlight?.invoke()
-        if (_isExpanded.value && (_expandedPriority.value == IslandPriority.FLASHLIGHT || !isOccupied)) {
-            collapse()
-        }
-    }
+    /** A successful camera request is not an observed state. Torch callbacks own state and automatic collapse. */
+    fun turnOffFlashlight(): Boolean = onTurnOffFlashlight?.invoke() == true
 
     fun triggerUnlockEvent() {
-        android.util.Log.d("IslandStateManager", "triggerUnlockEvent() invoked: setting isUnlocked = true for 1500ms")
         unlockJob?.cancel()
         _isUnlocked.value = true
-        unlockJob = scope.launch {
-            delay(1500) // 1.5 seconds as requested
-            _isUnlocked.value = false
-            android.util.Log.d("IslandStateManager", "triggerUnlockEvent() finished: isUnlocked reset to false")
-        }
+        unlockJob =
+            scope.launch {
+                delay(TRANSIENT_EVENT_DURATION_MS)
+                _isUnlocked.value = false
+            }
     }
 
     fun triggerBluetoothEvent() {
-        android.util.Log.d("IslandStateManager", "triggerBluetoothEvent() invoked: setting isBluetoothConnected = true for 1500ms")
         bluetoothJob?.cancel()
         _isBluetoothConnected.value = true
-        bluetoothJob = scope.launch {
-            delay(1500) // 1.5 seconds exact same as unlock
-            _isBluetoothConnected.value = false
-            android.util.Log.d("IslandStateManager", "triggerBluetoothEvent() finished: isBluetoothConnected reset to false")
-        }
+        bluetoothJob =
+            scope.launch {
+                delay(TRANSIENT_EVENT_DURATION_MS)
+                _isBluetoothConnected.value = false
+            }
     }
 
     fun triggerRingerModeEvent(mode: RingerMode) {
-        android.util.Log.d("IslandStateManager", "triggerRingerModeEvent($mode) invoked for 1500ms")
         ringerJob?.cancel()
         _activeRingerMode.value = mode
-        ringerJob = scope.launch {
-            delay(1500) // Should last only 1.5 seconds on screen as requested!
-            _activeRingerMode.value = null
-            android.util.Log.d("IslandStateManager", "triggerRingerModeEvent finished: reset to null")
-        }
+        ringerJob =
+            scope.launch {
+                delay(TRANSIENT_EVENT_DURATION_MS)
+                _activeRingerMode.value = null
+            }
     }
 
     fun triggerAirplaneModeEvent(isOn: Boolean) {
-        android.util.Log.d("IslandStateManager", "triggerAirplaneModeEvent($isOn) invoked for 1500ms")
         airplaneJob?.cancel()
         _activeAirplaneMode.value = isOn
-        airplaneJob = scope.launch {
-            delay(1500) // Stay visible for 1.5 seconds exact matching Ring mode duration
-            _activeAirplaneMode.value = null
-            android.util.Log.d("IslandStateManager", "triggerAirplaneModeEvent finished: reset to null")
-        }
+        airplaneJob =
+            scope.launch {
+                delay(TRANSIENT_EVENT_DURATION_MS)
+                _activeAirplaneMode.value = null
+            }
     }
 
     fun triggerClipboardEvent() {
@@ -447,19 +507,24 @@ object IslandStateManager {
         lastClipboardTriggerMs = now
         clipboardJob?.cancel()
         _activeClipboardEvent.value = now
-        clipboardJob = scope.launch {
-            delay(1500)
-            _activeClipboardEvent.value = null
-        }
+        clipboardJob =
+            scope.launch {
+                delay(TRANSIENT_EVENT_DURATION_MS)
+                _activeClipboardEvent.value = null
+            }
     }
 
-    fun triggerChargingEvent(percentage: Int, wattage: Double? = null) {
+    fun triggerChargingEvent(
+        percentage: Int,
+        wattage: Double? = null,
+    ) {
         chargingJob?.cancel()
         _activeCharging.value = ChargingInfo(percentage.coerceIn(0, 100), wattage)
-        chargingJob = scope.launch {
-            delay(3000)
-            _activeCharging.value = null
-        }
+        chargingJob =
+            scope.launch {
+                delay(3000)
+                _activeCharging.value = null
+            }
     }
 
     fun updateChargingWattage(wattage: Double?) {
@@ -473,7 +538,11 @@ object IslandStateManager {
         }
     }
 
-    fun updatePersistentCharging(isCharging: Boolean, percentage: Int, wattage: Double? = null) {
+    fun updatePersistentCharging(
+        isCharging: Boolean,
+        percentage: Int,
+        wattage: Double? = null,
+    ) {
         if (isCharging) {
             _persistentCharging.value = ChargingInfo(percentage.coerceIn(0, 100), wattage)
         } else {
@@ -484,9 +553,6 @@ object IslandStateManager {
     fun updateMedia(media: MediaInfo?) {
         if (dismissMediaOnPause && media != null && !media.isPlaying) {
             _activeMedia.value = null
-            if (_isExpanded.value && (_expandedPriority.value == IslandPriority.MEDIA || !isOccupied)) {
-                collapse()
-            }
             return
         }
         if (media != null && media.packageName == dismissedMediaPackage) {
@@ -496,16 +562,10 @@ object IslandStateManager {
             } else {
                 // Still dismissed by user swipe
                 _activeMedia.value = null
-                if (_isExpanded.value && (_expandedPriority.value == IslandPriority.MEDIA || !isOccupied)) {
-                    collapse()
-                }
                 return
             }
         }
         _activeMedia.value = media
-        if (media == null && _isExpanded.value && (_expandedPriority.value == IslandPriority.MEDIA || !isOccupied)) {
-            collapse()
-        }
         if (media?.isPlaying == true) {
             lastMediaPlayingTime = System.currentTimeMillis()
         }
@@ -544,13 +604,6 @@ object IslandStateManager {
         if (notification != null) removeProgressItem(notification.key)
         if (notification == null) {
             _isPopInActive.value = false
-            if (_isExpanded.value && (_expandedPriority.value == IslandPriority.POP_NOTIFICATION || !isOccupied)) {
-                if (!isOccupied) {
-                    collapse()
-                } else {
-                    _expandedPriority.value = null
-                }
-            }
         } else {
             triggerPopIn(notification.popupDurationMs ?: 4500L)
             scheduleNotificationDismissal()
@@ -563,13 +616,14 @@ object IslandStateManager {
         val key = active.key
         if (!autoDismissNotifications) return
         val duration = active.popupDurationMs?.coerceIn(2000L, 12000L) ?: autoDismissNotificationSeconds * 1000L
-        autoDismissNotificationJob = scope.launch {
-            delay(duration)
-            val reading = _isExpanded.value && _expandedPriority.value == IslandPriority.POP_NOTIFICATION
-            if (autoDismissNotifications && !reading && !_isKeyboardFocused.value && _activeNotification.value?.key == key) {
-                dismissCurrentNotification()
+        autoDismissNotificationJob =
+            scope.launch {
+                delay(duration)
+                val reading = _isExpanded.value && _expandedPriority.value == IslandPriority.POP_NOTIFICATION
+                if (autoDismissNotifications && !reading && !_isKeyboardFocused.value && _activeNotification.value?.key == key) {
+                    dismissCurrentNotification()
+                }
             }
-        }
     }
 
     private val progressRegistry = ProgressRegistry<NotificationInfo>(16, { it.key }, { it.isNavigation })
@@ -589,32 +643,37 @@ object IslandStateManager {
 
     @Synchronized
     fun updateProgress(progress: NotificationInfo?) {
-        if (progress == null) progressRegistry.clear()
-        else progressRegistry.put(progress)
+        if (progress == null) {
+            progressRegistry.clear()
+        } else {
+            progressRegistry.put(progress)
+        }
         refreshProgress()
-        if (progress == null) clearExpandedProgressIfEmpty()
-        else removeOrdinaryNotification(progress.key)
+        if (progress != null) {
+            removeOrdinaryNotification(progress.key)
+        }
     }
 
     @Synchronized
     fun removeProgressItem(key: String): Boolean {
         if (!progressRegistry.remove(key)) return false
         refreshProgress()
-        clearExpandedProgressIfEmpty()
         return true
+    }
+
+    /** Ignore a delayed removal callback from an older publication of the same logical task. */
+    @Synchronized
+    internal fun removeTaskProgressPublication(key: String, publication: String?) {
+        val tracked = _activeProgressActivities.value.firstOrNull {
+            com.droidisland.app.util.taskProgressRemovalMatches(it.key, it.taskProgressPublication, key, publication)
+        } ?: return
+        removeProgressItem(tracked.key)
     }
 
     @Synchronized
     fun removeProgressItems(predicate: (NotificationInfo) -> Boolean) {
         progressRegistry.removeIf { predicate(it) }
         refreshProgress()
-        clearExpandedProgressIfEmpty()
-    }
-
-    private fun clearExpandedProgressIfEmpty() {
-        if (!_isExpanded.value || _activeProgress.value != null) return
-        if (!isOccupied) collapse()
-        else if (_expandedPriority.value == IslandPriority.PROGRESS) _expandedPriority.value = null
     }
 
     // Called only by synchronized activity update/removal methods. Do not remove
@@ -627,9 +686,6 @@ object IslandStateManager {
         _conversations.value = burst.entries
         if (active) {
             _activeNotification.value = burst.entries.firstOrNull()
-            if (_activeNotification.value == null && _expandedPriority.value == IslandPriority.POP_NOTIFICATION) {
-                _expandedPriority.value = null
-            }
             scheduleNotificationDismissal()
             _isPopInActive.value = false
         }
@@ -638,29 +694,27 @@ object IslandStateManager {
 
     @Synchronized
     fun removeNotification(key: String) {
-        if (_installationPreview.value?.key == key) {
+        if (installationPreviewState.value?.key == key) {
             clearInstallationPreview()
             return
         }
-        var removed = removeOrdinaryNotification(key)
-        if (removeProgressItem(key)) removed = true
-        if (removed && _isExpanded.value && !isOccupied) {
-            collapse()
-        }
+        removeOrdinaryNotification(key)
+        removeProgressItem(key)
     }
 
     fun triggerPopIn(durationMs: Long = 4500L) {
         _isPopInActive.value = true
         popInJob?.cancel()
-        popInJob = scope.launch {
-            delay(durationMs.coerceIn(2000L, 12000L)) // Per-app timing; default 4.5 seconds.
-            _isPopInActive.value = false
-        }
+        popInJob =
+            scope.launch {
+                delay(durationMs.coerceIn(2000L, 12000L)) // Per-app timing; default 4.5 seconds.
+                _isPopInActive.value = false
+            }
     }
 
     @Synchronized
     fun dismissCurrentNotification(): Boolean {
-        if (_installationPreview.value != null) {
+        if (installationPreviewState.value != null) {
             clearInstallationPreview()
             return true
         }
@@ -671,13 +725,6 @@ object IslandStateManager {
         // Dismiss card only, without cancelling actual system notification
         _activeNotification.value = null
         _isPopInActive.value = false
-        if (_isExpanded.value && (_expandedPriority.value == IslandPriority.POP_NOTIFICATION || !isOccupied)) {
-            if (!isOccupied) {
-                collapse()
-            } else {
-                _expandedPriority.value = null
-            }
-        }
         return true
     }
 
@@ -690,30 +737,31 @@ object IslandStateManager {
         return removeProgressItem(key)
     }
 
-    fun updateRecordingState(state: ScreenRecordingState) {
-        val wasRecording = _screenRecordingState.value.isRecording
-        _screenRecordingState.value = state
-        if (wasRecording && !state.isRecording && _isExpanded.value && (_expandedPriority.value == IslandPriority.SCREEN_RECORDING || !isOccupied)) {
-            collapse()
-        }
-    }
-
-    fun updateCallState(state: ActiveCallState) {
+    internal fun publishCall(owner: Any, state: ActiveCallState, actions: CallActionCallbacks) {
         if (state.isActive) clearInstallationPreview()
-        val wasActive = _activeCallState.value.isActive
-        _activeCallState.value = state
-        if (wasActive && !state.isActive && _isExpanded.value && (_expandedPriority.value == IslandPriority.CALL || !isOccupied)) {
-            collapse()
-        }
+        callActivity.publish(owner, state, actions)
     }
 
-    fun expand(priority: IslandPriority? = null) {
-        val resolved = priority ?: currentPriority
-        if (resolved == IslandPriority.POP_NOTIFICATION) {
+    fun expand(priority: IslandPriority) {
+        if (priority == IslandPriority.POP_NOTIFICATION) {
             autoDismissNotificationJob?.cancel()
         }
         _expandedPriority.value = priority
         _isExpanded.value = true
+    }
+
+    internal fun reconcileExpansion(eligiblePriorities: List<IslandPriority>) {
+        if (!_isExpanded.value) return
+        when (reconcileExpandedActivity(_expandedPriority.value, eligiblePriorities)) {
+            ExpansionReconciliation.KEEP -> Unit
+            ExpansionReconciliation.CLEAR_SELECTION -> {
+                val previous = _expandedPriority.value
+                _expandedPriority.value = null
+                if (previous == IslandPriority.POP_NOTIFICATION) scheduleNotificationDismissal()
+            }
+
+            ExpansionReconciliation.COLLAPSE -> collapse()
+        }
     }
 
     fun collapse() {
@@ -725,11 +773,4 @@ object IslandStateManager {
         if (wasExpanded && _activeNotification.value != null) scheduleNotificationDismissal()
     }
 
-    fun toggleExpand(priority: IslandPriority? = null) {
-        if (_isExpanded.value) {
-            collapse()
-        } else {
-            expand(priority)
-        }
-    }
 }

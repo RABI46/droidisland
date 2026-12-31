@@ -14,12 +14,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.FileCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,12 +36,15 @@ import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
 import com.droidisland.app.data.SettingsBackup
 import com.droidisland.app.data.SettingsRepository
-import java.io.IOException
+import com.droidisland.app.ui.components.CookieIconBox
+import com.droidisland.app.ui.components.GroupPosition
+import com.droidisland.app.ui.components.SettingsCardItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @Composable
 internal fun SettingsBackupEntry(onClick: () -> Unit) {
@@ -53,7 +56,7 @@ internal fun SettingsBackupEntry(onClick: () -> Unit) {
             headlineContent = { Text(stringResource(R.string.settings_backup_title)) },
             trailingContent = {
                 Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null)
-            }
+            },
         )
     }
 }
@@ -68,7 +71,11 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
     var result by remember { mutableStateOf<Int?>(null) }
     var preview by remember { mutableStateOf<SettingsBackup?>(null) }
 
-    fun perform(success: Int?, failure: Int, block: suspend () -> Unit) {
+    fun perform(
+        success: Int?,
+        failure: Int,
+        block: suspend () -> Unit,
+    ) {
         if (busy) return
         busy = true
         result = null
@@ -86,28 +93,35 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
         }
     }
 
-    val saveFile = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri: Uri? ->
-        if (uri != null) perform(R.string.settings_backup_saved, R.string.settings_backup_write_error) {
-            val snapshot = SettingsBackup.captureJson(repository.settingsFlow.first())
-            withContext(Dispatchers.IO) {
-                val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output")
-                stream.bufferedWriter(Charsets.UTF_8).use { it.write(snapshot.encodeJson()) }
+    val saveFile =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri: Uri? ->
+            if (uri != null) {
+                perform(R.string.settings_backup_saved, R.string.settings_backup_write_error) {
+                    val snapshot = SettingsBackup.captureJson(repository.settingsFlow.first())
+                    withContext(Dispatchers.IO) {
+                        val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output")
+                        stream.bufferedWriter(Charsets.UTF_8).use { it.write(snapshot.encodeJson()) }
+                    }
+                }
             }
         }
-    }
 
-    val openFile = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) perform(null, R.string.settings_backup_read_error) {
-            preview = withContext(Dispatchers.IO) {
-                val stream = resolver.openInputStream(uri) ?: throw IOException("No input")
-                stream.use { SettingsBackup.read(it) }
+    val openFile =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri: Uri? ->
+            if (uri != null) {
+                perform(null, R.string.settings_backup_read_error) {
+                    preview =
+                        withContext(Dispatchers.IO) {
+                            val stream = resolver.openInputStream(uri) ?: throw IOException("No input")
+                            stream.use { SettingsBackup.read(it) }
+                        }
+                }
             }
         }
-    }
 
     val draft = preview
     AlertDialog(
@@ -145,32 +159,49 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
                         },
                     ) { Text(stringResource(R.string.settings_backup_select_file)) }
                 } else {
-                    val side = stringResource(
-                        if (draft.droidbarEdgeSide == "LEFT") R.string.option_left else R.string.option_right,
+                    val side =
+                        stringResource(
+                            if (draft.droidbarEdgeSide == "LEFT") R.string.option_left else R.string.option_right,
+                        )
+                    val layout =
+                        stringResource(
+                            when (draft.droidbarLayoutMode) {
+                                "GRID_2" -> R.string.layout_two_col
+                                "GRID_3" -> R.string.layout_three_col
+                                "HORIZONTAL" -> R.string.layout_row
+                                else -> R.string.layout_list
+                            },
+                        )
+                    Text(
+                        stringResource(
+                            R.string.settings_backup_preview_bubble,
+                            draft.widthDp,
+                            draft.heightDp,
+                            draft.designLanguage.displayName,
+                        ),
                     )
-                    val layout = stringResource(
-                        when (draft.droidbarLayoutMode) {
-                            "GRID_2" -> R.string.layout_two_col
-                            "GRID_3" -> R.string.layout_three_col
-                            "HORIZONTAL" -> R.string.layout_row
-                            else -> R.string.layout_list
-                        },
-                    )
-                    Text(stringResource(
-                        R.string.settings_backup_preview_bubble,
-                        draft.widthDp, draft.heightDp, draft.designLanguage.displayName,
-                    ))
                     Text(stringResource(R.string.settings_backup_preview_bar, side, layout))
-                    Text(stringResource(if (draft.curves == null)
-                        R.string.settings_backup_preview_legacy else R.string.settings_backup_preview_json))
+                    Text(
+                        stringResource(
+                            if (draft.curves == null) {
+                                R.string.settings_backup_preview_legacy
+                            } else {
+                                R.string.settings_backup_preview_json
+                            },
+                        ),
+                    )
                     Text(stringResource(R.string.settings_backup_replace_warning))
                 }
                 if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 result?.let { message ->
                     Text(
                         stringResource(message),
-                        color = if (message == R.string.settings_backup_saved || message == R.string.settings_backup_restored)
-                            MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color =
+                            if (message == R.string.settings_backup_saved || message == R.string.settings_backup_restored) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
                     )
                 }
             }
@@ -192,11 +223,21 @@ internal fun SettingsBackupDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        dismissButton = if (draft == null) null else ({
-            TextButton(
-                enabled = !busy,
-                onClick = { preview = null; result = null },
-            ) { Text(stringResource(R.string.settings_backup_cancel)) }
-        }),
+        dismissButton =
+            if (draft == null) {
+                null
+            } else {
+                (
+                    {
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                preview = null
+                                result = null
+                            },
+                        ) { Text(stringResource(R.string.settings_backup_cancel)) }
+                    }
+                )
+            },
     )
 }

@@ -1,5 +1,6 @@
 package com.droidisland.app.island.quicktools
 
+import com.droidisland.app.island.quicktools.time.PomodoroTool
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -24,9 +25,10 @@ class QuickToolsSheetTest {
         compose.onNodeWithText(ctx.getString(R.string.quick_tools_back)).performClick()
         compose.onNodeWithText(ctx.getString(R.string.quick_tools_pause)).assertIsDisplayed()
     }
+
     @Test fun pomodoroCanStartPauseAndResetFromQuickTools() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        PomodoroTool.reset()
+        PomodoroTool.reset(ctx)
         compose.setContent {
             DroidislandTheme { QuickToolsSheet(onClose = {}, requestedTool = QuickTool.POMODORO) }
         }
@@ -37,7 +39,7 @@ class QuickToolsSheetTest {
             compose.onNodeWithText(ctx.getString(R.string.pomodoro_reset)).performClick()
             compose.onNodeWithText(ctx.getString(R.string.pomodoro_start)).performScrollTo().assertIsDisplayed()
         } finally {
-            PomodoroTool.reset()
+            PomodoroTool.reset(ctx)
         }
     }
 }

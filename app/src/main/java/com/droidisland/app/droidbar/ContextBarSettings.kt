@@ -41,10 +41,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
+import com.droidisland.app.apps.InstalledAppCatalog
+import com.droidisland.app.apps.LauncherAppMetadata
 import com.droidisland.app.service.IslandAccessibilityService
-import com.droidisland.app.ui.main.CookieIconBox
-import com.droidisland.app.ui.main.GroupPosition
-import com.droidisland.app.ui.main.SettingsCardItem
+import com.droidisland.app.ui.components.CookieIconBox
+import com.droidisland.app.ui.components.GroupPosition
+import com.droidisland.app.ui.components.SettingsCardItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,7 +56,7 @@ import kotlinx.coroutines.withContext
 internal fun ContextBarSettingsEntry() {
     val context = LocalContext.current
     val store = remember(context) { ContextBarStore.get(context) }
-    val rules by store.rules.collectAsState()
+    val state by store.state.collectAsState()
     var open by rememberSaveable { mutableStateOf(false) }
     SettingsCardItem(position = GroupPosition.SINGLE) {
         ListItem(
@@ -65,7 +67,48 @@ internal fun ContextBarSettingsEntry() {
             modifier = Modifier.clickable(role = Role.Button) { open = true },
         )
     }
-    if (open) ContextBarSettings(rules, onSave = store::save, onClose = { open = false })
+    if (open) {
+        when (val current = state) {
+            is ContextBarStorageState.Ready -> ContextBarSettings(current.rules, onSave = store::save, onClose = { open = false })
+            is ContextBarStorageState.Unavailable -> ContextBarRecoveryDialog(
+                current.retrySave,
+                onRetry = store::retry,
+                onClose = { open = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContextBarRecoveryDialog(
+    retrySave: Boolean,
+    onRetry: suspend () -> Boolean,
+    onClose: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text(stringResource(R.string.contextbar_title)) },
+        text = {
+            Text(stringResource(if (retrySave) R.string.contextbar_recovery_save else R.string.quick_record_read_error))
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        if (onRetry() && retrySave) onClose()
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text(stringResource(R.string.quick_list_retry)) }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -86,24 +129,21 @@ private fun ContextBarSettings(
     var editingFavorites by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<BarGroup?>(null) }
     var query by remember { mutableStateOf("") }
-    var apps by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var apps by remember { mutableStateOf<List<LauncherAppMetadata>?>(null) }
 
     LaunchedEffect(context) {
-        apps = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            pm.queryIntentActivities(launcher, 0).mapNotNull { resolved ->
-                val pkg = resolved.activityInfo?.packageName ?: return@mapNotNull null
-                if (pkg == context.packageName) null
-                else pkg to (runCatching { resolved.loadLabel(pm).toString() }.getOrNull() ?: pkg)
-            }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
-        }
+        apps =
+            withContext(Dispatchers.IO) {
+                InstalledAppCatalog.getLauncherMetadata(context)
+            }
     }
 
     val group = editingGroup
     val selectedApp = packageName
     val editing = choosingApp || selectedApp != null || editingFavorites || group != null
-    fun label(pkg: String): String = apps?.firstOrNull { it.first == pkg }?.second ?: pkg
+
+    fun label(pkg: String): String = apps?.firstOrNull { it.packageName == pkg }?.label ?: pkg
+
     fun back() {
         if (saving) return
         when {
@@ -120,13 +160,27 @@ private fun ContextBarSettings(
         title = {
             Text(
                 when {
-                    selectedApp != null -> label(selectedApp)
-                    choosingApp -> stringResource(
-                        if (previewOnly) R.string.contextbar_preview_pick else R.string.contextbar_choose_app,
-                    )
-                    editingFavorites -> stringResource(R.string.contextbar_favorites)
-                    group != null -> stringResource(group.label)
-                    else -> stringResource(R.string.contextbar_title)
+                    selectedApp != null -> {
+                        label(selectedApp)
+                    }
+
+                    choosingApp -> {
+                        stringResource(
+                            if (previewOnly) R.string.contextbar_preview_pick else R.string.contextbar_choose_app,
+                        )
+                    }
+
+                    editingFavorites -> {
+                        stringResource(R.string.contextbar_favorites)
+                    }
+
+                    group != null -> {
+                        stringResource(group.label)
+                    }
+
+                    else -> {
+                        stringResource(R.string.contextbar_title)
+                    }
                 },
             )
         },
@@ -140,6 +194,7 @@ private fun ContextBarSettings(
                         selectedApp != null && previewOnly -> {
                             item { ContextBarPreview(draft, selectedApp) }
                         }
+
                         selectedApp != null -> {
                             item { ContextBarPreview(draft, selectedApp) }
                             item {
@@ -165,6 +220,7 @@ private fun ContextBarSettings(
                                 }) { Text(stringResource(R.string.contextbar_use_default)) }
                             }
                         }
+
                         choosingApp -> {
                             item {
                                 OutlinedTextField(
@@ -175,18 +231,24 @@ private fun ContextBarSettings(
                                     singleLine = true,
                                 )
                             }
-                            val matching = apps?.filter {
-                                query.isBlank() || it.second.contains(query.trim(), ignoreCase = true)
+                            val matching =
+                                apps?.filter {
+                                    query.isBlank() || it.label.contains(query.trim(), ignoreCase = true)
+                                }
+                            if (matching.isNullOrEmpty()) {
+                                item {
+                                    Text(
+                                        stringResource(
+                                            if (matching == null) R.string.contextbar_loading else R.string.contextbar_no_apps,
+                                        ),
+                                    )
+                                }
                             }
-                            if (matching.isNullOrEmpty()) item {
-                                Text(stringResource(
-                                    if (matching == null) R.string.contextbar_loading else R.string.contextbar_no_apps,
-                                ))
-                            }
-                            items(matching.orEmpty(), key = { it.first }) { app ->
-                                RuleButton(app.second) { packageName = app.first }
+                            items(matching.orEmpty(), key = { it.packageName }) { app ->
+                                RuleButton(app.label) { packageName = app.packageName }
                             }
                         }
+
                         editingFavorites || group != null -> {
                             val selectionLimit = if (editingFavorites) 2 else 3
                             val chosen = if (editingFavorites) draft.favorites else draft.toolsFor(checkNotNull(group))
@@ -199,19 +261,27 @@ private fun ContextBarSettings(
                                 val text = stringResource(tool.label)
                                 ToolToggle(
                                     if (fixed) stringResource(R.string.contextbar_already_favorite, text) else text,
-                                    checked, canChange,
+                                    checked,
+                                    canChange,
                                 ) {
                                     val next = if (checked) chosen - tool else chosen + tool
-                                    draft = if (editingFavorites) draft.copy(favorites = next)
-                                    else draft.copy(groupTools = draft.groupTools + (checkNotNull(group) to next))
+                                    draft =
+                                        if (editingFavorites) {
+                                            draft.copy(favorites = next)
+                                        } else {
+                                            draft.copy(groupTools = draft.groupTools + (checkNotNull(group) to next))
+                                        }
                                 }
                             }
-                            if (group != null) item {
-                                TextButton(onClick = { draft = draft.copy(groupTools = draft.groupTools - group) }) {
-                                    Text(stringResource(R.string.contextbar_use_default))
+                            if (group != null) {
+                                item {
+                                    TextButton(onClick = { draft = draft.copy(groupTools = draft.groupTools - group) }) {
+                                        Text(stringResource(R.string.contextbar_use_default))
+                                    }
                                 }
                             }
                         }
+
                         else -> {
                             item {
                                 Text(stringResource(R.string.contextbar_privacy))
@@ -245,10 +315,12 @@ private fun ContextBarSettings(
                                     stringResource(R.string.contextbar_favorite_address_detail),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
-                                if (saveFailed) Text(
-                                    stringResource(R.string.contextbar_save_failed),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
+                                if (saveFailed) {
+                                    Text(
+                                        stringResource(R.string.contextbar_save_failed),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                                 Text(stringResource(R.string.contextbar_edit_tools), style = MaterialTheme.typography.titleSmall)
                             }
                             items(BarGroup.entries.filterNot { it == BarGroup.HIDDEN }, key = { it.name }) { choice ->
@@ -280,38 +352,55 @@ private fun ContextBarSettings(
             }
         },
         confirmButton = {
-            if (editing) TextButton(onClick = ::back) { Text(stringResource(R.string.contextbar_back)) }
-            else TextButton(enabled = !saving, onClick = {
-                saving = true
-                saveFailed = false
-                val snapshot = draft
-                scope.launch {
-                    try {
-                        onSave(snapshot)
-                        onClose()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        saveFailed = true
-                    } finally {
-                        saving = false
+            if (editing) {
+                TextButton(onClick = ::back) { Text(stringResource(R.string.contextbar_back)) }
+            } else {
+                TextButton(enabled = !saving, onClick = {
+                    saving = true
+                    saveFailed = false
+                    val snapshot = draft
+                    scope.launch {
+                        try {
+                            onSave(snapshot)
+                            onClose()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            saveFailed = true
+                        } finally {
+                            saving = false
+                        }
                     }
-                }
-            }) { Text(stringResource(R.string.action_save)) }
+                }) { Text(stringResource(R.string.action_save)) }
+            }
         },
-        dismissButton = if (editing) null else ({
-            TextButton(enabled = !saving, onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
-        }),
+        dismissButton =
+            if (editing) {
+                null
+            } else {
+                (
+                    {
+                        TextButton(enabled = !saving, onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
+                    }
+                )
+            },
     )
 }
 
 @Composable
-private fun RuleButton(label: String, onClick: () -> Unit) {
+private fun RuleButton(
+    label: String,
+    onClick: () -> Unit,
+) {
     OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onClick) { Text(label) }
 }
 
 @Composable
-private fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SettingsSwitch(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
@@ -323,7 +412,12 @@ private fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) 
 }
 
 @Composable
-private fun ToolToggle(label: String, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+private fun ToolToggle(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { onToggle() },
         verticalAlignment = Alignment.CenterVertically,

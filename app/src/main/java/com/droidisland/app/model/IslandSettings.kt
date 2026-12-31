@@ -1,31 +1,30 @@
 package com.droidisland.app.model
 
-val DEFAULT_FEATURE_PRIORITIES = listOf(
-    "CALL",
-    "MEDIA",
-    "PROGRESS",
-    "RECORDING",
-    "TIMER",
-    "NOTIFICATION",
-    "FLASHLIGHT",
-    "PERSISTENT_CHARGING",
-    "ALARM",
-    "FPS",
-    "RAM",
-    "WEATHER",
-    "NETWORK_SPEED"
-)
-
-val DEFAULT_MEDIA_LAYERS = listOf(
-    "COVER_AND_TITLE",
-    "SLIDER",
-    "CONTROLS"
-)
-
-enum class DesignLanguage(val id: String, val displayName: String) {
+enum class DesignLanguage(
+    val id: String,
+    val displayName: String,
+) {
     DROIDBUBBLE("DROIDBUBBLE", "Droidisland"),
     GLASS("GLASS", "Droidisland glass"),
-    MATERIAL3("MATERIAL3", "Material 3")
+    MATERIAL3("MATERIAL3", "Material 3"),
+}
+
+enum class CutoutMode {
+    CENTER,
+    LEFT,
+    RIGHT,
+    TEARDROP;
+
+    companion object {
+        // Legacy local preferences may conflict: preserve the position selector's precedence.
+        fun fromLegacyFlags(isLeft: Boolean, isRight: Boolean, isTeardrop: Boolean): CutoutMode =
+            when {
+                isTeardrop -> TEARDROP
+                isLeft -> LEFT
+                isRight -> RIGHT
+                else -> CENTER
+            }
+    }
 }
 
 data class IslandSettings(
@@ -35,11 +34,8 @@ data class IslandSettings(
     val cornerRadiusDp: Int = 22,
     val topOffsetDp: Int = 12,
     val horizontalOffsetDp: Int = 0,
-    val isLeftCutout: Boolean = false,
-    val isRightCutout: Boolean = false,
-    val isTeardropCutout: Boolean = false,
+    val cutoutMode: CutoutMode = CutoutMode.CENTER,
     val showOutline: Boolean = true,
-    val outlineColorArgb: Long = 0x33FFFFFF, // Sleek translucent silver
     val outlineThicknessDp: Float = 1.5f,
     val expandedScale: Float = 1.1f,
     val hapticsEnabled: Boolean = true,
@@ -82,7 +78,6 @@ data class IslandSettings(
     val fullCoverAlbumArtBackground: Boolean = false,
     val mediaBlurEqualizer: Boolean = false,
     val designLanguage: DesignLanguage = DesignLanguage.MATERIAL3,
-    val glassEnabled: Boolean = false,
     val glassOpacity: Int = 25,
     val mediaWaveAnimation: Boolean = true,
     val spinningAlbumArt: Boolean = false,
@@ -94,9 +89,9 @@ data class IslandSettings(
     val appearStiffness: Float = 280f,
     val splitDamping: Float = 0.63f,
     val splitStiffness: Float = 320f,
-    val featurePriorities: List<String> = DEFAULT_FEATURE_PRIORITIES,
-    val mediaControlAlignment: String = "CENTER",
-    val mediaLayersOrder: List<String> = DEFAULT_MEDIA_LAYERS,
+    val featurePriorities: List<IslandFeature> = DEFAULT_FEATURE_PRIORITIES,
+    val mediaControlAlignment: MediaControlAlignment = MediaControlAlignment.CENTER,
+    val mediaLayersOrder: List<MediaLayer> = DEFAULT_MEDIA_LAYERS,
     val mediaControlsScale: Float = 1.0f,
     val mediaLyricsScale: Float = 1.0f,
     val droidbarEnabled: Boolean = false,
@@ -114,7 +109,7 @@ data class IslandSettings(
     val droidbarMaxHeightDp: Int = 600,
     val droidbarYOffsetDp: Int = 0,
     val droidbarHapticsEnabled: Boolean = true,
-    val droidbarElementShape: String = "COOKIE",
+    val droidbarElementShape: DroidbarElementShape = DroidbarElementShape.COOKIE,
     val droidbarShowMediaControls: Boolean = false,
     val droidbarShowScreenLock: Boolean = false,
     val droidbarShowPowerMenu: Boolean = false,
@@ -122,11 +117,14 @@ data class IslandSettings(
     val droidbarShowDnd: Boolean = false,
     val droidbarShowAirplaneMode: Boolean = false,
     val droidbarShowBluetooth: Boolean = false,
-    val droidbarEdgeSide: String = "RIGHT",
-    val droidbarLayoutMode: String = "LIST",
+    val droidbarEdgeSide: DroidbarEdgeSide = DroidbarEdgeSide.RIGHT,
+    val droidbarLayoutMode: DroidbarLayoutMode = DroidbarLayoutMode.LIST,
     val droidbarThreeColumnGridEnabled: Boolean = false,
-    val activeScene: IslandScene? = null
+    val activeScene: IslandScene? = null,
 ) {
+    val isLeftCutout: Boolean get() = cutoutMode == CutoutMode.LEFT
+    val isRightCutout: Boolean get() = cutoutMode == CutoutMode.RIGHT
+    val isTeardropCutout: Boolean get() = cutoutMode == CutoutMode.TEARDROP
     val isGlass: Boolean get() = designLanguage == DesignLanguage.GLASS
     val isMaterial3: Boolean get() = designLanguage == DesignLanguage.MATERIAL3
 }

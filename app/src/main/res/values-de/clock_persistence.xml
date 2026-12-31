@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_persistence_help">Stoppuhr und Timer werden nach dem Schließen der App fortgesetzt. Nach einem Neustart des Telefons bleiben laufende Zeitmesser am zuletzt gespeicherten Stand angehalten. Bei geschlossener App gibt es keinen Alarm im Hintergrund.</string>
+    <string name="island_clock_restore_failed">Die gespeicherten Zeitmesserdaten konnten nicht wiederhergestellt werden. Sie bleiben erhalten; neue Änderungen werden erst nach einem erfolgreichen Neustart der App wieder gespeichert.</string>
+    <string name="island_clock_write_failed">Die Änderung konnte nicht gespeichert werden. Bei der nächsten Änderung wird es erneut versucht.</string>
+</resources>

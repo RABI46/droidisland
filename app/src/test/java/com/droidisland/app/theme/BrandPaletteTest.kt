@@ -28,22 +28,23 @@ class BrandPaletteTest {
                 val max = maxOf(foreground.luminance(), background.luminance())
                 val min = minOf(foreground.luminance(), background.luminance())
                 val contrast = (max + 0.05f) / (min + 0.05f)
-                assertTrue("$theme $role: ${contrast}:1 is below 4.5:1", contrast >= 4.5f)
+                assertTrue("$theme $role: $contrast:1 is below 4.5:1", contrast >= 4.5f)
             }
         }
     }
 
-    private fun pairs(s: ColorScheme) = listOf(
-        Triple("primary", s.onPrimary, s.primary),
-        Triple("primary container", s.onPrimaryContainer, s.primaryContainer),
-        Triple("secondary", s.onSecondary, s.secondary),
-        Triple("secondary container", s.onSecondaryContainer, s.secondaryContainer),
-        Triple("tertiary", s.onTertiary, s.tertiary),
-        Triple("tertiary container", s.onTertiaryContainer, s.tertiaryContainer),
-        Triple("background", s.onBackground, s.background),
-        Triple("surface", s.onSurface, s.surface),
-        Triple("section text", s.onSurfaceVariant, s.surface),
-        Triple("inactive navigation", s.onSurfaceVariant, s.surfaceContainerHigh),
-        Triple("settings text", s.onSurface, s.surfaceContainerHighest)
-    )
+    private fun pairs(s: ColorScheme) =
+        listOf(
+            Triple("primary", s.onPrimary, s.primary),
+            Triple("primary container", s.onPrimaryContainer, s.primaryContainer),
+            Triple("secondary", s.onSecondary, s.secondary),
+            Triple("secondary container", s.onSecondaryContainer, s.secondaryContainer),
+            Triple("tertiary", s.onTertiary, s.tertiary),
+            Triple("tertiary container", s.onTertiaryContainer, s.tertiaryContainer),
+            Triple("background", s.onBackground, s.background),
+            Triple("surface", s.onSurface, s.surface),
+            Triple("section text", s.onSurfaceVariant, s.surface),
+            Triple("inactive navigation", s.onSurfaceVariant, s.surfaceContainerHigh),
+            Triple("settings text", s.onSurface, s.surfaceContainerHighest),
+        )
 }

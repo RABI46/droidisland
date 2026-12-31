@@ -8,18 +8,16 @@ import android.content.Context
  * onResume), which can make the device hard to use because it draws over everything.
  *
  * After [MAX_ATTEMPTS] starts that never reached a healthy state, the service refuses
- * to start until the user toggles the island off and on again ([reset]).
+ * to start until the ten-minute failure window expires or the user explicitly resets it ([reset]).
  */
 object StartupGuard {
-
     private const val PREFS = "island_startup_guard"
     private const val KEY_ATTEMPTS = "failed_attempts"
     private const val KEY_LAST_START = "last_start_ms"
     private const val MAX_ATTEMPTS = 3
     private const val WINDOW_MS = 10 * 60 * 1000L
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun shouldStart(context: Context): Boolean {
         val p = prefs(context)
@@ -35,7 +33,8 @@ object StartupGuard {
         val now = System.currentTimeMillis()
         val last = p.getLong(KEY_LAST_START, 0L)
         val attempts = if (now - last > WINDOW_MS) 0 else p.getInt(KEY_ATTEMPTS, 0)
-        p.edit()
+        p
+            .edit()
             .putInt(KEY_ATTEMPTS, attempts + 1)
             .putLong(KEY_LAST_START, now)
             .apply()

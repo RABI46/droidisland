@@ -21,7 +21,7 @@ object M3CloverShape : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
-        density: Density
+        density: Density,
     ): Outline {
         val path = Path()
         val cx = size.width / 2f
@@ -52,7 +52,7 @@ object M3Cookie6Shape : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
-        density: Density
+        density: Density,
     ): Outline {
         val path = Path()
         val cx = size.width / 2f
@@ -83,7 +83,7 @@ object M3CookieShape : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
-        density: Density
+        density: Density,
     ): Outline {
         val path = Path()
         val cx = size.width / 2f
@@ -114,7 +114,7 @@ object M3SquircleShape : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
-        density: Density
+        density: Density,
     ): Outline {
         val path = Path()
         val cx = size.width / 2f
@@ -148,7 +148,7 @@ object M3FlowerShape : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
-        density: Density
+        density: Density,
     ): Outline {
         val path = Path()
         val cx = size.width / 2f

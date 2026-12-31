@@ -2,7 +2,6 @@ package com.droidisland.app.model
 
 import android.app.PendingIntent
 import android.graphics.Bitmap
-import com.droidisland.app.island.live.LiveActivityDetails
 
 data class MediaInfo(
     val packageName: String,
@@ -17,7 +16,7 @@ data class MediaInfo(
     val playbackSpeed: Float = 1f,
     val lastPositionUpdateTimeMs: Long = 0L,
     val canLike: Boolean = false,
-    val isLiked: Boolean = false
+    val isLiked: Boolean = false,
 ) {
     fun computeCurrentPosition(nowMs: Long = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(0L)): Long {
         var pos = positionMs
@@ -34,7 +33,7 @@ data class NotificationAction(
     val actionIntent: PendingIntent?,
     val remoteInputKey: String? = null,
     val remoteInputLabel: String? = null,
-    val remoteInputChoices: List<String> = emptyList()
+    val remoteInputChoices: List<String> = emptyList(),
 ) {
     val isReply: Boolean get() = remoteInputKey != null
 }
@@ -56,10 +55,13 @@ data class NotificationInfo(
     val isNavigation: Boolean = false,
     val conversationId: String? = null,
     val liveActivityDetails: LiveActivityDetails? = null,
-    val popupDurationMs: Long? = null
+    val popupDurationMs: Long? = null,
+    val taskProgressPublication: String? = null,
+    /** In-memory identity of a listener publication, absent for local/preview content. */
+    internal val listenerActionToken: Any? = null,
 ) {
     val hasProgress: Boolean
-        get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)
+        get() = maxProgress > 0 || isIndeterminate
 
     val progressFraction: Float
         get() = if (maxProgress > 0 && progress >= 0) (progress.toFloat() / maxProgress).coerceIn(0f, 1f) else 0f
@@ -68,7 +70,8 @@ data class NotificationInfo(
 data class ScreenRecordingState(
     val isRecording: Boolean = false,
     val durationSeconds: Long = 0L,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    internal val activityPublication: Any? = null,
 )
 
 data class ActiveCallState(
@@ -78,7 +81,10 @@ data class ActiveCallState(
     val durationSeconds: Long = 0L,
     val isMuted: Boolean = false,
     val isSpeaker: Boolean = false,
-    val contentIntent: PendingIntent? = null
+    val contentIntent: PendingIntent? = null,
+    val audioActionIsSpeaker: Boolean = false,
+    val audioActionLabel: String? = null,
+    internal val listenerActionToken: Any? = null,
 )
 
 data class ActiveTimerState(
@@ -89,7 +95,8 @@ data class ActiveTimerState(
     val isPaused: Boolean = false,
     val isFinished: Boolean = false,
     val packageName: String = "",
-    val contentIntent: PendingIntent? = null
+    val contentIntent: PendingIntent? = null,
+    internal val activityPublication: Any? = null,
 ) {
     fun computeRemainingMs(nowElapsedMs: Long = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(0L)): Long {
         if (isFinished) return 0L
@@ -112,5 +119,5 @@ enum class IslandPriority {
     RAM,
     WEATHER,
     NETWORK_SPEED,
-    IDLE
+    IDLE,
 }

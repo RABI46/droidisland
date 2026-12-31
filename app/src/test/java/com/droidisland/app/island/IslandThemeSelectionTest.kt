@@ -1,5 +1,9 @@
 package com.droidisland.app.island
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.droidisland.app.data.decodeIslandSettings
 import com.droidisland.app.model.DesignLanguage
 import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
@@ -9,10 +13,14 @@ import org.junit.Test
 
 class IslandThemeSelectionTest {
     @Test fun explicitChoiceOverridesStaleLegacyFlag() {
-        assertTrue(IslandSettings(designLanguage = DesignLanguage.GLASS, glassEnabled = false).isGlass)
-        assertFalse(IslandSettings(designLanguage = DesignLanguage.MATERIAL3, glassEnabled = true).isGlass)
-        assertFalse(IslandSettings(designLanguage = DesignLanguage.DROIDBUBBLE, glassEnabled = true).isGlass)
+        val legacy = booleanPreferencesKey("glass_enabled")
+        val design = stringPreferencesKey("design_language")
+        assertTrue(decodeIslandSettings(preferencesOf(legacy to true)).isGlass)
+        assertTrue(decodeIslandSettings(preferencesOf(legacy to false, design to "GLASS")).isGlass)
+        assertFalse(decodeIslandSettings(preferencesOf(legacy to true, design to "MATERIAL3")).isGlass)
+        assertFalse(decodeIslandSettings(preferencesOf(legacy to true, design to "DROIDBUBBLE")).isGlass)
     }
+
     @Test fun activeScenePreservesThemeWidthAndOpacity() {
         for (scene in IslandScene.entries) {
             val value = IslandSettings(designLanguage = DesignLanguage.GLASS, widthDp = 234, glassOpacity = 72, activeScene = scene)

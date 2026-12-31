@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_recovery_save">Il salvataggio precedente non è stato confermato. Riprova solo se desideri ancora quelle modifiche. I dati non riconosciuti non verranno sovrascritti.</string>
+</resources>

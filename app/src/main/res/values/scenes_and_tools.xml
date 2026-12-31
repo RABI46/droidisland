@@ -35,4 +35,5 @@
     <string name="simulate_panel">Opens an Android settings panel.</string>
     <string name="simulate_app_missing">This app is not available on the device.</string>
     <string name="reply_unavailable">This reply is no longer available.</string>
+    <string name="task_execution_limit">Task stopped: execution limit reached.</string>
 </resources>

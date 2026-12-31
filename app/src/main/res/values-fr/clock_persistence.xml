@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="island_clock_persistence_help">Le chrono et le minuteur reprennent après la fermeture de l’application. Après un redémarrage du téléphone, ils restent en pause au dernier point sauvegardé. Pas d’alarme quand l’application est fermée.</string>
+    <string name="island_clock_restore_failed">Impossible de restaurer les données enregistrées. Elles sont conservées ; les nouvelles modifications ne seront pas sauvegardées avant un redémarrage réussi de l’application.</string>
+    <string name="island_clock_write_failed">Impossible de sauvegarder cette modification. Un nouvel essai sera effectué lors de la prochaine modification.</string>
 </resources>

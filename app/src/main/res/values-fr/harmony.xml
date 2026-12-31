@@ -1,0 +1,25 @@
+<resources>
+    <string name="harmony_theme">Harmony Glass</string>
+    <string name="harmony_home">Accueil</string>
+    <string name="harmony_island">Îlot</string>
+    <string name="harmony_tools">Outils</string>
+    <string name="harmony_settings">Réglages</string>
+    <string name="harmony_tagline">Votre îlot, votre rythme.</string>
+    <string name="harmony_active">Activé</string>
+    <string name="harmony_inactive">Désactivé</string>
+    <string name="harmony_permissions">Autorisations à vérifier</string>
+    <string name="harmony_preview">APERÇU DE L’ÎLOT</string>
+    <string name="harmony_preview_note">Exemple · deux activités séparées</string>
+    <string name="harmony_all_tools">Tout afficher</string>
+    <string name="harmony_chrono">Chronomètre</string>
+    <string name="harmony_timer">Minuteur</string>
+    <string name="harmony_elapsed">Temps écoulé · Tours</string>
+    <string name="harmony_countdown">Compte à rebours</string>
+    <string name="harmony_focus">Concentration</string>
+    <string name="harmony_battery">Niveau de batterie</string>
+    <string name="harmony_customize">Personnalisation</string>
+    <string name="harmony_customize_detail">Thèmes, couleurs et animations</string>
+    <string name="harmony_clock_controls">Chronomètre et minuteur</string>
+    <string name="harmony_tools_unavailable">Impossible d’ouvrir les outils.</string>
+    <string name="harmony_island_title">Îlot dynamique</string>
+</resources>

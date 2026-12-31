@@ -1,0 +1,26 @@
+<resources>
+    <string name="harmony_theme">Harmony Glass</string>
+    <string name="harmony_home">Home</string>
+    <string name="harmony_island">Island</string>
+    <string name="harmony_tools">Tools</string>
+    <string name="harmony_settings">Settings</string>
+    <string name="harmony_tagline">Your island, your rhythm.</string>
+    <string name="harmony_active">Enabled</string>
+    <string name="harmony_inactive">Disabled</string>
+    <string name="harmony_permissions">Permissions to check</string>
+    <string name="harmony_preview">ISLAND PREVIEW</string>
+    <string name="harmony_preview_note">Example · two separate activities</string>
+    <string name="harmony_all_tools">See all</string>
+    <string name="harmony_chrono">Stopwatch</string>
+    <string name="harmony_timer">Timer</string>
+    <string name="harmony_elapsed">Elapsed · Laps</string>
+    <string name="harmony_countdown">Countdown</string>
+    <string name="harmony_focus">Focus</string>
+    <string name="harmony_battery">Battery level</string>
+    <string name="harmony_customize">Personalization</string>
+    <string name="harmony_customize_detail">Themes, colors and motion</string>
+    <string name="harmony_clock_controls">Stopwatch and timer</string>
+    <string name="harmony_tools_unavailable">Tools could not be opened.</string>
+    <string name="harmony_brand" translatable="false">DroidIsland</string>
+    <string name="harmony_island_title">Dynamic Island</string>
+</resources>

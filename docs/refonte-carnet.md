@@ -35,14 +35,16 @@ Droidbar, modifier un réglage puis relancer l’application pour vérifier sa c
 Depuis l’accueil, ouvrir **Tester mon installation**. L’écran liste les
 autorisations et réglages actuels, sans demander d’autorisation supplémentaire.
 
-- **Aperçu de la bulle** affiche un exemple dans l’application, pas par-dessus
-  les autres applications. La notification Android est un test distinct.
-- **Envoyer une notification Android de test** utilise une catégorie dédiée,
-  avec un texte fictif et une expiration au bout d’une minute. Aucun message
-  réel n’est lu, enregistré ou envoyé. La notification n’est pas destinée à
-  déclencher la bulle de DroidIsland.
-- Sur Android, tester avec l’autorisation refusée, puis accordée. Vérifier la
-  notification dans le volet, bloquer sa catégorie, puis vérifier que le
-  bouton ouvre les réglages de la catégorie et que l’état est actualisé au retour.
-  Le test confirme seulement que l’application a demandé à Android de publier
-  l’alerte, pas qu’Android l’a affichée à l’écran verrouillé.
+- **Aperçu de la bulle** affiche une carte fictive dans l’îlot réellement
+  attaché à l’écran et ferme le dialogue si la demande est acceptée. Aucun
+  message réel n’est lu, enregistré ou envoyé. Il ne s’agit pas d’une
+  notification Android publiée dans le volet système.
+- Si l’îlot est désactivé, non attaché, masqué, verrouillé, ou interdit en
+  orientation paysage, l’aperçu indique qu’il est indisponible. Si un appel,
+  une notification réelle ou un îlot déjà déployé occupe l’écran, il indique
+  qu’il est occupé et ne remplace pas l’activité en cours.
+- Sur Android, vérifier les états d’autorisation refusée/accordée séparément,
+  puis activer l’îlot, revenir à l’accueil et lancer l’aperçu. Vérifier la carte
+  synthétique dans l’îlot et son retrait. Refaire le test avec l’îlot désactivé
+  ou occupé : aucun aperçu ne doit forcer l’affichage ou effacer une activité.
+  Ce test vérifie l’aperçu de l’îlot, pas la réception d’un message réel.

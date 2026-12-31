@@ -2,106 +2,163 @@ package com.droidisland.app.droidbar
 
 import android.content.Context
 import android.util.AtomicFile
-import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileNotFoundException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /** Explicitly selected rules only. The foreground signal is never stored. */
-internal class ContextBarStore private constructor(context: Context) {
-    private val prefs = context.getSharedPreferences("droidbar_context_local_v1", Context.MODE_PRIVATE)
+internal class ContextBarStore private constructor(
+    private val context: Context,
+) {
+    private val prefs get() = context.getSharedPreferences("droidbar_context_local_v1", Context.MODE_PRIVATE)
 
-    // A home/work address must not be included in Android Auto Backup or transfer.
-    private val addressFile = AtomicFile(File(context.noBackupFilesDir, "droidbar_favorite_address_v1"))
+    // The address and incomplete save journal must not enter Android Auto Backup or transfer.
+    private val addressFile get() = AtomicFile(File(context.noBackupFilesDir, "droidbar_favorite_address_v1"))
+    private val pendingFile get() = AtomicFile(File(context.noBackupFilesDir, "droidbar_context_pending_v1"))
+    private val mutex = Mutex()
 
-    private val _rules = MutableStateFlow(read())
+    private val policy = ContextBarStoragePolicy(
+        read = ::read,
+        readPending = { readAtomic(pendingFile)?.let(::decodeContextBarPending) },
+        persistPending = { writeAtomic(pendingFile, encodeContextBarPending(it)) },
+        clearPending = { clearAtomic(pendingFile) },
+        writePreferences = ::writePreferences,
+        writeAddress = ::writeAddress,
+    )
+
+    private val _state = MutableStateFlow(policy.state)
+    val state = _state.asStateFlow()
+    private val _rules = MutableStateFlow(runtimeRules())
     val rules: StateFlow<ContextBarRules> = _rules.asStateFlow()
 
+    private fun runtimeRules() = (policy.state as? ContextBarStorageState.Ready)?.rules ?: ContextBarRules()
+
+    private fun publish() {
+        _rules.value = runtimeRules()
+        _state.value = policy.state
+    }
+
     private fun read(): ContextBarRules {
-        val groups = BarGroup.entries.filterNot { it == BarGroup.HIDDEN }.mapNotNull { group ->
-            prefs.getString("tools_${group.name}", null)?.let { group to decodeTools(it, 3) }
+        val local = prefs
+        val groups = BarGroup.entries.mapNotNull { group ->
+            local.getString("tools_${group.name}", null)?.let { group to decodeContextBarTools(it, 3) }
         }.toMap()
-        val overrides = prefs.getStringSet("overrides", emptySet()).orEmpty().mapNotNull { entry ->
-            val (pkg, kind) = entry.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
-            if (pkg.isBlank()) return@mapNotNull null
-            if (kind == "NORMAL") pkg to null
-            else BarGroup.entries.find { it.name == kind }?.let { pkg to it }
-        }.toMap()
+        val overrides = decodeContextBarOverrides(local.getStringSet("overrides", emptySet()).orEmpty())
+        val address = readAtomic(addressFile, MAX_FAVORITE_ADDRESS_LENGTH * 4 + 1)
+            ?.decodeToString(throwOnInvalidSequence = true)?.also { require(validFavoriteAddress(it)) }?.trim().orEmpty()
         return ContextBarRules(
-            enabled = prefs.getBoolean("enabled", false),
-            useSuggestions = prefs.getBoolean("suggestions", true),
-            favorites = prefs.getString("favorites", null)?.let { decodeTools(it, 2) }
+            enabled = local.getBoolean("enabled", false),
+            useSuggestions = local.getBoolean("suggestions", true),
+            favorites = local.getString("favorites", null)?.let { decodeContextBarTools(it, 2) }
                 ?: ContextBarRules().favorites,
             groupTools = groups,
             overrides = overrides,
-            favoriteAddress = readAddress(),
+            favoriteAddress = address,
         )
     }
 
-    suspend fun save(rules: ContextBarRules) = withContext(Dispatchers.IO) {
-        require(validFavoriteAddress(rules.favoriteAddress))
-        val address = rules.favoriteAddress.trim()
-        if (address != _rules.value.favoriteAddress) writeAddress(address)
-
-        prefs.edit()
-            .putBoolean("enabled", rules.enabled)
-            .putBoolean("suggestions", rules.useSuggestions)
-            .putString("favorites", rules.favorites.joinToString(",") { it.name })
-            .putStringSet("overrides", rules.overrides.mapTo(linkedSetOf()) { (pkg, group) ->
-                "$pkg=${group?.name ?: "NORMAL"}"
-            })
-            .apply {
-                for (group in BarGroup.entries) {
-                    val tools = rules.groupTools[group]
-                    if (tools == null) remove("tools_${group.name}")
-                    else putString("tools_${group.name}", tools.joinToString(",") { it.name })
+    suspend fun save(rules: ContextBarRules) =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                // No partially written rules/address can be consumed by the running overlay.
+                _rules.value = ContextBarRules()
+                try {
+                    check(policy.save(rules)) { "Context bar save not confirmed" }
+                } finally {
+                    publish()
                 }
-            }.apply()
-        _rules.value = rules.copy(favoriteAddress = address)
-    }
-
-    private fun readAddress(): String = try {
-        addressFile.openRead().bufferedReader(Charsets.UTF_8).use { input ->
-            val limit = CharArray(MAX_FAVORITE_ADDRESS_LENGTH + 1)
-            var size = 0
-            while (size < limit.size) {
-                val read = input.read(limit, size, limit.size - size)
-                if (read <= 0) break
-                size += read
             }
-            String(limit, 0, size).takeIf(::validFavoriteAddress).orEmpty().trim()
         }
-    } catch (_: IOException) {
-        ""
+
+    suspend fun retry(): Boolean =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                try {
+                    policy.retry()
+                } finally {
+                    publish()
+                }
+            }
+        }
+
+    private fun writePreferences(rules: ContextBarRules): Boolean = prefs
+        .edit()
+        .putBoolean("enabled", rules.enabled)
+        .putBoolean("suggestions", rules.useSuggestions)
+        .putString("favorites", rules.favorites.joinToString(",") { it.name })
+        .putStringSet("overrides", rules.overrides.mapTo(linkedSetOf()) { (pkg, group) -> "$pkg=${group?.name ?: "NORMAL"}" })
+        .apply {
+            for (group in BarGroup.entries) {
+                val tools = rules.groupTools[group]
+                if (tools == null) remove("tools_${group.name}")
+                else putString("tools_${group.name}", tools.joinToString(",") { it.name })
+            }
+        }.commit()
+
+    private fun writeAddress(value: String): Boolean {
+        require(validFavoriteAddress(value))
+        return if (value.isEmpty()) clearAtomic(addressFile) else writeAtomic(addressFile, value.encodeToByteArray())
     }
 
-    private fun writeAddress(value: String) {
-        if (value.isEmpty()) {
-            addressFile.delete()
-            check(!addressFile.baseFile.exists())
-            return
+    private fun definitelyMissing(file: AtomicFile): Boolean {
+        val base = file.baseFile
+        return listOf(base, File(base.path + ".bak"), File(base.path + ".new")).all {
+            Files.notExists(it.toPath(), LinkOption.NOFOLLOW_LINKS)
         }
-        val stream = addressFile.startWrite()
+    }
+
+    private fun readAtomic(file: AtomicFile, maxBytes: Int = 1_048_576): ByteArray? {
+        return try {
+            file.openRead().use {
+                val bytes = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var remaining = maxBytes + 1
+                while (remaining > 0) {
+                    val count = it.read(buffer, 0, minOf(buffer.size, remaining))
+                    if (count < 0) break
+                    if (count == 0) throw java.io.IOException("No progress while reading context bar storage")
+                    bytes.write(buffer, 0, count)
+                    remaining -= count
+                }
+                require(bytes.size() <= maxBytes)
+                bytes.toByteArray()
+            }
+        } catch (failure: FileNotFoundException) {
+            if (definitelyMissing(file)) null else throw failure
+        }
+    }
+
+    private fun writeAtomic(file: AtomicFile, bytes: ByteArray): Boolean {
+        val stream = file.startWrite()
         try {
-            stream.write(value.toByteArray(Charsets.UTF_8))
-            addressFile.finishWrite(stream)
-        } catch (failure: IOException) {
-            addressFile.failWrite(stream)
+            stream.write(bytes)
+            file.finishWrite(stream)
+        } catch (failure: Exception) {
+            file.failWrite(stream)
             throw failure
         }
+        return readAtomic(file)?.contentEquals(bytes) == true
     }
 
-    private fun decodeTools(raw: String, max: Int): List<BarTool> =
-        raw.split(',').mapNotNull { name -> BarTool.entries.find { it.name == name } }.distinct().take(max)
+    private fun clearAtomic(file: AtomicFile): Boolean {
+        file.delete()
+        return definitelyMissing(file)
+    }
 
     companion object {
         @Volatile private var instance: ContextBarStore? = null
 
-        fun get(context: Context): ContextBarStore = instance ?: synchronized(this) {
-            instance ?: ContextBarStore(context.applicationContext).also { instance = it }
-        }
+        fun get(context: Context): ContextBarStore =
+            instance ?: synchronized(this) {
+                instance ?: ContextBarStore(context.applicationContext).also { instance = it }
+            }
     }
 }

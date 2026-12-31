@@ -1,20 +1,26 @@
 package com.droidisland.app.island.quicktools
 
 internal data class QuickToolLayout(
-    val order: List<String> = emptyList(),
-    val hidden: Set<String> = emptySet()
+    val order: List<QuickTool> = emptyList(),
+    val hidden: Set<QuickTool> = emptySet(),
 ) {
-    fun normalized(catalog: List<String>): QuickToolLayout {
+    fun normalized(catalog: List<QuickTool>): QuickToolLayout {
         val known = catalog.toSet()
         return QuickToolLayout((order.filter { it in known } + catalog).distinct(), hidden.intersect(known))
     }
 
-    fun visibleNames(catalog: List<String>, active: Set<String>): List<String> =
-        normalized(catalog).let { layout -> layout.order.filter { it !in layout.hidden || it in active } }
+    fun visibleTools(
+        catalog: List<QuickTool>,
+        active: Set<QuickTool>,
+    ): List<QuickTool> = normalized(catalog).let { layout -> layout.order.filter { it !in layout.hidden || it in active } }
 
-    fun move(name: String, delta: Int, catalog: List<String>): QuickToolLayout {
+    fun move(
+        tool: QuickTool,
+        delta: Int,
+        catalog: List<QuickTool>,
+    ): QuickToolLayout {
         val layout = normalized(catalog)
-        val index = layout.order.indexOf(name)
+        val index = layout.order.indexOf(tool)
         if (index < 0 || delta !in listOf(-1, 1)) return layout
         val target = index + delta
         if (target !in layout.order.indices) return layout
@@ -23,9 +29,26 @@ internal data class QuickToolLayout(
         return layout.copy(order = ordered)
     }
 
-    fun setVisible(name: String, visible: Boolean, catalog: List<String>): QuickToolLayout {
+    fun setVisible(
+        tool: QuickTool,
+        visible: Boolean,
+        catalog: List<QuickTool>,
+    ): QuickToolLayout {
         val layout = normalized(catalog)
-        if (name !in catalog) return layout
-        return layout.copy(hidden = if (visible) layout.hidden - name else layout.hidden + name)
+        if (tool !in catalog) return layout
+        return layout.copy(hidden = if (visible) layout.hidden - tool else layout.hidden + tool)
     }
+}
+
+/** Legacy preference wire format: comma-separated enum names and a set of hidden names. */
+internal object QuickToolLayoutCodec {
+    fun decode(order: String, hidden: Set<String>): QuickToolLayout =
+        QuickToolLayout(
+            order = order.split(',').mapNotNull(QuickTool::fromStoredName),
+            hidden = hidden.mapNotNull(QuickTool::fromStoredName).toSet(),
+        )
+
+    fun encodeOrder(layout: QuickToolLayout): String = layout.order.joinToString(",") { it.name }
+
+    fun encodeHidden(layout: QuickToolLayout): Set<String> = layout.hidden.map { it.name }.toSet()
 }

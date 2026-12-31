@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_recovery_save">No se confirmó el guardado anterior. Reintenta solo si aún deseas esos cambios. No se sobrescribirán datos desconocidos.</string>
+</resources>

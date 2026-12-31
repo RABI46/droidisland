@@ -10,11 +10,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.droidisland.app.R
-import java.math.BigDecimal
-import java.text.NumberFormat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.math.BigDecimal
+import java.text.NumberFormat
 
 @RunWith(AndroidJUnit4::class)
 class QuickCalculatorCardTest {
@@ -22,10 +22,11 @@ class QuickCalculatorCardTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun splitCardShowsBothGroupsWhenCentsDoNotDivideExactly() {
-        val format = NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
-        }
+        val format =
+            NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).apply {
+                minimumFractionDigits = 2
+                maximumFractionDigits = 2
+            }
         ui.setContent { MaterialTheme { QuickCalculatorCard() } }
         ui.onNodeWithText(context.getString(R.string.quick_calc_split)).performClick()
         ui.onAllNodes(hasSetTextAction())[0].performTextInput("10,00")

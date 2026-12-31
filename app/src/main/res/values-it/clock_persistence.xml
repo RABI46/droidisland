@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_persistence_help">Il cronometro e il timer riprendono dopo la chiusura dell’app. Dopo il riavvio del telefono, quelli in funzione rimangono in pausa all’ultimo punto salvato. Nessuna sveglia in background quando l’app è chiusa.</string>
+    <string name="island_clock_restore_failed">Impossibile ripristinare i dati salvati. Sono conservati; le nuove modifiche non verranno salvate fino al riavvio riuscito dell’app.</string>
+    <string name="island_clock_write_failed">Impossibile salvare la modifica. Verrà effettuato un nuovo tentativo alla prossima modifica.</string>
+</resources>

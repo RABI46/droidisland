@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="island_clock_persistence_help">Clock tools resume after the app closes. After a phone restart, running tools pause at their last saved point. No background alarm when the app is closed.</string>
+    <string name="island_clock_restore_failed">The saved clock data could not be restored. It is preserved; changes now will not be saved until the app restarts successfully.</string>
+    <string name="island_clock_write_failed">Could not save the clock change. It will be retried on the next change.</string>
 </resources>

@@ -34,6 +34,15 @@ public class AppAppearancePolicyTest {
         assertEquals(Palette.PORCELAIN_DARK, resolve(Mode.PORCELAIN, Accent.LAGOON, true));
     }
 
+    @Test public void harmonyIsAnExplicitNeutralLightModeRegardlessOfSystemOrAccent() {
+        assertEquals(Mode.HARMONY, decodeMode("HARMONY"));
+        for (Accent accent : Accent.values()) {
+            assertEquals(Palette.HARMONY_LIGHT, resolve(Mode.HARMONY, accent, false));
+            assertEquals(Palette.HARMONY_LIGHT, resolve(Mode.HARMONY, accent, true));
+        }
+        assertFalse(isDark(Palette.HARMONY_LIGHT));
+    }
+
     @Test public void darkFlagMatchesEveryResolvedPalette() {
         assertFalse(isDark(Palette.LAGOON_LIGHT));
         assertFalse(isDark(Palette.BLUE_LIGHT));

@@ -22,7 +22,7 @@ class HomeUtilityCardsTest {
                 HomeUtilityCards(
                     onDroidIsland = { clicks.add("island") },
                     onDroidbar = { clicks.add("bar") },
-                    onTasks = { clicks.add("tasks") }
+                    onTasks = { clicks.add("tasks") },
                 )
             }
         }

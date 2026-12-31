@@ -1,13 +1,18 @@
 package com.droidisland.app.island.quicktools
 
+import com.droidisland.app.island.quicktools.power.ChargeSleepTools
+import com.droidisland.app.island.quicktools.time.dateCountdownLabel
+import com.droidisland.app.island.quicktools.time.pomodoroLabel
+import com.droidisland.app.island.quicktools.time.rememberDateCountdownState
+import com.droidisland.app.island.quicktools.time.rememberPomodoroSession
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,13 +43,13 @@ internal fun rememberQuickToolActivityStatus(): QuickToolActivityStatus {
     val power by ChargeSleepTools.state.collectAsState()
     var canPost by remember(context) { mutableStateOf(ChargeSleepTools.canPostNotifications(context)) }
     DisposableEffect(context, owner) {
-        IslandToolModes.initialize(context)
         ChargeSleepTools.loadPreferences(context)
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                canPost = ChargeSleepTools.canPostNotifications(context)
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    canPost = ChargeSleepTools.canPostNotifications(context)
+                }
             }
-        }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
@@ -54,31 +59,60 @@ internal fun rememberQuickToolActivityStatus(): QuickToolActivityStatus {
     LaunchedEffect(pauseDeadline, sleepDeadline) {
         while (true) {
             now = SystemClock.elapsedRealtime()
-            val untilNextDeadline = listOfNotNull(
-                pauseDeadline.takeIf { it > now },
-                sleepDeadline?.takeIf { it > now }
-            ).minOfOrNull { it - now } ?: break
+            val untilNextDeadline =
+                listOfNotNull(
+                    pauseDeadline.takeIf { it > now },
+                    sleepDeadline?.takeIf { it > now },
+                ).minOfOrNull { it - now } ?: break
             delay(untilNextDeadline.coerceAtMost(1_000L))
         }
     }
-    return quickToolActivityStatus(modes, power, now, canPost).copy(pomodoro = rememberPomodoroSession(), dateCountdown = rememberDateCountdownState())
+    return quickToolActivityStatus(
+        modes,
+        power,
+        now,
+        canPost,
+    ).copy(pomodoro = rememberPomodoroSession(), dateCountdown = rememberDateCountdownState())
 }
 
 /** The summary deliberately takes only status flags/times, never ticket, parking, or checklist data. */
 @Composable
-internal fun quickToolActivityLabel(tool: QuickTool, status: QuickToolActivityStatus): String? =
+internal fun quickToolActivityLabel(
+    tool: QuickTool,
+    status: QuickToolActivityStatus,
+): String? =
     when (tool) {
-        QuickTool.PAUSE -> status.pauseRemainingMs.takeIf { it > 0L }?.let {
-            stringResource(R.string.quick_tools_remaining, ((it + 59_999L) / 60_000L).toInt())
+        QuickTool.PAUSE -> {
+            status.pauseRemainingMs.takeIf { it > 0L }?.let {
+                stringResource(R.string.quick_tools_remaining, ((it + 59_999L) / 60_000L).toInt())
+            }
         }
-        QuickTool.SLEEP -> status.sleepRemainingMs.takeIf { it > 0L }?.let {
-            stringResource(R.string.island_sleep_timer_remaining, formatClock((it + 999L) / 1000L * 1000L))
+
+        QuickTool.SLEEP -> {
+            status.sleepRemainingMs.takeIf { it > 0L }?.let {
+                stringResource(R.string.island_sleep_timer_remaining, formatClock((it + 999L) / 1000L * 1000L))
+            }
         }
-        QuickTool.CHARGE -> status.chargeThreshold?.let { stringResource(R.string.quick_tools_charge_alert_armed, it) }
-        QuickTool.POMODORO -> status.pomodoro?.let { pomodoroLabel(it) }
-        QuickTool.DATE_COUNTDOWN -> dateCountdownLabel(status.dateCountdown)
-        QuickTool.DISCREET -> if (status.discreet) stringResource(R.string.quick_tools_active) else null
-        else -> null
+
+        QuickTool.CHARGE -> {
+            status.chargeThreshold?.let { stringResource(R.string.quick_tools_charge_alert_armed, it) }
+        }
+
+        QuickTool.POMODORO -> {
+            status.pomodoro?.let { pomodoroLabel(it) }
+        }
+
+        QuickTool.DATE_COUNTDOWN -> {
+            dateCountdownLabel(status.dateCountdown)
+        }
+
+        QuickTool.DISCREET -> {
+            if (status.discreet) stringResource(R.string.quick_tools_active) else null
+        }
+
+        else -> {
+            null
+        }
     }
 
 @Composable
@@ -87,7 +121,7 @@ internal fun QuickToolActivityPanel() {
     QuickToolActivityPanel(
         rememberQuickToolActivityStatus(),
         onOpen = { tool -> QuickToolsActivity.open(context, tool) },
-        onCustomize = { QuickToolsActivity.open(context) }
+        onCustomize = { QuickToolsActivity.open(context) },
     )
 }
 
@@ -95,17 +129,18 @@ internal fun QuickToolActivityPanel() {
 internal fun QuickToolActivityPanel(
     status: QuickToolActivityStatus,
     onCustomize: (() -> Unit)? = null,
-    onOpen: (QuickTool) -> Unit
+    onOpen: (QuickTool) -> Unit,
 ) {
     val layout = rememberQuickToolLayout()
-    val labeled = QuickTool.entries.map { it to quickToolActivityLabel(it, status) }
-    val byName = labeled.associateBy { it.first.name }
-    val active = labeled.filter { it.second != null }.map { it.first.name }.toSet()
-    val rows = layout.visibleNames(QuickTool.entries.map { it.name }, active)
-        .mapNotNull { byName[it] }.sortedByDescending { (_, label) -> label != null }
+    val labels = QuickTool.entries.associateWith { quickToolActivityLabel(it, status) }
+    val rows =
+        layout
+            .visibleTools(QuickTool.entries, labels.filterValues { it != null }.keys)
+            .map { it to labels[it] }
+            .sortedByDescending { (_, label) -> label != null }
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(stringResource(R.string.quick_tools_title), style = MaterialTheme.typography.titleMedium)
         if (onCustomize != null) {
@@ -117,10 +152,17 @@ internal fun QuickToolActivityPanel(
             OutlinedCard(onClick = { onOpen(tool) }, modifier = Modifier.fillMaxWidth()) {
                 ListItem(
                     headlineContent = { Text(stringResource(tool.title)) },
-                    supportingContent = if (label == null) null else ({
-                        Text(label, color = MaterialTheme.colorScheme.primary)
-                    }),
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    supportingContent =
+                        if (label == null) {
+                            null
+                        } else {
+                            (
+                                {
+                                    Text(label, color = MaterialTheme.colorScheme.primary)
+                                }
+                            )
+                        },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
         }

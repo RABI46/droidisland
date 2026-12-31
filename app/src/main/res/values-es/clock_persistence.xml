@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_clock_persistence_help">El cronómetro y el temporizador se reanudan tras cerrar la aplicación. Después de reiniciar el teléfono, las mediciones en curso quedan en pausa en el último punto guardado. No hay alarmas en segundo plano cuando la aplicación está cerrada.</string>
+    <string name="island_clock_restore_failed">No se pudieron restaurar los datos guardados. Se conservan; los cambios nuevos no se guardarán hasta que la aplicación se reinicie correctamente.</string>
+    <string name="island_clock_write_failed">No se pudo guardar el cambio. Se volverá a intentar con el próximo cambio.</string>
+</resources>

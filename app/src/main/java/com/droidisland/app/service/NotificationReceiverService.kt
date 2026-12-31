@@ -1,5 +1,7 @@
 package com.droidisland.app.service
 
+import com.droidisland.app.util.NotificationRemovalScope
+import com.droidisland.app.util.notificationRemovalScope
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
@@ -31,12 +33,24 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import com.droidisland.app.data.SettingsRepository
+import com.droidisland.app.island.CallActionCallbacks
 import com.droidisland.app.island.IslandStateManager
-import com.droidisland.app.island.live.LiveActivityDetails
+import com.droidisland.app.island.NotificationButtonRequest
+import com.droidisland.app.island.NotificationCardKind
+import com.droidisland.app.island.NotificationContentPublication
+import com.droidisland.app.island.NotificationContentRequest
+import com.droidisland.app.island.completeNotificationContentOpen
+import com.droidisland.app.island.launchObservedNotificationContent
+import com.droidisland.app.island.notificationContentVisible
+import com.droidisland.app.island.MediaActionCallbacks
+import com.droidisland.app.island.RecordingActionCallbacks
+import com.droidisland.app.island.TimerActionCallbacks
 import com.droidisland.app.model.ActiveCallState
 import com.droidisland.app.model.ActiveTimerState
 import com.droidisland.app.model.IslandScene
 import com.droidisland.app.model.IslandSettings
+import com.droidisland.app.model.forActiveScene
+import com.droidisland.app.model.LiveActivityDetails
 import com.droidisland.app.model.MediaInfo
 import com.droidisland.app.model.NotificationAction
 import com.droidisland.app.model.NotificationInfo
@@ -47,230 +61,376 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class NotificationReceiverService : NotificationListenerService() {
-
     companion object {
-        var instance: NotificationReceiverService? = null
-            private set
+        @Volatile private var instance: NotificationReceiverService? = null
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var settingsRepository: SettingsRepository
     private var currentSettings = IslandSettings()
-    private var callSettingsLoaded = false
-    private var listenerConnected = false
+    @Volatile private var authorizedSettings: IslandSettings? = null
+    private val settingsReady: Boolean get() = authorizedSettings != null
+    @Volatile private var listenerConnected = false
+    private val pendingSpamDismissals = PendingSpamDismissals()
 
     private var mediaSessionManager: MediaSessionManager? = null
     private var activeMediaController: MediaController? = null
     private val controllerCallbacks = mutableMapOf<MediaController, MediaController.Callback>()
     private val userLikedTracks = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
-    private val sessionsChangedListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-        refreshMedia()
-    }
+    private val sessionsChangedListener =
+        MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+            refreshMedia()
+        }
 
     override fun onCreate() {
         super.onCreate()
+        instance?.takeIf { it !== this }?.let { previous ->
+            notificationListenerRequests.release(previous)
+            previous.clearOngoingCall()
+        }
         instance = this
         settingsRepository = SettingsRepository(this)
+        applyListenerSettings(null)
         serviceScope.launch {
-            settingsRepository.effectiveSettingsFlow.collectLatest {
-                if (!it.showNotifications || it.blockedPackages != currentSettings.blockedPackages) {
-                    IslandStateManager.updateNotification(null)
+            // Raw settings (rather than the overlay's synthetic disabled fallback) keep
+            // notification authorization unavailable until a genuine read succeeds.
+            observeListenerPolicy(settingsRepository.settingsFlow.map(IslandSettings::forActiveScene))
+                .catch { failure ->
+                    // A terminal decoding failure also revokes the last authorized snapshot.
+                    applyListenerSettings(null)
+                    Log.e("NotificationReceiver", "Notification authorization policy unavailable", failure)
+                }.collectLatest { settings ->
+                    applyListenerSettings(settings)
                 }
-                val refreshCall = !callSettingsLoaded || it.showCalls != currentSettings.showCalls ||
-                    it.blockedPackages != currentSettings.blockedPackages
-                val refreshProgress = !callSettingsLoaded || it.showLiveProgress != currentSettings.showLiveProgress ||
-                    it.blockedPackages != currentSettings.blockedPackages
-                currentSettings = it
-                callSettingsLoaded = true
-                if (refreshCall && listenerConnected) restoreOngoingCall()
-                if (refreshProgress) {
-                    if (!it.showLiveProgress) IslandStateManager.updateProgress(null)
-                    else if (listenerConnected) restoreLiveProgress()
-                    else IslandStateManager.removeProgressItems { item -> item.packageName in it.blockedPackages }
-                }
-                IslandStateManager.prioritizeNavigation(it.activeScene == IslandScene.TRIP)
-                if (!it.showMediaLyrics) com.droidisland.app.island.LyricsManager.clear()
-                IslandStateManager.dismissMediaOnPause = it.dismissMediaOnPause
-                refreshMedia()
-            }
-        }
-
-        IslandStateManager.onPauseMedia = {
-            activeMediaController?.transportControls?.pause()
-        }
-
-        IslandStateManager.onPlayPause = {
-            activeMediaController?.let { controller ->
-                val state = controller.playbackState?.state
-                if (state == PlaybackState.STATE_PLAYING) {
-                    controller.transportControls.pause()
-                } else {
-                    controller.transportControls.play()
-                }
-            }
-        }
-
-        IslandStateManager.onSkipNext = {
-            activeMediaController?.transportControls?.skipToNext()
-        }
-
-        IslandStateManager.onSkipPrevious = {
-            activeMediaController?.transportControls?.skipToPrevious()
-        }
-
-        IslandStateManager.onToggleLike = {
-            val controller = activeMediaController
-            val notif = activeNotifications?.firstOrNull { it.packageName == controller?.packageName }
-            var handled = false
-
-            // 1. Try CustomActions on playbackState
-            val customActions = controller?.playbackState?.customActions
-            val likeAction = customActions?.firstOrNull { ca ->
-                val a = ca.action.lowercase()
-                val n = ca.name?.toString()?.lowercase() ?: ""
-                a.contains("like") || a.contains("favorite") || a.contains("thumb") ||
-                n.contains("like") || n.contains("favorite") || n.contains("thumb")
-            }
-            if (likeAction != null && controller != null) {
-                try {
-                    controller.transportControls.sendCustomAction(likeAction.action, likeAction.extras)
-                    handled = true
-                } catch (e: Exception) {
-                    Log.e("NotificationReceiver", "Error sending custom action like", e)
-                }
-            }
-
-            // 2. Try Notification Actions
-            if (!handled && notif?.notification?.actions != null) {
-                val notifLikeAction = notif.notification.actions.firstOrNull { action ->
-                    val title = action.title?.toString()?.lowercase() ?: ""
-                    title.contains("like") || title.contains("favorite") || title.contains("thumb")
-                }
-                if (notifLikeAction?.actionIntent != null) {
-                    try {
-                        notifLikeAction.actionIntent.send()
-                        handled = true
-                    } catch (e: Exception) {
-                        Log.e("NotificationReceiver", "Error sending notif like action", e)
-                    }
-                }
-            }
-
-            // 3. Try TransportControls.setRating
-            if (!handled && controller != null) {
-                val currentMedia = IslandStateManager.activeMedia.value
-                val newLiked = !(currentMedia?.isLiked ?: false)
-                try {
-                    val rating = android.media.Rating.newHeartRating(newLiked)
-                    controller.transportControls.setRating(rating)
-                    handled = true
-                } catch (e: Exception) {
-                    try {
-                        val thumb = android.media.Rating.newThumbRating(newLiked)
-                        controller.transportControls.setRating(thumb)
-                        handled = true
-                    } catch (e2: Exception) {
-                        Log.e("NotificationReceiver", "Error setting rating", e2)
-                    }
-                }
-            }
-
-            val current = IslandStateManager.activeMedia.value
-            if (current != null) {
-                val newLiked = !current.isLiked
-                val trackKey = "${current.packageName}::${current.title}"
-                userLikedTracks[trackKey] = newLiked
-                IslandStateManager.updateMedia(current.copy(isLiked = newLiked))
-            }
-        }
-
-        IslandStateManager.onSeekTo = { pos ->
-            try {
-                activeMediaController?.transportControls?.seekTo(pos)
-            } catch (e: Exception) {
-                Log.e("NotificationReceiver", "Error seeking", e)
-            }
-            val current = IslandStateManager.activeMedia.value
-            if (current != null) {
-                IslandStateManager.updateMedia(
-                    current.copy(
-                        positionMs = pos,
-                        lastPositionUpdateTimeMs = android.os.SystemClock.elapsedRealtime()
-                    )
-                )
-            }
         }
 
         IslandStateManager.onDismissNotification = { key ->
             // Intentionally no-op: dismissing only dismisses the island card, not the system notification itself
         }
 
-        IslandStateManager.onSendReply = reply@{ key, replyText ->
-            val notif = IslandStateManager.conversations.value.firstOrNull { it.key == key }
-                ?: IslandStateManager.activeNotification.value?.takeIf { it.key == key }
-                ?: return@reply false
-            val action = notif.actions.firstOrNull { it.isReply } ?: return@reply false
-            val pending = action.actionIntent ?: return@reply false
-            val inputKey = action.remoteInputKey ?: return@reply false
-            val intent = Intent()
-            val input = android.app.RemoteInput.Builder(inputKey).build()
-            android.app.RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply {
-                putCharSequence(inputKey, replyText)
-            })
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    val options = ActivityOptions.makeBasic().apply {
-                        pendingIntentBackgroundActivityStartMode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    }.toBundle()
-                    pending.send(this@NotificationReceiverService, 0, intent, null, null, null, options)
-                } else {
-                    pending.send(this@NotificationReceiverService, 0, intent)
-                }
-                true
-            } catch (_: PendingIntent.CanceledException) {
-                false
-            } catch (_: SecurityException) {
-                false
-            }
+    }
+
+    private fun notificationCardActionAllowed(packageName: String, kind: NotificationCardKind): Boolean {
+        val policy = authorizedSettings ?: return false
+        if (!canProcessNotifications() || !IslandStateManager.ownsNotificationCardActions(this) ||
+            !policy.isEnabled || !allowsPackage(packageName) || !notificationContentVisible(this)
+        ) return false
+        return when (kind) {
+            NotificationCardKind.NOTIFICATION -> policy.showNotifications
+            NotificationCardKind.PROGRESS -> policy.showLiveProgress
         }
+    }
+
+    /** Re-resolve the exact posted notification and button in the current listener, not from UI state. */
+    private fun dispatchNotificationButton(request: NotificationButtonRequest): Boolean {
+        fun allowed() = notificationCardActionAllowed(request.packageName, request.kind)
+
+        if (!allowed()) return false
+        val card = IslandStateManager.currentNotificationButton(request) ?: return false
+        val expected = card.actions.getOrNull(request.actionIndex) ?: return false
+        // Query only this selected key, after package and current-card authorization.
+        val posted = runCatching {
+            getActiveNotifications(arrayOf(request.key)).orEmpty().firstOrNull {
+                it.key == request.key && it.packageName == request.packageName && it.postTime == card.timestamp
+            }
+        }.getOrNull() ?: return false
+        val current = runCatching {
+            posted.notification?.let(::readNotificationActions)?.getOrNull(request.actionIndex)
+        }.getOrNull() ?: return false
+        if (current != expected || current.isReply != (request.replyText != null)) return false
+        val pending = current.actionIntent ?: return false
+        // State mutations use the same lock: a replaced/removed card cannot be dispatched or removed.
+        return synchronized(IslandStateManager) {
+            if (!allowed() || IslandStateManager.currentNotificationButton(request) !== card) {
+                return@synchronized false
+            }
+            val accepted = dispatchExternalAction(allowed = true, send = {
+                if (request.replyText == null) {
+                    pending.send()
+                } else {
+                    val inputKey = current.remoteInputKey ?: error("Reply input is unavailable")
+                    val intent = Intent()
+                    val input = android.app.RemoteInput.Builder(inputKey).build()
+                    android.app.RemoteInput.addResultsToIntent(
+                        arrayOf(input),
+                        intent,
+                        Bundle().apply { putCharSequence(inputKey, request.replyText) },
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        val options = ActivityOptions.makeBasic().apply {
+                            pendingIntentBackgroundActivityStartMode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        }.toBundle()
+                        pending.send(this@NotificationReceiverService, 0, intent, null, null, null, options)
+                    } else {
+                        pending.send(this@NotificationReceiverService, 0, intent)
+                    }
+                }
+            })
+            if (accepted && request.kind == NotificationCardKind.NOTIFICATION &&
+                IslandStateManager.currentNotificationButton(request) === card
+            ) {
+                IslandStateManager.removeNotification(request.key)
+            }
+            accepted
+        }
+    }
+
+    /** Re-resolve selected content and authorize the exact publication before launching. */
+    private fun dispatchNotificationContent(request: NotificationContentRequest): Boolean {
+        if (request.publication !is NotificationContentPublication.Listener) return false
+        fun allowed() = notificationCardActionAllowed(request.packageName, request.kind)
+        if (!allowed()) return false
+        val card = IslandStateManager.currentNotificationContent(request) ?: return false
+        val posted = runCatching {
+            getActiveNotifications(arrayOf(request.key)).orEmpty().firstOrNull {
+                it.key == request.key && it.packageName == request.packageName && it.postTime == card.timestamp
+            }
+        }.getOrNull() ?: return false
+        val notification = posted.notification ?: return false
+        // Never silently switch to a newly published content intent with the same notification key.
+        val content = notification.contentIntent
+        if (content != card.contentIntent) return false
+        return synchronized(IslandStateManager) {
+            completeNotificationContentOpen(
+                request, card, ::allowed,
+                current = { IslandStateManager.currentNotificationContent(request) },
+                launch = { launchObservedNotificationContent(this, request.packageName, content, request.order) },
+                dismiss = { IslandStateManager.dismissOpenedNotification(request) },
+            )
+        }
+    }
+
+    private fun canProcessNotifications(): Boolean = settingsReady && listenerConnected && instance === this
+
+    private fun allowsPackage(source: String): Boolean {
+        val policy = authorizedSettings ?: return false
+        return listenerAllowsPackage(true, listenerConnected && instance === this, source, packageName, policy.blockedPackages)
+    }
+
+    private fun clearListenerMedia() {
+        for ((controller, callback) in controllerCallbacks) runCatching { controller.unregisterCallback(callback) }
+        controllerCallbacks.clear()
+        activeMediaController = null
+        if (IslandStateManager.releaseMediaActions(this) || instance === this) IslandStateManager.updateMedia(null)
+        com.droidisland.app.island.media.LyricsManager.clear()
+        userLikedTracks.clear()
+    }
+
+    private fun applyListenerSettings(settings: IslandSettings?) {
+        if (instance !== this) return
+        val previous = currentSettings
+        val wasReady = settingsReady
+        authorizedSettings = null
+        val tools = com.droidisland.app.tools.SystemToolsManager.getInstance(this)
+        tools.setNotificationHistoryPolicy(settings?.blockedPackages?.takeIf { listenerConnected })
+        if (settings == null) {
+            pendingSpamDismissals.clear()
+            clearListenerMedia()
+            clearObservedRecording()
+            clearOngoingCall()
+            clearObservedTimer()
+            IslandStateManager.updateNotification(null)
+            IslandStateManager.removeProgressItems { it.packageName != packageName }
+            appIconCache.evictAll()
+            return
+        }
+        currentSettings = settings
+        val filterChanged = !wasReady || previous.blockedPackages != settings.blockedPackages
+        if (filterChanged) {
+            pendingSpamDismissals.clear()
+            // Do not keep previously allowed content when the policy changes.
+            IslandStateManager.updateNotification(null)
+            IslandStateManager.removeProgressItems { it.packageName != packageName }
+            clearListenerMedia()
+            if (systemRecordingPackage?.let { it in settings.blockedPackages } == true) clearObservedRecording()
+            appIconCache.evictAll()
+        }
+        if (!settings.showNotifications) IslandStateManager.updateNotification(null)
+        if (!settings.showScreenRecording) clearObservedRecording()
+        authorizedSettings = settings
+        if (filterChanged || previous.showCalls != settings.showCalls) restoreOngoingCall()
+        if (filterChanged || previous.showTimer != settings.showTimer) restoreObservedTimer()
+        if (filterChanged || previous.showLiveProgress != settings.showLiveProgress) {
+            if (settings.showLiveProgress && listenerConnected) restoreLiveProgress()
+            else IslandStateManager.removeProgressItems { it.packageName != packageName }
+        }
+        IslandStateManager.prioritizeNavigation(settings.activeScene == IslandScene.TRIP)
+        if (!settings.showMediaLyrics) com.droidisland.app.island.media.LyricsManager.clear()
+        IslandStateManager.dismissMediaOnPause = settings.dismissMediaOnPause
+        if (settings.showMedia) refreshMedia() else clearListenerMedia()
+    }
+
+    private fun canHandleMediaAction(): Boolean =
+        selectedMediaActionAllowed(
+            ownerAllowed = canProcessNotifications() && currentSettings.showMedia &&
+                activeMediaController?.packageName?.let(::allowsPackage) == true && IslandStateManager.ownsMediaActions(this),
+            currentGrant = { MediaTransportGateway.hasListenerMediaAccess(this) },
+        )
+
+    private fun requestSelectedMedia(send: (MediaController) -> Unit): Boolean {
+        if (!canHandleMediaAction()) return false
+        val controller = activeMediaController ?: return false
+        return try {
+            send(controller)
+            true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private val mediaActionCallbacks by lazy {
+        MediaActionCallbacks(
+            pause = { requestSelectedMedia { it.transportControls.pause() } },
+            playPause = {
+                requestSelectedMedia { controller ->
+                    if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                        controller.transportControls.pause()
+                    } else {
+                        controller.transportControls.play()
+                    }
+                }
+            },
+            skipNext = { requestSelectedMedia { it.transportControls.skipToNext() } },
+            skipPrevious = { requestSelectedMedia { it.transportControls.skipToPrevious() } },
+            toggleLike = toggleLike@{
+                if (!canHandleMediaAction()) return@toggleLike
+                val controller = activeMediaController
+                val notif = controller?.let { activeMediaNotification(it.packageName) }
+                var handled = false
+
+                // 1. Try CustomActions on playbackState
+                val customActions = controller?.playbackState?.customActions
+                val likeAction =
+                    customActions?.firstOrNull { ca ->
+                        val a = ca.action.lowercase()
+                        val n = ca.name?.toString()?.lowercase() ?: ""
+                        a.contains("like") || a.contains("favorite") || a.contains("thumb") ||
+                            n.contains("like") || n.contains("favorite") || n.contains("thumb")
+                    }
+                if (likeAction != null && controller != null && canHandleMediaAction()) {
+                    try {
+                        controller.transportControls.sendCustomAction(likeAction.action, likeAction.extras)
+                        handled = true
+                    } catch (e: Exception) {
+                        Log.e("NotificationReceiver", "Error sending custom action like", e)
+                    }
+                }
+
+                // 2. Try Notification Actions
+                if (!handled && notif?.notification?.actions != null && canHandleMediaAction()) {
+                    val notifLikeAction =
+                        notif.notification.actions.firstOrNull { action ->
+                            val title = action.title?.toString()?.lowercase() ?: ""
+                            title.contains("like") || title.contains("favorite") || title.contains("thumb")
+                        }
+                    if (notifLikeAction?.actionIntent != null) {
+                        try {
+                            notifLikeAction.actionIntent.send()
+                            handled = true
+                        } catch (e: Exception) {
+                            Log.e("NotificationReceiver", "Error sending notif like action", e)
+                        }
+                    }
+                }
+
+                // 3. Try TransportControls.setRating
+                if (!handled && controller != null && canHandleMediaAction()) {
+                    val currentMedia = IslandStateManager.activeMedia.value
+                    val newLiked = !(currentMedia?.isLiked ?: false)
+                    try {
+                        val rating = android.media.Rating.newHeartRating(newLiked)
+                        controller.transportControls.setRating(rating)
+                        handled = true
+                    } catch (e: Exception) {
+                        try {
+                            if (!canHandleMediaAction()) return@toggleLike
+                            val thumb = android.media.Rating.newThumbRating(newLiked)
+                            controller.transportControls.setRating(thumb)
+                            handled = true
+                        } catch (e2: Exception) {
+                            Log.e("NotificationReceiver", "Error setting rating", e2)
+                        }
+                    }
+                }
+
+                if (!canHandleMediaAction()) return@toggleLike
+                val current = IslandStateManager.activeMedia.value
+                if (current != null) {
+                    val newLiked = !current.isLiked
+                    val trackKey = "${current.packageName}::${current.title}"
+                    userLikedTracks[trackKey] = newLiked
+                    IslandStateManager.updateMedia(current.copy(isLiked = newLiked))
+                }
+            },
+            seekTo = seekTo@{ pos ->
+                if (!canHandleMediaAction()) return@seekTo
+                try {
+                    activeMediaController?.transportControls?.seekTo(pos)
+                } catch (e: Exception) {
+                    Log.e("NotificationReceiver", "Error seeking", e)
+                }
+                val current = IslandStateManager.activeMedia.value
+                if (current != null) {
+                    IslandStateManager.updateMedia(
+                        current.copy(
+                            positionMs = pos,
+                            lastPositionUpdateTimeMs = android.os.SystemClock.elapsedRealtime(),
+                        ),
+                    )
+                }
+            },
+        )
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         listenerConnected = true
-        restoreOngoingCall()
-        if (callSettingsLoaded) restoreLiveProgress()
+        if (instance === this) {
+            IslandStateManager.bindNotificationCardActions(this, ::dispatchNotificationButton, ::dispatchNotificationContent)
+            notificationListenerRequests.bind(this, { refreshMedia() }, ::cancelMatchingNotifications)
+        }
         try {
             mediaSessionManager = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val componentName = ComponentName(this, NotificationReceiverService::class.java)
             mediaSessionManager?.addOnActiveSessionsChangedListener(sessionsChangedListener, componentName)
-            val initialControllers = mediaSessionManager?.getActiveSessions(componentName)
-            updateActiveMediaController(initialControllers)
         } catch (e: Exception) {
             Log.e("NotificationReceiver", "Error registering media session listener", e)
         }
-        runCatching {
-            activeNotifications?.forEach { sbn ->
-                val notif = sbn.notification
-                if (notif != null && isTimerNotification(sbn, notif) && currentSettings.showTimer) {
-                    handleTimerNotification(sbn)
-                }
-            }
+        if (canProcessNotifications()) {
+            com.droidisland.app.tools.SystemToolsManager.getInstance(this)
+                .setNotificationHistoryPolicy(currentSettings.blockedPackages)
+            restoreOngoingCall()
+            restoreLiveProgress()
+            restoreObservedTimer()
+            refreshMedia()
         }
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         listenerConnected = false
+        notificationListenerRequests.release(this)
+        IslandStateManager.releaseNotificationCardActions(this)
+        pendingSpamDismissals.clear()
+        clearObservedTimer()
+        if (IslandStateManager.releaseMediaActions(this)) IslandStateManager.updateMedia(null)
+        clearObservedRecording()
         clearOngoingCall()
-        IslandStateManager.updateNotification(null)
-        IslandStateManager.removeProgressItems { it.packageName != packageName }
+        if (instance === this) {
+            com.droidisland.app.tools.SystemToolsManager.getInstance(this).setNotificationHistoryPolicy(null)
+            IslandStateManager.updateNotification(null)
+            IslandStateManager.removeProgressItems { it.packageName != packageName }
+        }
         try {
             mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener)
             for ((ctrl, cb) in controllerCallbacks) {
@@ -284,14 +444,21 @@ class NotificationReceiverService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        com.droidisland.app.island.LyricsManager.clear()
+        if (instance === this) com.droidisland.app.island.media.LyricsManager.clear()
         super.onDestroy()
-        IslandStateManager.onSendReply = null
-        IslandStateManager.updateNotification(null)
-        IslandStateManager.updateProgress(null)
+        listenerConnected = false
+        notificationListenerRequests.release(this)
+        IslandStateManager.releaseNotificationCardActions(this)
+        pendingSpamDismissals.clear()
+        clearObservedTimer()
+        if (IslandStateManager.releaseMediaActions(this)) IslandStateManager.updateMedia(null)
+        clearObservedRecording()
+        clearOngoingCall()
         if (instance === this) {
+            IslandStateManager.updateNotification(null)
+            IslandStateManager.removeProgressItems { it.packageName != packageName }
+            com.droidisland.app.tools.SystemToolsManager.getInstance(this).setNotificationHistoryPolicy(null)
             listenerConnected = false
-            clearOngoingCall()
             instance = null
         }
         for ((ctrl, cb) in controllerCallbacks) {
@@ -305,11 +472,13 @@ class NotificationReceiverService : NotificationListenerService() {
         serviceScope.cancel()
     }
 
-    fun refreshMedia(candidateController: MediaController? = null) {
+    private fun refreshMedia(candidateController: MediaController? = null) {
+        if (!canProcessNotifications() || !currentSettings.showMedia) return
         try {
             val componentName = ComponentName(this, NotificationReceiverService::class.java)
-            val controllers = mediaSessionManager?.getActiveSessions(componentName)?.toMutableList() ?: mutableListOf()
-            if (candidateController != null && controllers.none { it.packageName == candidateController.packageName }) {
+            val controllers = mediaSessionManager?.getActiveSessions(componentName)
+                ?.filter { allowsPackage(it.packageName) }?.toMutableList() ?: mutableListOf()
+            if (candidateController != null && allowsPackage(candidateController.packageName) && controllers.none { it.packageName == candidateController.packageName }) {
                 controllers.add(candidateController)
             }
             syncControllers(controllers)
@@ -320,9 +489,10 @@ class NotificationReceiverService : NotificationListenerService() {
     }
 
     private fun syncControllers(controllers: List<MediaController>) {
-        val toRemove = controllerCallbacks.keys.filter { existing ->
-            controllers.none { it.packageName == existing.packageName }
-        }
+        val toRemove =
+            controllerCallbacks.keys.filter { existing ->
+                controllers.none { it.packageName == existing.packageName }
+            }
         for (old in toRemove) {
             val cb = controllerCallbacks.remove(old)
             if (cb != null) {
@@ -333,19 +503,20 @@ class NotificationReceiverService : NotificationListenerService() {
         for (controller in controllers) {
             val already = controllerCallbacks.keys.any { it.packageName == controller.packageName }
             if (!already) {
-                val cb = object : MediaController.Callback() {
-                    override fun onPlaybackStateChanged(state: PlaybackState?) {
-                        refreshMedia()
-                    }
+                val cb =
+                    object : MediaController.Callback() {
+                        override fun onPlaybackStateChanged(state: PlaybackState?) {
+                            refreshMedia()
+                        }
 
-                    override fun onMetadataChanged(metadata: MediaMetadata?) {
-                        refreshMedia()
-                    }
+                        override fun onMetadataChanged(metadata: MediaMetadata?) {
+                            refreshMedia()
+                        }
 
-                    override fun onSessionDestroyed() {
-                        refreshMedia()
+                        override fun onSessionDestroyed() {
+                            refreshMedia()
+                        }
                     }
-                }
                 runCatching { controller.registerCallback(cb) }
                 controllerCallbacks[controller] = cb
             }
@@ -355,23 +526,35 @@ class NotificationReceiverService : NotificationListenerService() {
     private fun isControllerPlayingOrBuffering(controller: MediaController): Boolean {
         val state = controller.playbackState?.state ?: return false
         return state == PlaybackState.STATE_PLAYING ||
-                state == PlaybackState.STATE_BUFFERING ||
-                state == PlaybackState.STATE_FAST_FORWARDING ||
-                state == PlaybackState.STATE_REWINDING
+            state == PlaybackState.STATE_BUFFERING ||
+            state == PlaybackState.STATE_FAST_FORWARDING ||
+            state == PlaybackState.STATE_REWINDING
     }
 
     private fun getControllerTitle(controller: MediaController): String? {
         val meta = controller.metadata
-        val rawTitle = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
-            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
-            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION)?.takeIf { it.isNotBlank() }
-            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() }
-            ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }
+        val rawTitle =
+            meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+                ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
+                ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION)?.takeIf { it.isNotBlank() }
+                ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() }
+                ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }
         if (!rawTitle.isNullOrBlank()) return rawTitle
 
-        val notif = activeNotifications?.firstOrNull { it.packageName == controller.packageName }
-        val notifTitle = notif?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
-            ?: notif?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()?.takeIf { it.isNotBlank() }
+        val notif = activeMediaNotification(controller.packageName)
+        val notifTitle =
+            notif
+                ?.notification
+                ?.extras
+                ?.getCharSequence(Notification.EXTRA_TITLE)
+                ?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: notif
+                    ?.notification
+                    ?.extras
+                    ?.getCharSequence(Notification.EXTRA_TITLE_BIG)
+                    ?.toString()
+                    ?.takeIf { it.isNotBlank() }
         return notifTitle
     }
 
@@ -379,17 +562,19 @@ class NotificationReceiverService : NotificationListenerService() {
         if (controllers.isNullOrEmpty()) return null
 
         if (currentSettings.dismissMediaOnPause) {
-            val playingWithMeta = controllers.firstOrNull {
-                isControllerPlayingOrBuffering(it) && !getControllerTitle(it).isNullOrBlank()
-            }
+            val playingWithMeta =
+                controllers.firstOrNull {
+                    isControllerPlayingOrBuffering(it) && !getControllerTitle(it).isNullOrBlank()
+                }
             if (playingWithMeta != null) return playingWithMeta
             return controllers.firstOrNull { isControllerPlayingOrBuffering(it) }
         }
 
         // 1. Prioritize any controller that is currently actively playing/buffering with valid title
-        val playingWithMeta = controllers.firstOrNull {
-            isControllerPlayingOrBuffering(it) && !getControllerTitle(it).isNullOrBlank()
-        }
+        val playingWithMeta =
+            controllers.firstOrNull {
+                isControllerPlayingOrBuffering(it) && !getControllerTitle(it).isNullOrBlank()
+            }
         if (playingWithMeta != null) return playingWithMeta
 
         // 2. If current active controller is still in the list and playing/buffering, keep it!
@@ -410,15 +595,17 @@ class NotificationReceiverService : NotificationListenerService() {
         }
 
         // 4. Any controller with valid title (e.g. paused music player like Spotify, YouTube)
-        val withMeta = controllers.firstOrNull {
-            !getControllerTitle(it).isNullOrBlank()
-        }
+        val withMeta =
+            controllers.firstOrNull {
+                !getControllerTitle(it).isNullOrBlank()
+            }
         if (withMeta != null) return withMeta
 
         // 5. Any controller that is currently actively playing/buffering (even without title yet)
-        val playing = controllers.firstOrNull {
-            isControllerPlayingOrBuffering(it)
-        }
+        val playing =
+            controllers.firstOrNull {
+                isControllerPlayingOrBuffering(it)
+            }
         if (playing != null) return playing
 
         // 6. Keep current controller if still in list
@@ -433,25 +620,28 @@ class NotificationReceiverService : NotificationListenerService() {
     }
 
     private fun updateActiveMediaController(controllers: List<MediaController>?) {
-        val best = findBestController(controllers)
+        if (!canProcessNotifications() || !currentSettings.showMedia) return
+        val best = findBestController(controllers?.filter { allowsPackage(it.packageName) })
         if (best == null) {
             activeMediaController = null
+            IslandStateManager.releaseMediaActions(this)
             IslandStateManager.updateMedia(null)
             return
         }
 
         activeMediaController = best
+        IslandStateManager.bindMediaActions(this, mediaActionCallbacks)
         updateMediaInfo()
     }
 
     private fun updateMediaInfo() {
-        if (!currentSettings.showMedia) {
+        if (!canProcessNotifications() || !currentSettings.showMedia) {
             IslandStateManager.updateMedia(null)
             return
         }
 
         val controller = activeMediaController
-        if (controller == null) {
+        if (controller == null || !allowsPackage(controller.packageName)) {
             IslandStateManager.updateMedia(null)
             return
         }
@@ -475,52 +665,74 @@ class NotificationReceiverService : NotificationListenerService() {
             return
         }
 
-        val rawArtist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() }
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_AUTHOR)?.takeIf { it.isNotBlank() }
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_WRITER)?.takeIf { it.isNotBlank() }
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_COMPOSER)?.takeIf { it.isNotBlank() }
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() }
+        val rawArtist =
+            metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+                ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() }
+                ?: metadata?.getString(MediaMetadata.METADATA_KEY_AUTHOR)?.takeIf { it.isNotBlank() }
+                ?: metadata?.getString(MediaMetadata.METADATA_KEY_WRITER)?.takeIf { it.isNotBlank() }
+                ?: metadata?.getString(MediaMetadata.METADATA_KEY_COMPOSER)?.takeIf { it.isNotBlank() }
+                ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() }
 
-        val notif = activeNotifications?.firstOrNull { it.packageName == controller.packageName }
-        val notifArtist = notif?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
-            ?: notif?.notification?.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.takeIf { it.isNotBlank() }
-            ?: notif?.notification?.extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+        val notif = activeMediaNotification(controller.packageName)
+        val notifArtist =
+            notif
+                ?.notification
+                ?.extras
+                ?.getCharSequence(Notification.EXTRA_TEXT)
+                ?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: notif
+                    ?.notification
+                    ?.extras
+                    ?.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                    ?.toString()
+                    ?.takeIf { it.isNotBlank() }
+                ?: notif
+                    ?.notification
+                    ?.extras
+                    ?.getCharSequence(Notification.EXTRA_SUB_TEXT)
+                    ?.toString()
+                    ?.takeIf { it.isNotBlank() }
 
-        val artist = rawArtist ?: notifArtist ?: try {
-            val pm = packageManager
-            val appInfo = pm.getApplicationInfo(controller.packageName, 0)
-            pm.getApplicationLabel(appInfo).toString()
-        } catch (_: Exception) {
-            controller.packageName
-        }
+        val artist =
+            rawArtist ?: notifArtist ?: try {
+                val pm = packageManager
+                val appInfo = pm.getApplicationInfo(controller.packageName, 0)
+                pm.getApplicationLabel(appInfo).toString()
+            } catch (_: Exception) {
+                controller.packageName
+            }
 
-        var artBitmap = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        var artBitmap =
+            metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
 
         // If bitmap is not directly available, check if artwork URI is provided
         if (artBitmap == null) {
-            val uriStr = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
-                ?: metadata?.getString(MediaMetadata.METADATA_KEY_ART_URI)
-                ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+            val uriStr =
+                metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+                    ?: metadata?.getString(MediaMetadata.METADATA_KEY_ART_URI)
+                    ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
             if (!uriStr.isNullOrBlank()) {
-                artBitmap = runCatching {
-                    val uri = Uri.parse(uriStr)
-                    contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream)
-                    }
-                }.getOrNull()
+                artBitmap =
+                    runCatching {
+                        val uri = Uri.parse(uriStr)
+                        contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream)
+                        }
+                    }.getOrNull()
             }
         }
 
         // Also check if an active notification from this app provides large icon art
         if (artBitmap == null) {
-            artBitmap = runCatching {
-                val notifObj = notif?.notification
-                notifObj?.getLargeIcon()?.loadDrawable(this)?.let { drawableToBitmap(it) }
-                    ?: (notifObj?.extras?.getParcelable(Notification.EXTRA_LARGE_ICON) as? Bitmap)
-            }.getOrNull()
+            artBitmap =
+                runCatching {
+                    val notifObj = notif?.notification
+                    notifObj?.getLargeIcon()?.loadDrawable(this)?.let { drawableToBitmap(it) }
+                        ?: (notifObj?.extras?.getParcelable(Notification.EXTRA_LARGE_ICON) as? Bitmap)
+                }.getOrNull()
         }
 
         val appIconBitmap = getAppIconBitmap(controller.packageName)
@@ -536,35 +748,40 @@ class NotificationReceiverService : NotificationListenerService() {
 
         val position = playbackState?.position ?: 0L
         val speed = playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1f
-        val lastUpdate = if (playbackState != null && playbackState.lastPositionUpdateTime > 0L) {
-            playbackState.lastPositionUpdateTime
-        } else {
-            android.os.SystemClock.elapsedRealtime()
-        }
+        val lastUpdate =
+            if (playbackState != null && playbackState.lastPositionUpdateTime > 0L) {
+                playbackState.lastPositionUpdateTime
+            } else {
+                android.os.SystemClock.elapsedRealtime()
+            }
 
         // Determine like capability
         val actions = playbackState?.actions ?: 0L
         val supportsRating = (actions and PlaybackState.ACTION_SET_RATING) != 0L
-        val hasCustomLike = playbackState?.customActions?.any { ca ->
-            val a = ca.action.lowercase()
-            val n = ca.name?.toString()?.lowercase() ?: ""
-            a.contains("like") || a.contains("favorite") || a.contains("thumb") ||
-            n.contains("like") || n.contains("favorite") || n.contains("thumb")
-        } ?: false
-        val hasNotifLike = notif?.notification?.actions?.any { action ->
-            val t = action.title?.toString()?.lowercase() ?: ""
-            t.contains("like") || t.contains("favorite") || t.contains("thumb")
-        } ?: false
+        val hasCustomLike =
+            playbackState?.customActions?.any { ca ->
+                val a = ca.action.lowercase()
+                val n = ca.name?.toString()?.lowercase() ?: ""
+                a.contains("like") || a.contains("favorite") || a.contains("thumb") ||
+                    n.contains("like") || n.contains("favorite") || n.contains("thumb")
+            } ?: false
+        val hasNotifLike =
+            notif?.notification?.actions?.any { action ->
+                val t = action.title?.toString()?.lowercase() ?: ""
+                t.contains("like") || t.contains("favorite") || t.contains("thumb")
+            } ?: false
 
-        val isKnownMusicApp = controller.packageName in setOf(
-            "com.google.android.apps.youtube.music",
-            "com.spotify.music",
-            "com.soundcloud.android",
-            "com.apple.android.music",
-            "com.amazon.mp3",
-            "deezer.android.app",
-            "com.aspiro.tidal"
-        )
+        val isKnownMusicApp =
+            controller.packageName in
+                setOf(
+                    "com.google.android.apps.youtube.music",
+                    "com.spotify.music",
+                    "com.soundcloud.android",
+                    "com.apple.android.music",
+                    "com.amazon.mp3",
+                    "deezer.android.app",
+                    "com.aspiro.tidal",
+                )
 
         val canLike = supportsRating || hasCustomLike || hasNotifLike || isKnownMusicApp
 
@@ -572,30 +789,38 @@ class NotificationReceiverService : NotificationListenerService() {
         val userExplicitLike = userLikedTracks[trackKey]
 
         val userRating = metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING)
-        val isLikedFromRating = if (userRating != null && userRating.isRated) {
-            userRating.hasHeart() || userRating.isThumbUp
-        } else false
+        val isLikedFromRating =
+            if (userRating != null && userRating.isRated) {
+                userRating.hasHeart() || userRating.isThumbUp
+            } else {
+                false
+            }
 
-        val isLikedFromAction = playbackState?.customActions?.any { ca ->
-            val a = ca.action.lowercase()
-            val n = ca.name?.toString()?.lowercase() ?: ""
-            (a.contains("unlike") || n.contains("unlike") || a.contains("remove_like") || n.contains("remove_like") || a.contains("remove_favorite")) &&
-            !a.contains("like /") && !n.contains("like /")
-        } ?: notif?.notification?.actions?.any { action ->
-            val t = action.title?.toString()?.lowercase() ?: ""
-            (t.contains("unlike") || t.contains("remove like") || t.contains("remove from favorites")) && !t.contains("like /")
-        } ?: false
+        val isLikedFromAction =
+            playbackState?.customActions?.any { ca ->
+                val a = ca.action.lowercase()
+                val n = ca.name?.toString()?.lowercase() ?: ""
+                (
+                    a.contains("unlike") || n.contains("unlike") || a.contains("remove_like") || n.contains("remove_like") ||
+                        a.contains("remove_favorite")
+                ) &&
+                    !a.contains("like /") && !n.contains("like /")
+            } ?: notif?.notification?.actions?.any { action ->
+                val t = action.title?.toString()?.lowercase() ?: ""
+                (t.contains("unlike") || t.contains("remove like") || t.contains("remove from favorites")) && !t.contains("like /")
+            } ?: false
 
         val isLiked = userExplicitLike ?: (isLikedFromRating || isLikedFromAction)
 
-        val embeddedLyrics = metadata?.getString("android.media.metadata.LYRICS")
-            ?: metadata?.getString("lyrics")
+        val embeddedLyrics =
+            metadata?.getString("android.media.metadata.LYRICS")
+                ?: metadata?.getString("lyrics")
         if (currentSettings.showMediaLyrics) {
-            com.droidisland.app.island.LyricsManager.onTrackChanged(
+            com.droidisland.app.island.media.LyricsManager.onTrackChanged(
                 title = title,
                 artist = artist,
                 durationMs = duration,
-                embeddedLyrics = embeddedLyrics
+                embeddedLyrics = embeddedLyrics,
             )
         }
 
@@ -613,45 +838,34 @@ class NotificationReceiverService : NotificationListenerService() {
                 playbackSpeed = speed,
                 lastPositionUpdateTimeMs = lastUpdate,
                 canLike = canLike,
-                isLiked = isLiked
-            )
+                isLiked = isLiked,
+            ),
         )
     }
 
     private var systemRecordingKey: String? = null
+    private var systemRecordingPackage: String? = null
+    private var recordingActionOwner: Any? = null
     private var recordingTimerJob: Job? = null
     private var recordingStartTimeMs: Long = 0L
     private var recordingPausedAtMs: Long = 0L
-    private var activeStopAction: Notification.Action? = null
-    private var activePauseAction: Notification.Action? = null
-    private var activeResumeAction: Notification.Action? = null
 
     private var systemCallKey: String? = null
     private var callTimerJob: Job? = null
     private var callStartTimeMs: Long = 0L
-    private var activeEndCallIntent: PendingIntent? = null
-    private var activeMuteOrSpeakerAction: Notification.Action? = null
+    private var callOwner: Any? = null
 
     private var systemTimerKey: String? = null
     private var timerTickJob: Job? = null
-    private var activeTimerPauseAction: PendingIntent? = null
-    private var activeTimerResumeAction: PendingIntent? = null
-    private var activeTimerEndAction: PendingIntent? = null
+    private var timerActionOwner: Any? = null
 
-    private data class TimerRemoteViewsData(
-        val chronometerBaseElapsedMs: Long = 0L,
-        val isChronometerCountDown: Boolean = false,
-        val parsedDurationMs: Long? = null,
-        val isNegativeOvertime: Boolean = false,
-        val extractedTexts: List<String> = emptyList(),
-        val labelCandidate: String? = null
-    )
-
-    private fun isTimerNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
-        val pkg = sbn.packageName.lowercase(java.util.Locale.ROOT)
+    private fun isTimerNotification(
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): Boolean {
         val extras = notification.extras ?: return false
         val isCountdown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
-        val isClockPkg = pkg.contains("deskclock") || pkg.contains("clock") || pkg.contains("timer")
+        val isClockPkg = isExternalClockPackage(sbn.packageName)
         if (!isClockPkg && !isCountdown) return false
 
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.lowercase(java.util.Locale.ROOT) ?: ""
@@ -667,54 +881,19 @@ class NotificationReceiverService : NotificationListenerService() {
         if (isCountdown) return true
 
         val actionTitles = notification.actions?.mapNotNull { it?.title?.toString()?.lowercase(java.util.Locale.ROOT) } ?: emptyList()
-        val hasTimerAction = actionTitles.any {
-            it.contains("pause") || it.contains("resume") || it.contains("start") ||
+        val hasTimerAction =
+            actionTitles.any {
+                it.contains("pause") || it.contains("resume") || it.contains("start") ||
                     it.contains("stop") || it.contains("delete") || it.contains("reset") || it.contains("add 1")
-        }
+            }
         val hasTimerKeyword = combined.contains("timer") || combined.contains("time's up") || combined.contains("countdown")
         return hasTimerKeyword || (isClockPkg && (hasTimerAction || channelId.contains("timer")))
-    }
-
-    private fun parseDurationMsFromText(text: String): Long? {
-        val colonMatch = Regex("""(?<![+\-])\b(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\b""").find(text)
-        if (colonMatch != null) {
-            val h = colonMatch.groupValues[1].toLongOrNull() ?: 0L
-            val m = colonMatch.groupValues[2].toLongOrNull() ?: 0L
-            val s = colonMatch.groupValues[3].toLongOrNull() ?: 0L
-            return ((h * 3600L) + (m * 60L) + s) * 1000L
-        }
-
-        val unitRegex = Regex("""(?<![+\-])\b(\d+)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b""", RegexOption.IGNORE_CASE)
-        val matches = unitRegex.findAll(text).toList()
-        if (matches.isEmpty()) return null
-
-        var totalSeconds = 0L
-        var matchedAny = false
-        for (match in matches) {
-            val value = match.groupValues[1].toLongOrNull() ?: continue
-            val unit = match.groupValues[2].lowercase(java.util.Locale.ROOT)
-            when {
-                unit.startsWith("h") -> {
-                    totalSeconds += value * 3600L
-                    matchedAny = true
-                }
-                unit.startsWith("m") -> {
-                    totalSeconds += value * 60L
-                    matchedAny = true
-                }
-                unit.startsWith("s") -> {
-                    totalSeconds += value
-                    matchedAny = true
-                }
-            }
-        }
-        return if (matchedAny) totalSeconds * 1000L else null
     }
 
     private fun extractTimerFromRemoteViews(
         sbn: StatusBarNotification,
         notification: Notification,
-        nowElapsed: Long
+        nowElapsed: Long,
     ): TimerRemoteViewsData {
         val remoteViewsList = mutableListOf<RemoteViews>()
         @Suppress("DEPRECATION")
@@ -724,7 +903,7 @@ class NotificationReceiverService : NotificationListenerService() {
         @Suppress("DEPRECATION")
         notification.headsUpContentView?.let { remoteViewsList.add(it) }
 
-        if (remoteViewsList.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        if (remoteViewsList.isEmpty()) {
             runCatching {
                 val builder = Notification.Builder.recoverBuilder(this, notification)
                 builder.createContentView()?.let { remoteViewsList.add(it) }
@@ -734,9 +913,10 @@ class NotificationReceiverService : NotificationListenerService() {
 
         if (remoteViewsList.isEmpty()) return TimerRemoteViewsData()
 
-        val pkgContext = runCatching {
-            createPackageContext(sbn.packageName, Context.CONTEXT_IGNORE_SECURITY)
-        }.getOrDefault(this)
+        val pkgContext =
+            runCatching {
+                createPackageContext(sbn.packageName, Context.CONTEXT_IGNORE_SECURITY)
+            }.getOrDefault(this)
 
         var bestChronoBase = 0L
         var bestChronoCountdown = false
@@ -745,22 +925,38 @@ class NotificationReceiverService : NotificationListenerService() {
         val extractedTexts = mutableListOf<String>()
         var labelCandidate: String? = null
 
-        val actionWords = setOf(
-            "pause", "resume", "start", "stop", "delete", "reset", "dismiss", "cancel", "end",
-            "+1:00", "+ 1:00", "+1 min", "add 1 min"
-        )
+        val actionWords =
+            setOf(
+                "pause",
+                "resume",
+                "start",
+                "stop",
+                "delete",
+                "reset",
+                "dismiss",
+                "cancel",
+                "end",
+                "+1:00",
+                "+ 1:00",
+                "+1 min",
+                "add 1 min",
+            )
 
         fun visitView(view: View) {
             if (view.visibility != View.VISIBLE) return
             when (view) {
                 is Chronometer -> {
                     val base = view.base
-                    val isCd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) view.isCountDown else false
+                    val isCd = view.isCountDown
                     if (base > 0L && (bestChronoBase == 0L || (base > nowElapsed && bestChronoBase <= nowElapsed))) {
                         bestChronoBase = base
                         bestChronoCountdown = isCd
                     }
-                    val cText = view.text?.toString()?.trim().orEmpty()
+                    val cText =
+                        view.text
+                            ?.toString()
+                            ?.trim()
+                            .orEmpty()
                     if (cText.isNotEmpty()) {
                         extractedTexts.add(cText)
                         if (cText.startsWith("-") || cText.startsWith("−")) {
@@ -770,9 +966,14 @@ class NotificationReceiverService : NotificationListenerService() {
                         }
                     }
                 }
+
                 is TextView -> {
                     if (view !is Button) {
-                        val t = view.text?.toString()?.trim().orEmpty()
+                        val t =
+                            view.text
+                                ?.toString()
+                                ?.trim()
+                                .orEmpty()
                         val lower = t.lowercase(java.util.Locale.ROOT)
                         if (t.isNotEmpty() && lower !in actionWords && !lower.startsWith("+")) {
                             extractedTexts.add(t)
@@ -813,170 +1014,131 @@ class NotificationReceiverService : NotificationListenerService() {
             parsedDurationMs = bestParsedDuration,
             isNegativeOvertime = isNegativeOvertime,
             extractedTexts = extractedTexts,
-            labelCandidate = labelCandidate
+            labelCandidate = labelCandidate,
         )
     }
 
+    private fun clearObservedTimer() {
+        systemTimerKey = null
+        timerTickJob?.cancel()
+        timerTickJob = null
+        timerActionOwner?.let(IslandStateManager::releaseTimerActions)
+        timerActionOwner = null
+    }
+
+    private fun restoreObservedTimer(excludingKey: String? = null) {
+        clearObservedTimer()
+        if (!canProcessNotifications() || !currentSettings.showTimer) return
+        val candidates = runCatching { activeNotifications.orEmpty().asIterable() }.getOrDefault(emptyList())
+        val timer = selectRestorableTimer(
+            candidates = candidates,
+            allowed = { it.key != excludingKey && allowsPackage(it.packageName) },
+            isTimer = { sbn -> sbn.notification?.let { isTimerNotification(sbn, it) } == true },
+            postedAt = { it.postTime },
+        )
+        if (timer != null) handleTimerNotification(timer)
+    }
+
     private fun handleTimerNotification(sbn: StatusBarNotification) {
+        if (!currentSettings.showTimer || !allowsPackage(sbn.packageName)) return
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
+        val previous = IslandStateManager.activeTimerState.value.takeIf { systemTimerKey == sbn.key } ?: ActiveTimerState()
         systemTimerKey = sbn.key
 
         val nowWall = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
         val rvData = extractTimerFromRemoteViews(sbn, notification, nowElapsed)
 
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
-        val summaryText = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()?.trim().orEmpty()
-        val infoText = extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()?.trim().orEmpty()
-        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-            ?.mapNotNull { it?.toString()?.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?: emptyList()
+        fun textField(key: String) = extras.getCharSequence(key)?.toString()?.trim().orEmpty()
+        val title = textField(Notification.EXTRA_TITLE)
+        val otherTexts = listOf(
+            textField(Notification.EXTRA_TEXT),
+            textField(Notification.EXTRA_BIG_TEXT),
+            textField(Notification.EXTRA_SUB_TEXT),
+            textField(Notification.EXTRA_SUMMARY_TEXT),
+            textField(Notification.EXTRA_INFO_TEXT),
+        ) + extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty()
+            .mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
 
-        val allExtraTexts = listOf(title, text, bigText, subText, summaryText, infoText) + textLines
-        val combined = (allExtraTexts + rvData.extractedTexts)
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
-            .lowercase(java.util.Locale.ROOT)
+        val actions = timerCommands(notification)
 
-        var pauseIntent: PendingIntent? = null
-        var resumeIntent: PendingIntent? = null
-        var endIntent: PendingIntent? = null
-        notification.actions?.forEach { action ->
-            val actTitle = action?.title?.toString()?.lowercase(java.util.Locale.ROOT) ?: return@forEach
-            val pi = action.actionIntent ?: return@forEach
-            when {
-                actTitle.contains("pause") -> pauseIntent = pi
-                actTitle.contains("resume") || actTitle.contains("start") -> resumeIntent = pi
-                actTitle.contains("stop") || actTitle.contains("delete") || actTitle.contains("dismiss") ||
-                        actTitle.contains("cancel") || actTitle.contains("reset") || actTitle.contains("end") -> {
-                    if (endIntent == null || actTitle.contains("stop") || actTitle.contains("delete")) {
-                        endIntent = pi
-                    }
-                }
-            }
-        }
-        activeTimerPauseAction = pauseIntent
-        activeTimerResumeAction = resumeIntent
-        activeTimerEndAction = endIntent
-
-        val isPaused = resumeIntent != null || combined.contains("paused")
-        val isCountdown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
-        val showChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
-        val pkg = sbn.packageName.lowercase(java.util.Locale.ROOT)
-        val isClockPkg = pkg.contains("deskclock") || pkg.contains("clock") || pkg.contains("timer")
-
-        val parsedExtrasMs = allExtraTexts.firstNotNullOfOrNull { parseDurationMsFromText(it) }
-        val prevState = IslandStateManager.activeTimerState.value
-
-        val remainingMs = when {
-            !isPaused && rvData.chronometerBaseElapsedMs > nowElapsed ->
-                (rvData.chronometerBaseElapsedMs - nowElapsed).coerceAtLeast(0L)
-            !isPaused && (isCountdown || showChronometer) && notification.`when` > nowWall ->
-                (notification.`when` - nowWall).coerceAtLeast(0L)
-            !isPaused && isClockPkg && notification.`when` > nowWall + 500L ->
-                (notification.`when` - nowWall).coerceAtLeast(0L)
-            rvData.parsedDurationMs != null ->
-                rvData.parsedDurationMs
-            isPaused && rvData.chronometerBaseElapsedMs > nowElapsed ->
-                (rvData.chronometerBaseElapsedMs - nowElapsed).coerceAtLeast(0L)
-            parsedExtrasMs != null ->
-                parsedExtrasMs
-            prevState.isActive && prevState.packageName == sbn.packageName && !prevState.isFinished ->
-                prevState.computeRemainingMs(nowElapsed)
-            else -> 0L
-        }
-
-        val isFinished = !isPaused && (
-            combined.contains("time's up") ||
-            combined.contains("expired") ||
-            combined.contains("timer finished") ||
-            rvData.isNegativeOvertime ||
-            (remainingMs == 0L && (combined.contains("00:00") || combined.contains("0:00")))
-        )
-        val endTimeElapsedMs = if (!isPaused && !isFinished && remainingMs > 0L) nowElapsed + remainingMs else 0L
-
-        val label = when {
-            title.isNotBlank() && parseDurationMsFromText(title) == null && !title.equals("Timer", ignoreCase = true) -> title
-            !rvData.labelCandidate.isNullOrBlank() -> rvData.labelCandidate
-            else -> "Timer"
-        }
-
-        IslandStateManager.updateTimerState(
-            ActiveTimerState(
-                isActive = true,
-                label = label,
-                remainingMs = remainingMs,
-                endTimeElapsedMs = endTimeElapsedMs,
-                isPaused = isPaused,
-                isFinished = isFinished,
+        val observed = resolveExternalTimerObservation(
+            evidence = TimerNotificationEvidence(
                 packageName = sbn.packageName,
-                contentIntent = notification.contentIntent
-            )
+                title = title,
+                remainingExtraTexts = otherTexts,
+                remoteViews = rvData,
+                hasResumeAction = actions.resume != null,
+                isCountdown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false),
+                showChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false),
+                whenWallMs = notification.`when`,
+            ),
+            previous = previous,
+            nowWallMs = nowWall,
+            nowElapsedMs = nowElapsed,
+        ).copy(contentIntent = notification.contentIntent)
+
+        val owner = Any()
+        timerActionOwner = owner
+        val timerKey = sbn.key
+        fun ownsCurrentTimer(): Boolean = currentSettings.showTimer && allowsPackage(sbn.packageName) &&
+            systemTimerKey == timerKey && IslandStateManager.ownsTimerActions(owner)
+        fun authorized(): Boolean = ownsCurrentTimer() && MediaTransportGateway.hasListenerMediaAccess(this)
+        val pauseOrResume = if (observed.isPaused) actions.resume else actions.pause
+        IslandStateManager.publishTimer(
+            owner, observed,
+            TimerActionCallbacks(
+                togglePause = {
+                    dispatchObservedActivityAction(
+                        expected = pauseOrResume,
+                        authorized = ::authorized,
+                        reread = { currentActivityNotification(sbn)?.let(::timerCommands)?.let { if (observed.isPaused) it.resume else it.pause } },
+                        send = { it.send() },
+                    ) { failure -> Log.w("NotificationReceiver", "Timer app did not accept its pause or resume action", failure) }
+                },
+                end = {
+                    dispatchObservedActivityAction(
+                        expected = actions.end,
+                        authorized = ::authorized,
+                        reread = { currentActivityNotification(sbn)?.let(::timerCommands)?.end },
+                        send = { it.send() },
+                    ) { failure -> Log.w("NotificationReceiver", "Timer app did not accept its end action", failure) }
+                },
+            ),
         )
-
-        IslandStateManager.onTogglePauseTimer = {
-            val cur = IslandStateManager.activeTimerState.value
-            val targetPi = if (cur.isPaused) activeTimerResumeAction else activeTimerPauseAction
-            runCatching { targetPi?.send() }
-            val nowE = SystemClock.elapsedRealtime()
-            val curRem = cur.computeRemainingMs(nowE)
-            if (cur.isPaused) {
-                IslandStateManager.updateTimerState(
-                    cur.copy(
-                        isPaused = false,
-                        remainingMs = curRem,
-                        endTimeElapsedMs = if (curRem > 0L) nowE + curRem else 0L
-                    )
-                )
-            } else {
-                IslandStateManager.updateTimerState(
-                    cur.copy(
-                        isPaused = true,
-                        remainingMs = curRem,
-                        endTimeElapsedMs = 0L
-                    )
-                )
-            }
-        }
-
-        IslandStateManager.onEndTimer = {
-            runCatching { activeTimerEndAction?.send() }
-            systemTimerKey = null
-            timerTickJob?.cancel()
-            timerTickJob = null
-            activeTimerPauseAction = null
-            activeTimerResumeAction = null
-            activeTimerEndAction = null
-            IslandStateManager.updateTimerState(ActiveTimerState(isActive = false))
-        }
 
         timerTickJob?.cancel()
-        if (!isPaused && !isFinished && endTimeElapsedMs > 0L) {
-            timerTickJob = serviceScope.launch {
-                while (isActive) {
-                    delay(500L)
-                    val cur = IslandStateManager.activeTimerState.value
-                    if (!cur.isActive || cur.isPaused || cur.isFinished) break
-                    val rem = cur.computeRemainingMs()
-                    IslandStateManager.updateTimerState(
-                        cur.copy(
-                            remainingMs = rem,
-                            isFinished = rem <= 0L
+        timerTickJob = null
+        // Each authorized notification observation re-evaluates and starts/stops the ticker.
+        // In particular a posted running state after resume starts a fresh job, even if the old job ended while paused.
+        if (shouldTickExternalTimer(observed.isActive, observed.isPaused, observed.isFinished, observed.endTimeElapsedMs)) {
+            timerTickJob =
+                serviceScope.launch {
+                    while (isActive) {
+                        delay(500L)
+                        if (!ownsCurrentTimer()) break
+                        val cur = IslandStateManager.activeTimerState.value
+                        if (!shouldTickExternalTimer(cur.isActive, cur.isPaused, cur.isFinished, cur.endTimeElapsedMs)) break
+                        val rem = cur.computeRemainingMs()
+                        IslandStateManager.updateTimerState(
+                            owner, cur.copy(
+                                remainingMs = rem,
+                                isFinished = rem <= 0L,
+                            ),
                         )
-                    )
-                    if (rem <= 0L) break
+                        if (rem <= 0L) break
+                    }
                 }
-            }
         }
     }
 
-    private fun isOngoingCallNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
-        val isOngoing = sbn.isOngoing ||
+    private fun isOngoingCallNotification(
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): Boolean {
+        val isOngoing =
+            sbn.isOngoing ||
                 (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
                 (notification.flags and Notification.FLAG_NO_CLEAR) != 0
         if (!isOngoing) return false
@@ -985,158 +1147,147 @@ class NotificationReceiverService : NotificationListenerService() {
         val template = extras.getString(Notification.EXTRA_TEMPLATE) ?: ""
         val isCallCategory = notification.category == Notification.CATEGORY_CALL || template.contains("CallStyle")
 
-        val phase = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            when (extras.getInt(Notification.EXTRA_CALL_TYPE, -1)) {
-                Notification.CallStyle.CALL_TYPE_ONGOING -> CallNotificationPhase.ONGOING
-                Notification.CallStyle.CALL_TYPE_INCOMING -> CallNotificationPhase.INCOMING
-                Notification.CallStyle.CALL_TYPE_SCREENING -> CallNotificationPhase.SCREENING
-                else -> null
+        val phase =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                when (extras.getInt(Notification.EXTRA_CALL_TYPE, -1)) {
+                    Notification.CallStyle.CALL_TYPE_ONGOING -> CallNotificationPhase.ONGOING
+                    Notification.CallStyle.CALL_TYPE_INCOMING -> CallNotificationPhase.INCOMING
+                    Notification.CallStyle.CALL_TYPE_SCREENING -> CallNotificationPhase.SCREENING
+                    else -> null
+                }
+            } else {
+                null
             }
-        } else null
         val pkg = sbn.packageName.lowercase(java.util.Locale.ROOT)
-        val isDialerPkg = pkg.contains("dialer") || pkg.contains("incallui") || pkg.contains("telecom") || pkg.contains("phone") ||
-            pkg == "com.whatsapp" || pkg == "org.telegram.messenger" || pkg == "com.discord" || pkg == "com.viber.voip" || pkg == "com.facebook.orca"
+        val isDialerPkg =
+            pkg.contains("dialer") || pkg.contains("incallui") || pkg.contains("telecom") || pkg.contains("phone") ||
+                pkg == "com.whatsapp" || pkg == "org.telegram.messenger" || pkg == "com.discord" || pkg == "com.viber.voip" ||
+                pkg == "com.facebook.orca"
         return isOngoingCallDetails(
             phase = phase,
             actionTitles = notification.actions.orEmpty().mapNotNull { it?.title?.toString() },
             isCallCategory = isCallCategory,
             isDialer = isDialerPkg,
             text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
-            subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+            subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty(),
         )
     }
 
     private fun restoreOngoingCall(excludingKey: String? = null) {
-        if (!listenerConnected || !callSettingsLoaded || !currentSettings.showCalls) {
+        if (!canProcessNotifications() || !currentSettings.showCalls) {
             clearOngoingCall()
             return
         }
-        val call = runCatching { activeNotifications.orEmpty() }.getOrDefault(emptyArray())
-            .asSequence()
-            .filter { it.key != excludingKey && it.packageName != packageName &&
-                it.packageName !in currentSettings.blockedPackages }
-            .filter { sbn -> sbn.notification?.let { isOngoingCallNotification(sbn, it) } == true }
-            .maxByOrNull { it.postTime }
+        val call =
+            runCatching { activeNotifications.orEmpty() }
+                .getOrDefault(emptyArray())
+                .asSequence()
+                .filter {
+                    it.key != excludingKey && allowsPackage(it.packageName)
+                }.filter { sbn -> sbn.notification?.let { isOngoingCallNotification(sbn, it) } == true }
+                .maxByOrNull { it.postTime }
         if (call != null) handleOngoingCallNotification(call) else clearOngoingCall()
     }
 
     private fun handleOngoingCallNotification(sbn: StatusBarNotification) {
-        val isNewCall = systemCallKey != sbn.key || !IslandStateManager.activeCallState.value.isActive
-        systemCallKey = sbn.key
+        if (!currentSettings.showCalls || !allowsPackage(sbn.packageName)) return
         val notification = sbn.notification ?: return
+        val isNewCall = systemCallKey != sbn.key || callOwner?.let(IslandStateManager::ownsCall) != true
+        if (isNewCall) {
+            clearOngoingCall()
+            callOwner = Any()
+        }
+        systemCallKey = sbn.key
+        val owner = checkNotNull(callOwner)
         val extras = notification.extras
 
-        val rawTitle = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
-            ?: extras?.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()?.takeIf { it.isNotBlank() }
-            ?: run {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val rawTitle =
+            extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+                ?: extras?.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()?.takeIf { it.isNotBlank() }
+                ?: run {
                     val person = extras?.getParcelable("android.callPerson") as? android.app.Person
                     person?.name?.toString()?.takeIf { it.isNotBlank() }
-                } else null
-            }
-            ?: "Active Call"
+                }
+                ?: "Active Call"
 
         val actions = notification.actions.orEmpty().filter { it?.actionIntent != null }
-        val callStyleHangUp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            extras?.getInt(Notification.EXTRA_CALL_TYPE, -1) == Notification.CallStyle.CALL_TYPE_ONGOING
-        ) {
-            // CallStyle carries the real hang-up PendingIntent independently of its translated label.
-            @Suppress("DEPRECATION")
-            (extras.getParcelable(Notification.EXTRA_HANG_UP_INTENT) as? PendingIntent)
-                ?.takeIf { it.creatorPackage == sbn.packageName }
-        } else null
-        val labeledHangUp = findHangUpAction(actions.map { it.title?.toString() })
-            ?.let { actions[it].actionIntent }
-        activeEndCallIntent = callStyleHangUp ?: labeledHangUp
-        activeMuteOrSpeakerAction = null
-        actions.forEach { action ->
-            if (action.actionIntent != activeEndCallIntent) {
-                val title = action.title?.toString().orEmpty().lowercase(java.util.Locale.ROOT)
-                if (title.contains("mute") || title.contains("speaker") || title.contains("audio")) {
-                    if (activeMuteOrSpeakerAction == null || title.contains("mute")) {
-                        activeMuteOrSpeakerAction = action
-                    }
+        val callStyleHangUp =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                extras?.getInt(Notification.EXTRA_CALL_TYPE, -1) == Notification.CallStyle.CALL_TYPE_ONGOING
+            ) {
+                // CallStyle carries the real hang-up PendingIntent independently of its translated label.
+                @Suppress("DEPRECATION")
+                (extras.getParcelable(Notification.EXTRA_HANG_UP_INTENT) as? PendingIntent)
+                    ?.takeIf { it.creatorPackage == sbn.packageName }
+            } else {
+                null
+            }
+        val labeledHangUp =
+            findHangUpAction(actions.map { it.title?.toString() })
+                ?.let { actions[it].actionIntent }
+        val activeEndCallIntent = callStyleHangUp ?: labeledHangUp
+        val audioActions = actions.filter { it.actionIntent != activeEndCallIntent }
+        val activeMuteOrSpeakerAction =
+            findCallAudioAction(audioActions.map { it.title?.toString() })?.let(audioActions::get)
+        val audioAction = callAudioAction(activeMuteOrSpeakerAction?.title?.toString())
+
+        fun ownsCurrentCall(): Boolean =
+            currentSettings.showCalls && allowsPackage(sbn.packageName) &&
+                systemCallKey == sbn.key && IslandStateManager.ownsCall(owner)
+        val callActions = CallActionCallbacks(
+            end = {
+                dispatchExternalAction(ownsCurrentCall(), activeEndCallIntent?.let { { it.send() } }) { failure ->
+                    Log.w("NotificationReceiver", "Call app did not accept the hang-up action", failure)
                 }
-            }
-        }
-
-        val muteTitleLower = activeMuteOrSpeakerAction?.title?.toString()?.lowercase(java.util.Locale.ROOT) ?: ""
-        val isSpeakerButton = muteTitleLower.contains("speaker") || muteTitleLower.contains("audio")
-        val isCurrentlyMuted = muteTitleLower.contains("unmute")
-
-        IslandStateManager.onEndCall = request@{
-            val hangUp = activeEndCallIntent ?: return@request false
-            try {
-                hangUp.send()
-                // Dispatch does not prove the call has ended. Wait for the tracked notification.
-                true
-            } catch (e: Exception) {
-                Log.w("NotificationReceiver", "Call app did not accept the hang-up action", e)
-                false
-            }
-        }
-
-        IslandStateManager.onToggleCallMuteOrSpeaker = {
-            val current = IslandStateManager.activeCallState.value
-            var sent = false
-            val actionToInvoke = activeMuteOrSpeakerAction
-            if (actionToInvoke?.actionIntent != null) {
-                try {
-                    actionToInvoke.actionIntent.send()
-                    sent = true
-                } catch (e: Exception) {
-                    Log.e("NotificationReceiver", "Error sending call mute/speaker intent", e)
+            },
+            toggleAudio = {
+                dispatchExternalAction(ownsCurrentCall(), activeMuteOrSpeakerAction?.actionIntent?.let { { it.send() } }) { failure ->
+                    Log.w("NotificationReceiver", "Call app did not accept its audio action", failure)
                 }
-            }
-            if (!sent) {
-                try {
-                    val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
-                    if (am != null) {
-                        am.isMicrophoneMute = !current.isMuted
-                    }
-                } catch (_: Exception) {}
-            }
-            IslandStateManager.updateCallState(current.copy(isMuted = !current.isMuted))
-        }
+            },
+        )
 
         val chronometerBase = notification.`when`
         if (isNewCall) {
-            callStartTimeMs = if (chronometerBase > 0L && chronometerBase <= System.currentTimeMillis()) {
-                chronometerBase
-            } else if (sbn.postTime > 0L && sbn.postTime <= System.currentTimeMillis()) {
-                sbn.postTime
-            } else {
-                System.currentTimeMillis()
-            }
+            callStartTimeMs =
+                if (chronometerBase > 0L && chronometerBase <= System.currentTimeMillis()) {
+                    chronometerBase
+                } else if (sbn.postTime > 0L && sbn.postTime <= System.currentTimeMillis()) {
+                    sbn.postTime
+                } else {
+                    System.currentTimeMillis()
+                }
         } else if (chronometerBase > 0L && chronometerBase <= System.currentTimeMillis()) {
             callStartTimeMs = chronometerBase
         }
 
         val elapsedSeconds = ((System.currentTimeMillis() - callStartTimeMs) / 1000).coerceAtLeast(0L)
-        val prevMuted = IslandStateManager.activeCallState.value.isMuted
-        IslandStateManager.updateCallState(
+        IslandStateManager.publishCall(
+            owner,
             ActiveCallState(
                 isActive = true,
                 callerName = rawTitle,
                 packageName = sbn.packageName,
                 durationSeconds = elapsedSeconds,
-                isMuted = if (muteTitleLower.isNotBlank()) isCurrentlyMuted else prevMuted,
-                isSpeaker = isSpeakerButton,
-                contentIntent = notification.contentIntent
-            )
+                isMuted = audioAction?.let { !it.isSpeakerControl && it.highlighted } == true,
+                isSpeaker = audioAction?.let { it.isSpeakerControl && it.highlighted } == true,
+                audioActionIsSpeaker = audioAction?.isSpeakerControl == true,
+                audioActionLabel = activeMuteOrSpeakerAction?.title?.toString(),
+                contentIntent = notification.contentIntent,
+            ),
+            callActions,
         )
 
         if (callTimerJob == null || callTimerJob?.isActive != true) {
-            callTimerJob = serviceScope.launch {
-                while (isActive) {
-                    delay(1000)
-                    val currentState = IslandStateManager.activeCallState.value
-                    if (currentState.isActive) {
+            callTimerJob =
+                serviceScope.launch {
+                    while (isActive) {
+                        delay(1000)
+                        if (!ownsCurrentCall()) break
                         val elapsed = ((System.currentTimeMillis() - callStartTimeMs) / 1000).coerceAtLeast(0L)
-                        IslandStateManager.updateCallState(currentState.copy(durationSeconds = elapsed))
+                        if (!IslandStateManager.tickCall(owner, elapsed)) break
                     }
                 }
-            }
         }
     }
 
@@ -1144,14 +1295,14 @@ class NotificationReceiverService : NotificationListenerService() {
         systemCallKey = null
         callTimerJob?.cancel()
         callTimerJob = null
-        activeEndCallIntent = null
-        activeMuteOrSpeakerAction = null
-        IslandStateManager.onEndCall = null
-        IslandStateManager.onToggleCallMuteOrSpeaker = null
-        IslandStateManager.updateCallState(ActiveCallState(isActive = false))
+        callOwner?.let(IslandStateManager::releaseCall)
+        callOwner = null
     }
 
-    private fun isScreenRecordingSavedNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
+    private fun isScreenRecordingSavedNotification(
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): Boolean {
         val extras = notification.extras
         val title = (extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "").lowercase()
         val text = (extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "").lowercase()
@@ -1159,23 +1310,27 @@ class NotificationReceiverService : NotificationListenerService() {
         val combined = "$title $text $subText"
 
         return combined.contains("saved") ||
-                combined.contains("finished") ||
-                combined.contains("completed") ||
-                combined.contains("tap to view") ||
-                combined.contains("tap to share") ||
-                combined.contains("share") ||
-                combined.contains("deleted") ||
-                combined.contains("ready")
+            combined.contains("finished") ||
+            combined.contains("completed") ||
+            combined.contains("tap to view") ||
+            combined.contains("tap to share") ||
+            combined.contains("share") ||
+            combined.contains("deleted") ||
+            combined.contains("ready")
     }
 
-    private fun isScreenRecordingNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
+    private fun isScreenRecordingNotification(
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): Boolean {
         // 1. If it's a "saved" / completed notification, it's NOT an active screen recording!
         if (isScreenRecordingSavedNotification(sbn, notification)) {
             return false
         }
 
         // 2. Active screen recording MUST be ongoing (cannot be dismissed while recording)
-        val isOngoing = sbn.isOngoing ||
+        val isOngoing =
+            sbn.isOngoing ||
                 (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
                 (notification.flags and Notification.FLAG_NO_CLEAR) != 0
         if (!isOngoing) {
@@ -1189,7 +1344,8 @@ class NotificationReceiverService : NotificationListenerService() {
         val text = (extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "").lowercase()
         val subText = (extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: "").lowercase()
 
-        val isRecordingText = title.contains("screen record") ||
+        val isRecordingText =
+            title.contains("screen record") ||
                 title.contains("recording screen") ||
                 title.contains("screen recording") ||
                 title.contains("screen recorder") ||
@@ -1199,123 +1355,148 @@ class NotificationReceiverService : NotificationListenerService() {
                 text.contains("screen recording") ||
                 subText.contains("recording screen")
 
-        val isRecordingPkg = pkg.contains("screenrecorder") ||
+        val isRecordingPkg =
+            pkg.contains("screenrecorder") ||
                 pkg.contains("screen_recorder") ||
                 pkg.contains("screenrecord") ||
                 pkg.contains("hecorat.screenrecorder") ||
                 pkg == "com.android.systemui" ||
                 pkg == "com.google.android.systemui"
 
-        val isRecordingChannel = channelId.contains("screen_record") ||
+        val isRecordingChannel =
+            channelId.contains("screen_record") ||
                 channelId.contains("screenrecord") ||
                 channelId.contains("screen_capture")
 
         return (isRecordingChannel && (isRecordingText || isRecordingPkg)) ||
-                (isRecordingPkg && isRecordingText) ||
-                title.contains("recording screen") ||
-                title.contains("screen recording") ||
-                title.contains("screen recorder") ||
-                text.contains("recording screen") ||
-                text.contains("screen recording") ||
-                text.contains("screen recorder")
+            (isRecordingPkg && isRecordingText) ||
+            title.contains("recording screen") ||
+            title.contains("screen recording") ||
+            title.contains("screen recorder") ||
+            text.contains("recording screen") ||
+            text.contains("screen recording") ||
+            text.contains("screen recorder")
+    }
+
+    private fun clearObservedRecording() {
+        val owner = recordingActionOwner
+        recordingActionOwner = null
+        systemRecordingKey = null
+        systemRecordingPackage = null
+        recordingTimerJob?.cancel()
+        recordingTimerJob = null
+        if (owner != null) IslandStateManager.releaseRecordingActions(owner)
     }
 
     private fun handleScreenRecordingNotification(sbn: StatusBarNotification) {
-        systemRecordingKey = sbn.key
+        if (!currentSettings.showScreenRecording || !allowsPackage(sbn.packageName)) return
         val notification = sbn.notification ?: return
+        val isNewRecording = systemRecordingKey != sbn.key || recordingActionOwner == null
+        if (isNewRecording) {
+            clearObservedRecording()
+            systemRecordingKey = sbn.key
+            systemRecordingPackage = sbn.packageName
+            recordingActionOwner = Any()
+        }
+        val owner = recordingActionOwner ?: return
+        // Do not reclaim an older observed recording after the local recorder became the active owner.
+        if (!isNewRecording && !IslandStateManager.ownsRecordingActions(owner)) return
 
-        // Extract actions: Stop, Pause, Resume
-        val actions = notification.actions
-        actions?.forEach { action ->
-            val aTitle = (action.title?.toString() ?: "").lowercase()
-            if (aTitle.contains("stop") || aTitle.contains("end") || aTitle.contains("finish")) {
-                activeStopAction = action
-            } else if (aTitle.contains("pause")) {
-                activePauseAction = action
-            } else if (aTitle.contains("resume")) {
-                activeResumeAction = action
+        val commands = recordingCommands(notification)
+        fun ownsCurrentRecording(): Boolean = currentSettings.showScreenRecording && allowsPackage(sbn.packageName) &&
+            systemRecordingKey == sbn.key && IslandStateManager.ownsRecordingActions(owner)
+        fun authorized(): Boolean = ownsCurrentRecording() && MediaTransportGateway.hasListenerMediaAccess(this)
+
+        // Dispatch does not prove a remote recording changed. Only notification evidence updates pause state.
+        val now = System.currentTimeMillis()
+        val previous = IslandStateManager.screenRecordingState.value
+        val starting = isNewRecording || recordingTimerJob?.isActive != true || !previous.isRecording
+        val observedPaused = observedRecordingPaused(commands.keys, previous = !starting && previous.isPaused)
+        if (starting) {
+            recordingStartTimeMs = sbn.postTime.takeIf { it > 0 && it <= now } ?: now
+            recordingPausedAtMs = if (observedPaused) now else 0L
+        } else if (observedPaused != previous.isPaused) {
+            if (observedPaused) {
+                recordingPausedAtMs = now
+            } else if (recordingPausedAtMs > 0) {
+                recordingStartTimeMs += (now - recordingPausedAtMs).coerceAtLeast(0L)
+                recordingPausedAtMs = 0L
             }
         }
-        if (activeStopAction == null && !actions.isNullOrEmpty() && actions.size == 1) {
-            activeStopAction = actions[0]
-        }
-
-        // Connect functions so island buttons trigger real recording actions
-        IslandStateManager.onStopRecording = {
-            try {
-                activeStopAction?.actionIntent?.send()
-            } catch (e: Exception) {
-                Log.e("NotificationReceiver", "Error sending stop intent", e)
-            }
+        val state = if (starting) {
+            ScreenRecordingState(isRecording = true, durationSeconds = ((now - recordingStartTimeMs) / 1000).coerceAtLeast(0L), isPaused = observedPaused)
+        } else previous.copy(isPaused = observedPaused)
+        val command = if (observedPaused) RecordingCommand.RESUME else RecordingCommand.PAUSE
+        fun dispatch(command: RecordingCommand): Boolean = dispatchObservedActivityAction(
+            expected = commands[command],
+            authorized = ::authorized,
+            reread = { currentActivityNotification(sbn)?.let(::recordingCommands)?.get(command) },
+            send = { it.send() },
+        ) { failure -> Log.w("NotificationReceiver", "Recording app did not accept its action", failure) }
+        IslandStateManager.publishRecording(
+            owner, state,
+            RecordingActionCallbacks(stop = { dispatch(RecordingCommand.STOP) }, togglePause = { dispatch(command) }),
+        )
+        if (starting) {
             recordingTimerJob?.cancel()
-            recordingTimerJob = null
-            systemRecordingKey = null
-            activeStopAction = null
-            activePauseAction = null
-            activeResumeAction = null
-            IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
-        }
-
-        IslandStateManager.onTogglePauseRecording = {
-            val currentState = IslandStateManager.screenRecordingState.value
-            if (currentState.isPaused) {
-                try {
-                    activeResumeAction?.actionIntent?.send() ?: activePauseAction?.actionIntent?.send()
-                } catch (e: Exception) {
-                    Log.e("NotificationReceiver", "Error sending resume intent", e)
-                }
-                if (recordingPausedAtMs > 0) {
-                    recordingStartTimeMs += (System.currentTimeMillis() - recordingPausedAtMs)
-                    recordingPausedAtMs = 0L
-                }
-                IslandStateManager.updateRecordingState(currentState.copy(isPaused = false))
-            } else {
-                try {
-                    activePauseAction?.actionIntent?.send()
-                } catch (e: Exception) {
-                    Log.e("NotificationReceiver", "Error sending pause intent", e)
-                }
-                recordingPausedAtMs = System.currentTimeMillis()
-                IslandStateManager.updateRecordingState(currentState.copy(isPaused = true))
-            }
-        }
-
-        if (recordingTimerJob == null || !IslandStateManager.screenRecordingState.value.isRecording) {
-            val postTime = sbn.postTime
-            recordingStartTimeMs = if (postTime > 0 && postTime <= System.currentTimeMillis()) postTime else System.currentTimeMillis()
-            recordingPausedAtMs = 0L
-            val initialSeconds = ((System.currentTimeMillis() - recordingStartTimeMs) / 1000).coerceAtLeast(0L)
-            IslandStateManager.updateRecordingState(
-                ScreenRecordingState(isRecording = true, durationSeconds = initialSeconds, isPaused = false)
-            )
             recordingTimerJob = serviceScope.launch {
                 while (isActive) {
                     delay(1000)
-                    val currentState = IslandStateManager.screenRecordingState.value
-                    if (!currentState.isPaused) {
+                    if (!ownsCurrentRecording()) break
+                    val current = IslandStateManager.screenRecordingState.value
+                    if (!current.isPaused) {
                         val elapsed = ((System.currentTimeMillis() - recordingStartTimeMs) / 1000).coerceAtLeast(0L)
-                        IslandStateManager.updateRecordingState(
-                            currentState.copy(isRecording = true, durationSeconds = elapsed)
-                        )
+                        IslandStateManager.updateRecordingState(owner, current.copy(isRecording = true, durationSeconds = elapsed))
                     }
                 }
             }
         }
     }
 
-    private fun liveDetails(sbn: StatusBarNotification, notification: Notification): LiveActivityDetails? {
+    /** Re-resolve the exact posted notification, never a different replacement package/key. */
+    private fun currentActivityNotification(expected: StatusBarNotification): Notification? =
+        runCatching {
+            getActiveNotifications(arrayOf(expected.key)).orEmpty().firstOrNull {
+                it.key == expected.key && it.packageName == expected.packageName && it.postTime == expected.postTime
+            }?.notification
+        }.getOrNull()
+
+    private fun timerCommands(notification: Notification): TimerNotificationActions<PendingIntent> =
+        timerNotificationActions(
+            notification.actions.orEmpty().mapNotNull { action ->
+                val label = action?.title?.toString() ?: return@mapNotNull null
+                val intent = action.actionIntent ?: return@mapNotNull null
+                label to intent
+            },
+        )
+
+    private fun recordingCommands(notification: Notification): Map<RecordingCommand, PendingIntent> =
+        notification.actions.orEmpty().mapNotNull { candidate ->
+            val action = candidate ?: return@mapNotNull null
+            val command = recordingCommand(action.title?.toString()) ?: return@mapNotNull null
+            action.actionIntent?.let { command to it }
+        }.toMap()
+
+    private fun liveDetails(
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): LiveActivityDetails? {
         val extras = notification.extras ?: return null
+
         fun field(key: String) = extras.getCharSequence(key)?.toString().orEmpty()
         return LiveActivityDetails.parse(
-            sbn.packageName, notification.category,
+            sbn.packageName,
+            notification.category,
             sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0,
             (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
             extras.getInt(Notification.EXTRA_PROGRESS, -1),
             extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
             extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
             field(Notification.EXTRA_TITLE).ifBlank { field(Notification.EXTRA_TITLE_BIG) },
-            field(Notification.EXTRA_TEXT), field(Notification.EXTRA_BIG_TEXT),
-            field(Notification.EXTRA_SUB_TEXT), field(Notification.EXTRA_INFO_TEXT)
+            field(Notification.EXTRA_TEXT),
+            field(Notification.EXTRA_BIG_TEXT),
+            field(Notification.EXTRA_SUB_TEXT),
+            field(Notification.EXTRA_INFO_TEXT),
         )
     }
 
@@ -1332,66 +1513,109 @@ class NotificationReceiverService : NotificationListenerService() {
                         actionIntent = action.actionIntent,
                         remoteInputKey = remoteInput?.resultKey,
                         remoteInputLabel = remoteInput?.label?.toString(),
-                        remoteInputChoices = choices
-                    )
+                        remoteInputChoices = choices,
+                    ),
                 )
             }
         }
-        val isMessage = notification.category == Notification.CATEGORY_MESSAGE ||
-            notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
+        val isMessage =
+            notification.category == Notification.CATEGORY_MESSAGE ||
+                notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
         return if (isMessage) actions.sortedByDescending { it.isReply }.take(3) else actions.take(3)
+    }
+
+    private fun notificationTitle(notification: Notification): String? =
+        notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            ?: notification.extras?.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()
+
+    private fun notificationText(notification: Notification): String? =
+        notification.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            ?: notification.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+            ?: notification.extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+
+    private fun notificationOngoing(sbn: StatusBarNotification, notification: Notification): Boolean =
+        sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+
+    private fun buildNotificationInfo(
+        sbn: StatusBarNotification,
+        notification: Notification,
+        appName: String,
+        details: LiveActivityDetails?,
+        iconBitmap: Bitmap?,
+        popupDurationMs: Long? = null,
+    ): NotificationInfo {
+        val isMessage =
+            notification.category == Notification.CATEGORY_MESSAGE ||
+                notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
+        val conversation =
+            if (details == null && isMessage) {
+                val pkg = sbn.packageName
+                notification.shortcutId?.takeIf { it.isNotBlank() }?.let { "${sbn.uid}:$pkg:$it" } ?: sbn.key
+            } else {
+                null
+            }
+        return listenerNotificationInfo(
+            key = sbn.key,
+            packageName = sbn.packageName,
+            appName = appName,
+            title = notificationTitle(notification),
+            text = notificationText(notification),
+            timestamp = sbn.postTime,
+            ongoing = notificationOngoing(sbn, notification),
+            details = details,
+            actions = readNotificationActions(notification),
+            iconBitmap = iconBitmap,
+            contentIntent = notification.contentIntent,
+            conversationId = conversation,
+            popupDurationMs = popupDurationMs,
+        ).copy(listenerActionToken = Any())
     }
 
     /** Restore only currently posted, compatible live activities; never replay ordinary alerts, lighting or history. */
     private fun restoreLiveProgress() {
         IslandStateManager.removeProgressItems { it.packageName != packageName || it.packageName in currentSettings.blockedPackages }
-        if (!currentSettings.showLiveProgress || !listenerConnected) return
+        if (!currentSettings.showLiveProgress || !canProcessNotifications()) return
         runCatching {
             activeNotifications?.sortedBy { it.postTime }?.forEach { sbn ->
-                if (sbn.packageName == packageName || sbn.packageName in currentSettings.blockedPackages) return@forEach
+                if (!allowsPackage(sbn.packageName)) return@forEach
                 val notification = sbn.notification ?: return@forEach
                 if (isMediaNotification(sbn, notification) || isTimerNotification(sbn, notification) ||
-                    isOngoingCallNotification(sbn, notification) || isScreenRecordingNotification(sbn, notification)) return@forEach
+                    isOngoingCallNotification(sbn, notification) || isScreenRecordingNotification(sbn, notification)
+                ) {
+                    return@forEach
+                }
                 val details = liveDetails(sbn, notification) ?: return@forEach
-                val extras = notification.extras
-                val label = runCatching {
-                    val pm = packageManager
-                    pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
-                }.getOrDefault(sbn.packageName)
-                val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-                    ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString() ?: label
-                IslandStateManager.updateProgress(NotificationInfo(
-                    key = sbn.key, packageName = sbn.packageName, appName = label,
-                    title = title, text = details.details,
-                    iconBitmap = extractNotificationBitmap(notification, sbn.packageName),
-                    contentIntent = notification.contentIntent,
-                    actions = readNotificationActions(notification),
-                    timestamp = sbn.postTime,
-                    progress = details.percentage ?: -1,
-                    maxProgress = if (details.percentage != null) 100 else 0,
-                    isIndeterminate = details.percentage == null,
-                    isOngoing = sbn.isOngoing,
-                    isNavigation = details.kind == LiveActivityDetails.Kind.NAVIGATION,
-                    liveActivityDetails = details
-                ))
+                val label =
+                    runCatching {
+                        val pm = packageManager
+                        pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
+                    }.getOrDefault(sbn.packageName)
+                IslandStateManager.updateProgress(
+                    buildNotificationInfo(sbn, notification, label, details, extractNotificationBitmap(notification, sbn.packageName)),
+                )
             }
         }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
-        if (sbn == null) return
-        val toolsManager = com.droidisland.app.tools.SystemToolsManager.getInstance(this)
+        if (sbn == null || !allowsPackage(sbn.packageName)) return
+        val toolsManager =
+            com.droidisland.app.tools.SystemToolsManager
+                .getInstance(this)
         val lightingCfg = toolsManager.notificationLightingConfig.value
         val filterCfg = toolsManager.notificationFilterConfig.value
-        if (!currentSettings.showNotifications && !currentSettings.showLiveProgress && !currentSettings.showScreenRecording && !currentSettings.showCalls && !currentSettings.showTimer && !lightingCfg.enabled && !filterCfg.historyEnabled && !filterCfg.keywordFilterEnabled) return
-
-        val packageName = sbn.packageName
-        if (packageName == this.packageName) return // Ignore self
-        if (currentSettings.blockedPackages.contains(packageName)) {
-            IslandStateManager.removeProgressItem(sbn.key)
+        if (!currentSettings.showNotifications && !currentSettings.showLiveProgress && !currentSettings.showScreenRecording &&
+            !currentSettings.showCalls &&
+            !currentSettings.showTimer && !currentSettings.showMedia &&
+            !lightingCfg.enabled &&
+            !filterCfg.historyEnabled &&
+            !filterCfg.keywordFilterEnabled
+        ) {
             return
         }
+
+        val packageName = sbn.packageName
 
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
@@ -1400,14 +1624,13 @@ class NotificationReceiverService : NotificationListenerService() {
         if (isScreenRecordingSavedNotification(sbn, notification)) {
             val pkg = sbn.packageName.lowercase()
             val channelId = notification.channelId?.lowercase() ?: ""
-            if (pkg.contains("screenrecord") || pkg == "com.android.systemui" || pkg == "com.google.android.systemui" || channelId.contains("screen_record") || systemRecordingKey == sbn.key) {
-                systemRecordingKey = null
-                recordingTimerJob?.cancel()
-                recordingTimerJob = null
-                activeStopAction = null
-                activePauseAction = null
-                activeResumeAction = null
-                IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
+            if (pkg.contains("screenrecord") || pkg == "com.android.systemui" || pkg == "com.google.android.systemui" ||
+                channelId.contains("screen_record") ||
+                systemRecordingKey == sbn.key
+            ) {
+                if (systemRecordingPackage == sbn.packageName || systemRecordingKey == sbn.key) {
+                    clearObservedRecording()
+                }
                 return
             }
         }
@@ -1422,7 +1645,7 @@ class NotificationReceiverService : NotificationListenerService() {
 
         // 1B. Detect active ongoing phone call notifications
         if (isOngoingCallNotification(sbn, notification)) {
-            if (callSettingsLoaded && currentSettings.showCalls) {
+            if (settingsReady && currentSettings.showCalls) {
                 handleOngoingCallNotification(sbn)
             }
             return
@@ -1438,42 +1661,38 @@ class NotificationReceiverService : NotificationListenerService() {
             }
             return
         } else if (systemTimerKey == sbn.key) {
-            systemTimerKey = null
-            timerTickJob?.cancel()
-            timerTickJob = null
-            activeTimerPauseAction = null
-            activeTimerResumeAction = null
-            activeTimerEndAction = null
-            IslandStateManager.updateTimerState(ActiveTimerState(isActive = false))
+            restoreObservedTimer(excludingKey = sbn.key)
         }
 
         // 2. Skip media notifications (Media controls are handled exclusively via MediaSessionManager with slider & controls)
         if (isMediaNotification(sbn, notification)) {
-            val token: android.media.session.MediaSession.Token? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, android.media.session.MediaSession.Token::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                extras.getParcelable(Notification.EXTRA_MEDIA_SESSION) as? android.media.session.MediaSession.Token
-            } ?: run {
-                @Suppress("DEPRECATION")
-                extras.getParcelable("android.mediaSession") as? android.media.session.MediaSession.Token
-            }
+            val token: android.media.session.MediaSession.Token? =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, android.media.session.MediaSession.Token::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    extras.getParcelable(Notification.EXTRA_MEDIA_SESSION) as? android.media.session.MediaSession.Token
+                } ?: run {
+                    @Suppress("DEPRECATION")
+                    extras.getParcelable("android.mediaSession") as? android.media.session.MediaSession.Token
+                }
 
-            val directController = token?.let {
-                runCatching { MediaController(this, it) }.getOrNull()
-            }
+            val directController =
+                token?.let {
+                    runCatching { MediaController(this, it) }.getOrNull()
+                }
             refreshMedia(directController)
             return
         }
 
         // 3. Only display measurements / shipment or route details explicitly provided by source notifications.
         val classified = liveDetails(sbn, notification)
-        val details = classified?.takeUnless {
-            !currentSettings.showLiveProgress && it.kind == LiveActivityDetails.Kind.DELIVERY
-        }
+        val details =
+            classified?.takeUnless {
+                !currentSettings.showLiveProgress && it.kind == LiveActivityDetails.Kind.DELIVERY
+            }
         val hasProgress = details != null
-        val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 || sbn.isOngoing
-        val isNavigation = details?.kind == LiveActivityDetails.Kind.NAVIGATION
+        val isOngoing = notificationOngoing(sbn, notification)
         // A notification may be updated from a live download into a completed ordinary notification.
         if (!hasProgress || !currentSettings.showLiveProgress) IslandStateManager.removeProgressItem(sbn.key)
 
@@ -1481,40 +1700,49 @@ class NotificationReceiverService : NotificationListenerService() {
         if (hasProgress) {
             if (!currentSettings.showLiveProgress) return
         } else {
-            if (!currentSettings.showNotifications && !lightingCfg.enabled && !filterCfg.historyEnabled && !filterCfg.keywordFilterEnabled) return
+            if (!currentSettings.showNotifications && !lightingCfg.enabled && !filterCfg.historyEnabled &&
+                !filterCfg.keywordFilterEnabled
+            ) {
+                return
+            }
         }
 
         // Skip ongoing notifications UNLESS they report live progress (e.g. downloads, navigation)
         if (isOngoing && !hasProgress) return
 
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-            ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-            ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+        val title = notificationTitle(notification)
+        val text = notificationText(notification)
 
         if (title.isNullOrBlank() && text.isNullOrBlank() && !hasProgress) return
 
-        val appName = try {
-            val pm = packageManager
-            val appInfo = pm.getApplicationInfo(packageName, 0)
-            pm.getApplicationLabel(appInfo).toString()
-        } catch (e: Exception) {
-            packageName
-        }
+        val appName =
+            try {
+                val pm = packageManager
+                val appInfo = pm.getApplicationInfo(packageName, 0)
+                pm.getApplicationLabel(appInfo).toString()
+            } catch (e: Exception) {
+                packageName
+            }
 
         if (!hasProgress) {
             val isSpam = filterCfg.keywordFilterEnabled && toolsManager.matchesSpamKeyword(title, text, appName)
             if (isSpam) {
-                runCatching { cancelNotification(sbn.key) }
-                if (filterCfg.historyEnabled) {
+                val historyId = if (filterCfg.historyEnabled) {
                     toolsManager.recordNotificationHistory(
                         packageName = packageName,
                         appName = appName,
                         title = title.orEmpty(),
                         text = text.orEmpty(),
-                        autoDismissed = true
+                        autoDismissed = false,
                     )
+                } else {
+                    null
+                }
+                if (historyId != null) {
+                    pendingSpamDismissals.remember(sbn.key, historyId, sbn.postTime, SystemClock.elapsedRealtime())
+                }
+                if (runCatching { cancelNotification(sbn.key) }.isFailure) {
+                    pendingSpamDismissals.discard(sbn.key)
                 }
                 return
             } else if (filterCfg.historyEnabled) {
@@ -1523,7 +1751,7 @@ class NotificationReceiverService : NotificationListenerService() {
                     appName = appName,
                     title = title.orEmpty(),
                     text = text.orEmpty(),
-                    autoDismissed = false
+                    autoDismissed = false,
                 )
             }
         }
@@ -1536,47 +1764,46 @@ class NotificationReceiverService : NotificationListenerService() {
                 packageName = packageName,
                 extractedColorArgb = extractedColor,
                 isPreview = false,
-                notificationAllowsVibration = runCatching {
-                    val ranking = NotificationListenerService.Ranking()
-                    val flags = notification.flags
-                    (flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONLY_ALERT_ONCE)) == 0 &&
-                        currentRanking.getRanking(sbn.key, ranking) &&
-                        ranking.matchesInterruptionFilter() &&
-                        ranking.importance >= android.app.NotificationManager.IMPORTANCE_DEFAULT &&
-                        ranking.channel?.shouldVibrate() == true
-                }.getOrDefault(false)
+                notificationAllowsVibration =
+                    runCatching {
+                        val ranking = NotificationListenerService.Ranking()
+                        val flags = notification.flags
+                        (flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONLY_ALERT_ONCE)) == 0 &&
+                            currentRanking.getRanking(sbn.key, ranking) &&
+                            ranking.matchesInterruptionFilter() &&
+                            ranking.importance >= android.app.NotificationManager.IMPORTANCE_DEFAULT &&
+                            ranking.channel?.shouldVibrate() == true
+                    }.getOrDefault(false),
             )
         }
 
         if (!hasProgress && !currentSettings.showNotifications) return
 
-        val isMessage = notification.category == Notification.CATEGORY_MESSAGE ||
-            notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
+        val isMessage =
+            notification.category == Notification.CATEGORY_MESSAGE ||
+                notification.extras?.containsKey(Notification.EXTRA_MESSAGES) == true
         if (!hasProgress && (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 &&
-            (isMessage || IslandStateManager.conversations.value.any { it.packageName == packageName })) return
+            (isMessage || IslandStateManager.conversations.value.any { it.packageName == packageName })
+        ) {
+            return
+        }
 
-        val notifInfo = NotificationInfo(
-            key = sbn.key,
-            packageName = packageName,
-            appName = appName,
-            title = title ?: appName,
-            text = details?.details ?: text.orEmpty(),
-            iconBitmap = iconBitmap,
-            contentIntent = notification.contentIntent,
-            actions = readNotificationActions(notification),
-            timestamp = sbn.postTime,
-            progress = details?.percentage ?: -1,
-            maxProgress = if (details?.percentage != null) 100 else 0,
-            isIndeterminate = hasProgress && details?.percentage == null,
-            isOngoing = isOngoing,
-            isNavigation = isNavigation,
-            conversationId = if (!hasProgress && isMessage) {
-                notification.shortcutId?.takeIf { it.isNotBlank() }?.let { "${sbn.uid}:$packageName:$it" } ?: sbn.key
-            } else null,
-            liveActivityDetails = details,
-            popupDurationMs = if (hasProgress) null else com.droidisland.app.tools.resolveNotificationPopupDurationMs(
-                lightingCfg, packageName, com.droidisland.app.island.quicktools.IslandToolModes.state.value.discreet
-            )
+        val notifInfo = buildNotificationInfo(
+            sbn,
+            notification,
+            appName,
+            details,
+            iconBitmap,
+            popupDurationMs =
+                if (hasProgress) {
+                    null
+                } else {
+                    com.droidisland.app.tools.resolveNotificationPopupDurationMs(
+                        lightingCfg,
+                        packageName,
+                        com.droidisland.app.island.quicktools.IslandToolModes.state.value.discreet,
+                    )
+                },
         )
 
         if (hasProgress) {
@@ -1586,29 +1813,44 @@ class NotificationReceiverService : NotificationListenerService() {
         }
     }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        super.onNotificationRemoved(sbn, rankingMap, reason)
+        if (sbn == null) return
+        val historyId = pendingSpamDismissals.observeRemoval(
+            sbn.key, sbn.postTime, SystemClock.elapsedRealtime(), reason == REASON_LISTENER_CANCEL,
+        ) ?: return
+        if (!allowsPackage(sbn.packageName)) return
+        com.droidisland.app.tools.SystemToolsManager.getInstance(this)
+            .markNotificationAutoDismissed(historyId, sbn.packageName)
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         super.onNotificationRemoved(sbn)
         if (sbn == null) return
-        if (systemRecordingKey == sbn.key || (sbn.notification != null && isScreenRecordingNotification(sbn, sbn.notification))) {
-            systemRecordingKey = null
-            recordingTimerJob?.cancel()
-            recordingTimerJob = null
-            activeStopAction = null
-            activePauseAction = null
-            activeResumeAction = null
-            IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
+        if (sbn.packageName == packageName) {
+            val progressKey = com.droidisland.app.util.taskProgressKeyFromNative(
+                sbn.tag, sbn.id, sbn.notification?.channelId, true,
+                com.droidisland.app.tasks.TASK_LIVE_PROGRESS_CHANNEL,
+            )
+            if (progressKey != null) {
+                val publication = runCatching {
+                    sbn.notification?.extras?.getString(com.droidisland.app.util.TASK_PROGRESS_PUBLICATION_EXTRA)
+                }.getOrNull()
+                IslandStateManager.removeTaskProgressPublication(progressKey, publication)
+            } else {
+                IslandStateManager.removeNotification(sbn.key)
+            }
+            return
+        }
+        if (!allowsPackage(sbn.packageName)) return
+        if (systemRecordingKey == sbn.key) {
+            clearObservedRecording()
         }
         if (systemCallKey == sbn.key) {
             restoreOngoingCall(excludingKey = sbn.key)
         }
-        if (systemTimerKey == sbn.key || (sbn.notification != null && isTimerNotification(sbn, sbn.notification))) {
-            systemTimerKey = null
-            timerTickJob?.cancel()
-            timerTickJob = null
-            activeTimerPauseAction = null
-            activeTimerResumeAction = null
-            activeTimerEndAction = null
-            IslandStateManager.updateTimerState(ActiveTimerState(isActive = false))
+        if (systemTimerKey == sbn.key) {
+            restoreObservedTimer(excludingKey = sbn.key)
         }
         val notifObj = sbn.notification
         if (notifObj != null && (isMediaNotification(sbn, notifObj) || sbn.packageName == activeMediaController?.packageName)) {
@@ -1617,11 +1859,18 @@ class NotificationReceiverService : NotificationListenerService() {
         IslandStateManager.removeNotification(sbn.key)
     }
 
-    fun cancelMatchingNotifications(targetQuery: String, removeAll: Boolean) {
+    private fun cancelMatchingNotifications(
+        targetQuery: String,
+        removeAll: Boolean,
+    ) {
+        if (!canProcessNotifications()) return
         try {
+            val scope = notificationRemovalScope(targetQuery, removeAll)
+            if (scope == NotificationRemovalScope.INVALID_TARGET) return
             val query = targetQuery.trim().lowercase()
             val list = activeNotifications ?: emptyArray()
             for (sbn in list) {
+                if (!allowsPackage(sbn.packageName)) continue
                 val extras = sbn.notification?.extras
                 val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.lowercase() ?: ""
                 val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.lowercase() ?: ""
@@ -1629,7 +1878,8 @@ class NotificationReceiverService : NotificationListenerService() {
                 val tag = sbn.tag?.lowercase() ?: ""
                 val key = sbn.key?.lowercase() ?: ""
 
-                val matches = removeAll || query.isBlank() ||
+                val matches =
+                    scope == NotificationRemovalScope.ALL ||
                         title.contains(query) ||
                         text.contains(query) ||
                         pkg.contains(query) ||
@@ -1645,7 +1895,10 @@ class NotificationReceiverService : NotificationListenerService() {
         }
     }
 
-    private fun extractNotificationBitmap(notification: Notification, packageName: String): Bitmap? {
+    private fun extractNotificationBitmap(
+        notification: Notification,
+        packageName: String,
+    ): Bitmap? {
         val largeIcon: Icon? = notification.getLargeIcon()
         if (largeIcon != null) {
             val drawable = largeIcon.loadDrawable(this)
@@ -1676,7 +1929,7 @@ class NotificationReceiverService : NotificationListenerService() {
     private fun drawableToBitmap(drawable: Drawable): Bitmap {
         if (drawable is BitmapDrawable && drawable.bitmap != null && !drawable.bitmap.isRecycled) {
             val src = drawable.bitmap
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && src.config == Bitmap.Config.HARDWARE) {
+            if (src.config == Bitmap.Config.HARDWARE) {
                 src.copy(Bitmap.Config.ARGB_8888, false)?.let { return it }
             } else {
                 return src
@@ -1728,7 +1981,25 @@ class NotificationReceiverService : NotificationListenerService() {
         }
     }
 
-    private fun isMediaNotification(sbn: StatusBarNotification, notification: Notification): Boolean {
+    private fun activeMediaNotification(sourcePackage: String): StatusBarNotification? {
+        if (!currentSettings.showMedia || !allowsPackage(sourcePackage)) return null
+        return runCatching {
+            activeNotifications?.firstOrNull { candidate ->
+                candidate.packageName == sourcePackage && candidate.notification?.let { notification ->
+                    val extras = notification.extras
+                    notification.category == Notification.CATEGORY_TRANSPORT ||
+                        extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true ||
+                        extras?.containsKey("android.mediaSession") == true ||
+                        extras?.getString(Notification.EXTRA_TEMPLATE)?.contains("MediaStyle") == true
+                } == true
+            }
+        }.getOrNull()
+    }
+
+    private fun isMediaNotification(
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): Boolean {
         // 1. Category is TRANSPORT
         if (notification.category == Notification.CATEGORY_TRANSPORT) return true
 
@@ -1749,7 +2020,8 @@ class NotificationReceiverService : NotificationListenerService() {
             val componentName = ComponentName(this, NotificationReceiverService::class.java)
             val activeSessions = mediaSessionManager?.getActiveSessions(componentName)
             if (activeSessions?.any { it.packageName == sbn.packageName } == true) return true
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         // 4. Playback actions present (e.g. Previous, Next, Play, Pause)
         notification.actions?.forEach { action ->

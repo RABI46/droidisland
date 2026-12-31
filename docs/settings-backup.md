@@ -5,8 +5,14 @@ then choose a location in Android's document picker. Select **Open a backup**
 to read a file. The next screen previews the bubble dimensions/style and bar
 edge/layout. Nothing is changed until you select **Restore**.
 
-The UTF-8 v1 file contains 28 explicitly allowlisted appearance and layout
-options. It excludes activation and privacy switches, Android permissions,
+The current export is a UTF-8 JSON object, `format: "droidisland-settings"`,
+`version: 2`. It includes explicitly allowlisted appearance and layout options
+and the six animation-curve values. The previous UTF-8 key/value v1 format is
+still accepted on import; v1 does not restore animation curves. The historical
+outline-color field is validated for older-reader compatibility but is not a
+live appearance setting; outline visibility and thickness still restore.
+
+Backups exclude activation and privacy switches, Android permissions,
 notification contents and history, app/package selections, weather location,
 and automations. On a different device, check the bubble and bar positioning
 after restoring because display sizes and camera cutouts can differ.

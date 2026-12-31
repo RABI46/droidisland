@@ -35,4 +35,5 @@
     <string name="simulate_panel">Ouvre un panneau des réglages Android.</string>
     <string name="simulate_app_missing">Cette application est indisponible sur le téléphone.</string>
     <string name="reply_unavailable">Cette réponse ne peut plus être envoyée.</string>
+    <string name="task_execution_limit">Tâche arrêtée : limite d’exécution atteinte.</string>
 </resources>

@@ -2,8 +2,10 @@ package com.droidisland.app.island.quicktools
 
 import java.util.Locale
 
-internal fun isParkingPoint(latitude: Double, longitude: Double): Boolean =
-    latitude in -90.0..90.0 && longitude in -180.0..180.0
+internal fun isParkingPoint(
+    latitude: Double,
+    longitude: Double,
+): Boolean = latitude in -90.0..90.0 && longitude in -180.0..180.0
 
 private val imageMime = Regex("image/[a-z0-9][a-z0-9.+_-]*")
 

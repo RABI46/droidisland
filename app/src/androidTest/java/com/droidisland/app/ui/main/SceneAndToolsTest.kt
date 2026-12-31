@@ -58,17 +58,33 @@ class SceneAndToolsTest {
     }
 
     @Test fun choosingAnOlderConversationRepliesToItsOwnNotification() {
-        val reply = NotificationAction("Send answer", null, remoteInputKey = "input", remoteInputChoices = listOf("Agreed"))
+        val pending = android.app.PendingIntent.getBroadcast(
+            context, 9301,
+            android.content.Intent("com.droidisland.app.TEST_REPLY").setPackage(context.packageName),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_CANCEL_CURRENT,
+        )
+        val reply = NotificationAction("Send answer", pending, remoteInputKey = "input", remoteInputChoices = listOf("Agreed"))
         val actions = listOf(NotificationAction("Read", null), NotificationAction("Later", null), reply)
-        fun message(id: String) = NotificationInfo(id, "chat", "Chat", id, "Example", actions = actions, conversationId = id)
+
+        fun message(id: String) = NotificationInfo(id, "chat", "Chat", id, "Example", actions = actions, conversationId = id, listenerActionToken = Any())
         val state = IslandStateManager
-        val previous = state.onSendReply
+        val owner = Any()
         var sent: Pair<String, String>? = null
         try {
             ui.runOnIdle {
                 state.updateNotification(message("A"))
                 state.updateNotification(message("B"))
-                state.onSendReply = { key, text -> sent = key to text; true }
+                state.bindNotificationCardActions(owner, button = { request ->
+                    val card = state.currentNotificationButton(request)
+                    val text = request.replyText
+                    if (card == null || text == null) {
+                        false
+                    } else {
+                        sent = request.key to text
+                        state.removeNotification(request.key)
+                        true
+                    }
+                }, content = { false })
             }
             ui.setContent {
                 MaterialTheme {
@@ -86,7 +102,8 @@ class SceneAndToolsTest {
             }
         } finally {
             ui.runOnIdle {
-                state.onSendReply = previous
+                state.releaseNotificationCardActions(owner)
+                pending.cancel()
                 state.updateNotification(null)
                 state.setKeyboardFocused(false)
             }
@@ -103,10 +120,18 @@ class SceneAndToolsTest {
         }
         ui.onNodeWithText(expected).assertExists()
         ui.waitUntil(5000L) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-        if (!android.provider.Settings.System.canWrite(context)) {
+        if (!android.provider.Settings.System
+                .canWrite(context)
+        ) {
             ui.onNodeWithText(context.getString(R.string.simulate_write_settings)).assertExists()
         }
-        ui.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo(19f, 0f..100f)))[0]
+        ui
+            .onAllNodes(
+                hasProgressBarRangeInfo(
+                    androidx.compose.ui.semantics
+                        .ProgressBarRangeInfo(19f, 0f..100f),
+                ),
+            )[0]
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(25f) }
         ui.onNodeWithText(context.getString(R.string.simulate_no_match)).assertExists()
         ui.onNodeWithText(label).assertDoesNotExist()

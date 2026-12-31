@@ -14,23 +14,33 @@ import com.droidisland.app.model.IslandSettings
 
 @Composable
 internal fun islandSurfacePalette(settings: IslandSettings): IslandSurfacePalette =
-    IslandSurfacePalette.resolve(settings.designLanguage.name, settings.glassOpacity, MaterialTheme.colorScheme.primary.toArgb())
+    IslandSurfacePalette.resolve(settings.designLanguage, settings.glassOpacity, MaterialTheme.colorScheme.primary.toArgb())
 
 /** Same selected surface for legacy pills, compact multi-activities and expanded cards. */
 @Composable
 internal fun Modifier.islandSurface(
     settings: IslandSettings,
     shape: Shape,
-    includeOutline: Boolean = true
+    includeOutline: Boolean = true,
 ): Modifier {
     val palette = islandSurfacePalette(settings)
-    val fill = if (palette.gradient) {
-        background(Brush.verticalGradient(listOf(Color(palette.top), Color(palette.bottom))), shape)
-    } else background(Color(palette.top), shape)
+    val fill =
+        if (palette.gradient) {
+            background(Brush.verticalGradient(listOf(Color(palette.top), Color(palette.bottom))), shape)
+        } else {
+            background(Color(palette.top), shape)
+        }
     return when {
-        settings.isGlass -> fill.border(1.dp, Color(palette.edge), shape)
-        includeOutline && settings.showOutline && !settings.isMaterial3 ->
+        settings.isGlass -> {
+            fill.border(1.dp, Color(palette.edge), shape)
+        }
+
+        includeOutline && settings.showOutline && !settings.isMaterial3 -> {
             fill.border(settings.outlineThicknessDp.dp, Color.White.copy(alpha = 0.18f), shape)
-        else -> fill
+        }
+
+        else -> {
+            fill
+        }
     }
 }

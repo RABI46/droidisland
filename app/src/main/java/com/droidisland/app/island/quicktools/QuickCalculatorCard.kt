@@ -31,12 +31,13 @@ internal fun QuickCalculatorCard() {
     var percentage by rememberSaveable { mutableStateOf("") }
     var people by rememberSaveable { mutableStateOf("") }
     val language = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    val number = remember(language) {
-        NumberFormat.getNumberInstance(language).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
+    val number =
+        remember(language) {
+            NumberFormat.getNumberInstance(language).apply {
+                minimumFractionDigits = 2
+                maximumFractionDigits = 2
+            }
         }
-    }
     val discount = if (split) null else discountResult(amount, percentage)
     val shares = if (split) splitResult(amount, people) else null
     val hasInput = amount.isNotBlank() && if (split) people.isNotBlank() else percentage.isNotBlank()
@@ -66,20 +67,31 @@ internal fun QuickCalculatorCard() {
         )
         when {
             discount != null -> {
-                Text(stringResource(R.string.quick_calc_total_after, number.format(discount.total)), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.quick_calc_total_after, number.format(discount.total)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Text(stringResource(R.string.quick_calc_saved, number.format(discount.savings)))
             }
+
             shares != null && shares.higherCount == 0 -> {
-                Text(stringResource(R.string.quick_calc_equal_share, number.format(shares.lowerShare)), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.quick_calc_equal_share, number.format(shares.lowerShare)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
+
             shares != null -> {
                 Text(stringResource(R.string.quick_calc_rounded_group, shares.higherCount, number.format(shares.higherShare)))
                 Text(stringResource(R.string.quick_calc_rounded_group, shares.lowerCount, number.format(shares.lowerShare)))
             }
-            hasInput -> Text(
-                text = stringResource(R.string.quick_calc_invalid),
-                color = MaterialTheme.colorScheme.error,
-            )
+
+            hasInput -> {
+                Text(
+                    text = stringResource(R.string.quick_calc_invalid),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }

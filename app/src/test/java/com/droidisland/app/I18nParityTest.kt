@@ -15,8 +15,10 @@ import javax.xml.parsers.DocumentBuilderFactory
  * placeholder drifts between locales.
  */
 class I18nParityTest {
-
-    private data class Entry(val values: List<String>, val quantities: Set<String>?)
+    private data class Entry(
+        val values: List<String>,
+        val quantities: Set<String>?,
+    )
 
     private val defaultLocale = "values"
 
@@ -27,15 +29,18 @@ class I18nParityTest {
     }
 
     private fun localeDirs(): List<File> =
-        resDir().listFiles { file -> file.isDirectory && file.name.startsWith("values") }
+        resDir()
+            .listFiles { file -> file.isDirectory && file.name.startsWith("values") }
             ?.filter { File(it, "strings.xml").isFile }
             ?.sortedBy { it.name }
             ?: emptyList()
 
     private fun read(file: File): Map<String, Entry> {
-        val document = DocumentBuilderFactory.newInstance()
-            .newDocumentBuilder()
-            .parse(file)
+        val document =
+            DocumentBuilderFactory
+                .newInstance()
+                .newDocumentBuilder()
+                .parse(file)
         val root = document.documentElement
         val entries = linkedMapOf<String, Entry>()
 
@@ -63,9 +68,10 @@ class I18nParityTest {
 
     private fun placeholders(entry: Entry): Set<String> {
         val pattern = Regex("""%(\d+)\$[a-zA-Z]""")
-        return entry.values.flatMap { value ->
-            pattern.findAll(value).map { it.groupValues[0] }.toList()
-        }.toSet()
+        return entry.values
+            .flatMap { value ->
+                pattern.findAll(value).map { it.groupValues[0] }.toList()
+            }.toSet()
     }
 
     @Test
@@ -130,11 +136,12 @@ class I18nParityTest {
             val tag = (locales.item(index) as Element).getAttribute("android:name")
             if (tag.isBlank() || tag == "en") continue
             val parts = tag.split("-")
-            val qualifier = if (parts.size == 2 && parts[1].length == 2) {
-                "values-${parts[0]}-r${parts[1].uppercase()}"
-            } else {
-                "values-$tag"
-            }
+            val qualifier =
+                if (parts.size == 2 && parts[1].length == 2) {
+                    "values-${parts[0]}-r${parts[1].uppercase()}"
+                } else {
+                    "values-$tag"
+                }
             assertTrue(
                 "locales_config declares $tag but $qualifier is missing",
                 available.contains(qualifier),

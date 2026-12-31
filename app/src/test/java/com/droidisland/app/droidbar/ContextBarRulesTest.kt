@@ -17,20 +17,22 @@ class ContextBarRulesTest {
     }
 
     @Test fun explicitHiddenAndNormalOverrideSuggestions() {
-        val rules = ContextBarRules(
-            enabled = true,
-            overrides = mapOf("com.waze" to BarGroup.HIDDEN, "com.spotify.music" to null),
-        )
+        val rules =
+            ContextBarRules(
+                enabled = true,
+                overrides = mapOf("com.waze" to BarGroup.HIDDEN, "com.spotify.music" to null),
+            )
         assertEquals(BarGroup.HIDDEN, rules.groupFor("com.waze"))
         assertNull(rules.groupFor("com.spotify.music"))
     }
 
     @Test fun customAppRuleDoesNotNeedSuggestions() {
-        val rules = ContextBarRules(
-            enabled = true,
-            useSuggestions = false,
-            overrides = mapOf("example.reader" to BarGroup.CUSTOM),
-        )
+        val rules =
+            ContextBarRules(
+                enabled = true,
+                useSuggestions = false,
+                overrides = mapOf("example.reader" to BarGroup.CUSTOM),
+            )
         assertNull(rules.groupFor("com.waze"))
         assertEquals(BarGroup.CUSTOM, rules.groupFor("example.reader"))
     }
@@ -47,6 +49,7 @@ class ContextBarRulesTest {
         val rules = ContextBarRules(groupTools = mapOf(BarGroup.CUSTOM to emptyList()))
         assertEquals(rules.favorites, rules.tilesFor(BarGroup.CUSTOM))
     }
+
     @Test fun previewUsesTheActualAppRuleAndOrder() {
         val rules = ContextBarRules(enabled = true, overrides = mapOf("example.private" to BarGroup.HIDDEN))
         assertEquals(ContextBarPreviewState.Hidden, rules.previewFor("example.private"))

@@ -41,8 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
+import com.droidisland.app.ui.components.GroupPosition
+import com.droidisland.app.ui.components.SectionHeader
+import com.droidisland.app.ui.components.SettingsCardItem
 import com.droidisland.app.util.AppLinks
-import com.droidisland.app.util.UpdateManager
+import com.droidisland.app.updates.UpdateManager
 
 /**
  * About block: repository, installed version and a donation entry point.
@@ -58,16 +61,17 @@ fun SupportSection(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         SettingsCardItem(position = GroupPosition.TOP) {
             ListItem(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickableRow {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.REPOSITORY)))
-                    }
-                },
+                modifier =
+                    Modifier.clickableRow {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.REPOSITORY)))
+                        }
+                    },
                 leadingContent = {
                     Icon(Icons.Outlined.Code, contentDescription = null, tint = muted)
                 },
@@ -78,7 +82,7 @@ fun SupportSection(modifier: Modifier = Modifier) {
                     Text(
                         text = "github.com/RABI46/droidisland",
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 trailingContent = {
@@ -86,9 +90,9 @@ fun SupportSection(modifier: Modifier = Modifier) {
                         Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = stringResource(R.string.about_open_repository),
                         tint = muted.copy(alpha = 0.7f),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
-                }
+                },
             )
         }
 
@@ -102,8 +106,8 @@ fun SupportSection(modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.about_version_title), fontWeight = FontWeight.SemiBold)
                 },
                 supportingContent = {
-                    Text(stringResource(R.string.about_version_subtitle, version))
-                }
+                    Text(stringResource(R.string.about_version_subtitle, version ?: "—"))
+                },
             )
         }
 
@@ -116,12 +120,12 @@ fun SupportSection(modifier: Modifier = Modifier) {
                         Text(
                             stringResource(R.string.about_support_title),
                             fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleSmall
+                            style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
                             stringResource(R.string.about_support_body),
                             style = MaterialTheme.typography.bodySmall,
-                            color = muted
+                            color = muted,
                         )
                     }
                 }
@@ -131,7 +135,7 @@ fun SupportSection(modifier: Modifier = Modifier) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE)))
                         }
-                    }
+                    },
                 )
             }
         }
@@ -144,22 +148,23 @@ private fun DonateButton(onClick: () -> Unit) {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
-        label = "donatePressScale"
+        label = "donatePressScale",
     )
 
     Button(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .scale(scale)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .scale(scale),
     ) {
         Icon(
             Icons.Outlined.FavoriteBorder,
             contentDescription = null,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.about_support_button), fontWeight = FontWeight.SemiBold)
@@ -170,6 +175,6 @@ private fun Modifier.clickableRow(onClick: () -> Unit): Modifier =
     this.then(
         Modifier.clickable(
             role = Role.Button,
-            onClick = onClick
-        )
+            onClick = onClick,
+        ),
     )

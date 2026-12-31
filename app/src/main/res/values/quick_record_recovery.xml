@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_record_read_error">Saved data could not be read. Changes are blocked until it can be read. Retry.</string>
+</resources>

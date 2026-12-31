@@ -1,5 +1,6 @@
 package com.droidisland.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,30 +9,26 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.droidisland.app.data.SettingsRepository
+import com.droidisland.app.permissions.PermissionHelper
 import com.droidisland.app.service.IslandOverlayService
 import com.droidisland.app.theme.DroidislandTheme
 import com.droidisland.app.ui.main.MainScreen
 import com.droidisland.app.ui.main.MainScreenViewModel
-import com.droidisland.app.ui.main.PermissionHelper
-import android.content.Intent
-class MainActivity : ComponentActivity() {
 
+class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<MainScreenViewModel>(
         factoryProducer = {
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return MainScreenViewModel(SettingsRepository(applicationContext)) as T
-                }
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    MainScreenViewModel(SettingsRepository(applicationContext)) as T
             }
-        }
+        },
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,14 +44,13 @@ class MainActivity : ComponentActivity() {
             DroidislandTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = MaterialTheme.colorScheme.background,
                 ) {
                     MainScreen(viewModel = viewModel)
                 }
             }
         }
     }
-
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

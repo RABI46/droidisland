@@ -10,6 +10,7 @@
     <string name="local_library_saved">Saved to the local library.</string>
     <string name="local_library_exported">File exported.</string>
     <string name="local_library_file_error">The file could not be saved or opened. Check the format, permissions, and available space (16 MB per file, 100 MB total).</string>
+    <string name="local_library_load_failed">The library could not be fully read. Changes are disabled to protect existing files. Retry.</string>
     <string name="local_library_deleted">File permanently deleted.</string>
     <string name="local_library_trashed">Moved to trash.</string>
     <string name="local_library_restored">File restored.</string>

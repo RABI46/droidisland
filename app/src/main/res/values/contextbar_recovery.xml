@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contextbar_recovery_save">The previous save was not confirmed. Retry only if you still want those changes. Unrecognized data will not be overwritten.</string>
+</resources>

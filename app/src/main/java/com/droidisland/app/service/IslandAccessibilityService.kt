@@ -1,7 +1,6 @@
 package com.droidisland.app.service
 
 import android.accessibilityservice.AccessibilityService
-import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioManager
 import android.view.KeyEvent
@@ -12,70 +11,96 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class IslandAccessibilityService : AccessibilityService() {
-
     companion object {
         private val _isConnected = MutableStateFlow(false)
         val isConnected = _isConnected.asStateFlow()
 
-        var instance: IslandAccessibilityService? = null
-            private set
+        @Volatile
+        private var instance: IslandAccessibilityService? = null
 
-        private val _foregroundPackage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-        internal val foregroundPackage = _foregroundPackage.asStateFlow()
+        /** Only the overlay host needs the connected service context for its window type. */
+        internal fun overlayContext(): Context? = instance
 
-        fun openNotificationShade(): Boolean {
-            return instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) ?: false
+        private val foregroundPackageState = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        internal val foregroundPackage = foregroundPackageState.asStateFlow()
+
+        /** The lock producer revokes foreground observations without waiting for another window event. */
+        internal fun publishDeviceVisibility(context: Context, visibility: DeviceVisibility) {
+            val wasLocked = IslandStateManager.isDeviceLocked.value
+            IslandStateManager.setDeviceLocked(visibility.lockedForPrivacy)
+            if (visibility.lockedForPrivacy && (!wasLocked || foregroundPackageState.value != null)) {
+                foregroundPackageState.value = null
+                SystemToolsManager.getInstance(context.applicationContext).onForegroundAppChanged(null)
+            }
         }
 
-        fun openQuickSettings(): Boolean {
-            return instance?.performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) ?: false
-        }
+        fun openNotificationShade(): Boolean =
+            accessibilityActions.request(AccessibilityCommand.NOTIFICATION_SHADE) == AccessibilityDispatchResult.REQUESTED
 
-        fun toggleSplitScreen(): Boolean {
-            return instance?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) ?: false
-        }
+        fun openQuickSettings(): Boolean =
+            accessibilityActions.request(AccessibilityCommand.QUICK_SETTINGS) == AccessibilityDispatchResult.REQUESTED
+
+        fun toggleSplitScreen(): Boolean =
+            accessibilityActions.request(AccessibilityCommand.SPLIT_SCREEN) == AccessibilityDispatchResult.REQUESTED
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         _isConnected.value = true
-        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        if (km != null) {
-            IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
+        accessibilityActions.bind(this) { command ->
+            if (instance !== this || !_isConnected.value) false else performGlobalAction(
+                when (command) {
+                    AccessibilityCommand.SCREENSHOT -> GLOBAL_ACTION_TAKE_SCREENSHOT
+                    AccessibilityCommand.HOME -> GLOBAL_ACTION_HOME
+                    AccessibilityCommand.LOCK_SCREEN -> GLOBAL_ACTION_LOCK_SCREEN
+                    AccessibilityCommand.POWER_DIALOG -> GLOBAL_ACTION_POWER_DIALOG
+                    AccessibilityCommand.NOTIFICATION_SHADE -> GLOBAL_ACTION_NOTIFICATIONS
+                    AccessibilityCommand.QUICK_SETTINGS -> GLOBAL_ACTION_QUICK_SETTINGS
+                    AccessibilityCommand.SPLIT_SCREEN -> GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN
+                },
+            )
         }
+        publishForegroundObservation(null)
+        publishDeviceVisibility(this, observeDeviceVisibility(this))
         IslandOverlayService.onAccessibilityServiceChanged(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            if (km != null) {
-                IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
-            }
-            val pkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
-                ?: event.packageName?.toString()
-                ?: return
-            _foregroundPackage.value = pkg.takeUnless { km?.isKeyguardLocked == true }
-            if (pkg == IslandStateManager.dismissedMediaPackage) {
+        if (instance === this && event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val visibility = observeDeviceVisibility(this)
+            publishDeviceVisibility(this, visibility)
+            val pkg =
+                runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                    ?: event.packageName?.toString()
+            publishForegroundObservation(pkg?.takeIf { visibility.unlocked })
+            if (pkg != null && pkg == IslandStateManager.dismissedMediaPackage) {
                 IslandStateManager.unDismissMedia(pkg)
             }
-            NotificationReceiverService.instance?.refreshMedia()
-            SystemToolsManager.getInstance(applicationContext).onForegroundAppChanged(pkg)
+            notificationListenerRequests.refreshMedia()
         }
     }
 
+    private fun publishForegroundObservation(packageName: String?) {
+        if (instance !== this) return
+        foregroundPackageState.value = packageName
+        SystemToolsManager.getInstance(applicationContext).onForegroundAppChanged(packageName)
+    }
+
     override fun onKeyEvent(event: KeyEvent?): Boolean {
-        if (event != null && event.action == KeyEvent.ACTION_DOWN) {
+        if (instance === this && event != null && event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
                     IslandOverlayService.onPhysicalVolumeKey()
-                    SystemToolsManager.getInstance(applicationContext)
+                    SystemToolsManager
+                        .getInstance(applicationContext)
                         .onVolumeKeyPressed(AudioManager.ADJUST_RAISE)
                 }
+
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
                     IslandOverlayService.onPhysicalVolumeKey()
-                    SystemToolsManager.getInstance(applicationContext)
+                    SystemToolsManager
+                        .getInstance(applicationContext)
                         .onVolumeKeyPressed(AudioManager.ADJUST_LOWER)
                 }
             }
@@ -86,9 +111,11 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        accessibilityActions.release(this)
         super.onDestroy()
+        if (instance !== this) return
+        publishForegroundObservation(null)
         instance = null
-        _foregroundPackage.value = null
         _isConnected.value = false
         IslandOverlayService.onAccessibilityServiceChanged(null)
     }

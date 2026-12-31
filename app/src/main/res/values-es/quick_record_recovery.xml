@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_record_read_error">No se pudieron leer los datos guardados. Los cambios están bloqueados hasta que se puedan leer. Vuelve a intentarlo.</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_library_load_failed">Não foi possível ler toda a biblioteca. As alterações foram desativadas para proteger os arquivos existentes. Tente novamente.</string>
+</resources>

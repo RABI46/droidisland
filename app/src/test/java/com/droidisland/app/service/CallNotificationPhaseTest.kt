@@ -10,7 +10,7 @@ class CallNotificationPhaseTest {
         titles: List<String> = listOf("Raccrocher"),
         text: String = "",
         subText: String = "",
-        isCallCategory: Boolean = true
+        isCallCategory: Boolean = true,
     ) = isOngoingCallDetails(phase, titles, isCallCategory, true, text, subText)
 
     @Test fun androidOngoingCallWinsOverAnUnrelatedCustomActionLabel() {

@@ -35,7 +35,7 @@ import com.droidisland.app.R
 internal fun HomeUtilityCards(
     onDroidIsland: () -> Unit,
     onDroidbar: () -> Unit,
-    onTasks: () -> Unit
+    onTasks: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -49,7 +49,7 @@ internal fun HomeUtilityCards(
             iconColor = colors.onPrimary,
             outline = Color.Transparent,
             featured = true,
-            onClick = onDroidIsland
+            onClick = onDroidIsland,
         )
         HomeUtilityCard(
             title = stringResource(R.string.nav_droidbar),
@@ -60,7 +60,7 @@ internal fun HomeUtilityCards(
             iconBackground = colors.secondaryContainer,
             iconColor = colors.onSecondaryContainer,
             outline = colors.outlineVariant,
-            onClick = onDroidbar
+            onClick = onDroidbar,
         )
         HomeUtilityCard(
             title = stringResource(R.string.nav_tasks),
@@ -71,7 +71,7 @@ internal fun HomeUtilityCards(
             iconBackground = colors.tertiaryContainer,
             iconColor = colors.onTertiaryContainer,
             outline = colors.outlineVariant,
-            onClick = onTasks
+            onClick = onTasks,
         )
     }
 }
@@ -87,7 +87,7 @@ private fun HomeUtilityCard(
     iconColor: Color,
     outline: Color,
     featured: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
@@ -95,30 +95,31 @@ private fun HomeUtilityCard(
         shape = RoundedCornerShape(if (featured) 20.dp else 16.dp),
         color = containerColor,
         contentColor = contentColor,
-        border = if (featured) null else BorderStroke(1.dp, outline)
+        border = if (featured) null else BorderStroke(1.dp, outline),
     ) {
         Row(
             modifier = Modifier.heightIn(min = if (featured) 92.dp else 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier
-                    .size(if (featured) 48.dp else 42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(iconBackground),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier
+                        .size(if (featured) 48.dp else 42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(iconBackground),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = iconColor)
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     title,
                     style = if (featured) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             }
@@ -126,7 +127,7 @@ private fun HomeUtilityCard(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = contentColor
+                tint = contentColor,
             )
         }
     }

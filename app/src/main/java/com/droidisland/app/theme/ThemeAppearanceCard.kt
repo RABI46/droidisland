@@ -60,12 +60,14 @@ fun ThemeAppearanceCard(modifier: Modifier = Modifier) {
             Column(Modifier.selectableGroup()) {
                 Mode.values().forEach { mode ->
                     val preview = appearanceColorScheme(AppAppearancePolicy.resolve(mode, current.accent, systemDark))
-                    val title = when (mode) {
-                        Mode.SYSTEM -> R.string.appearance_app_theme_system
-                        Mode.LIGHT -> R.string.appearance_app_theme_light
-                        Mode.AMOLED -> R.string.appearance_app_theme_amoled
-                        Mode.PORCELAIN -> R.string.appearance_app_theme_classic
-                    }
+                    val title =
+                        when (mode) {
+                            Mode.SYSTEM -> R.string.appearance_app_theme_system
+                            Mode.LIGHT -> R.string.appearance_app_theme_light
+                            Mode.AMOLED -> R.string.appearance_app_theme_amoled
+                            Mode.PORCELAIN -> R.string.appearance_app_theme_classic
+                            Mode.HARMONY -> R.string.harmony_theme
+                        }
                     ChoiceRow(
                         selected = current.mode == mode,
                         title = stringResource(title),
@@ -74,7 +76,7 @@ fun ThemeAppearanceCard(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            if (current.mode != Mode.PORCELAIN) {
+            if (current.mode != Mode.PORCELAIN && current.mode != Mode.HARMONY) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
                     stringResource(R.string.appearance_app_theme_accent),
@@ -86,7 +88,16 @@ fun ThemeAppearanceCard(modifier: Modifier = Modifier) {
                         val preview = appearanceColorScheme(AppAppearancePolicy.resolve(current.mode, accent, systemDark))
                         ChoiceRow(
                             selected = current.accent == accent,
-                            title = stringResource(if (accent == Accent.LAGOON) R.string.appearance_app_theme_lagoon else R.string.appearance_app_theme_blue),
+                            title =
+                                stringResource(
+                                    if (accent ==
+                                        Accent.LAGOON
+                                    ) {
+                                        R.string.appearance_app_theme_lagoon
+                                    } else {
+                                        R.string.appearance_app_theme_blue
+                                    },
+                                ),
                             onSelect = { AppAppearanceStore.setAccent(context, accent) },
                             preview = {
                                 Box(Modifier.size(28.dp).background(preview.primary, CircleShape))
@@ -107,13 +118,14 @@ private fun ChoiceRow(
     preview: @Composable () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -134,8 +146,10 @@ private fun ChoiceRow(
 private fun PalettePreview(scheme: ColorScheme) {
     val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(width = 42.dp, height = 30.dp)
-            .clip(shape).background(scheme.background)
+        Modifier
+            .size(width = 42.dp, height = 30.dp)
+            .clip(shape)
+            .background(scheme.background)
             .border(1.dp, scheme.outline, shape)
             .padding(4.dp),
     ) {

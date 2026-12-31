@@ -19,7 +19,10 @@ import com.droidisland.app.R
 
 /** Read-only: uses the same rule and tool ordering as the live overlay. */
 @Composable
-internal fun ContextBarPreview(rules: ContextBarRules, packageName: String) {
+internal fun ContextBarPreview(
+    rules: ContextBarRules,
+    packageName: String,
+) {
     val result = rules.previewFor(packageName)
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -29,10 +32,18 @@ internal fun ContextBarPreview(rules: ContextBarRules, packageName: String) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.contextbar_preview_title), style = MaterialTheme.typography.titleSmall)
             when (result) {
-                ContextBarPreviewState.Normal -> Text(stringResource(
-                    if (rules.enabled) R.string.contextbar_preview_normal else R.string.contextbar_preview_disabled,
-                ))
-                ContextBarPreviewState.Hidden -> Text(stringResource(R.string.contextbar_preview_hidden))
+                ContextBarPreviewState.Normal -> {
+                    Text(
+                        stringResource(
+                            if (rules.enabled) R.string.contextbar_preview_normal else R.string.contextbar_preview_disabled,
+                        ),
+                    )
+                }
+
+                ContextBarPreviewState.Hidden -> {
+                    Text(stringResource(R.string.contextbar_preview_hidden))
+                }
+
                 is ContextBarPreviewState.Tools -> {
                     Text(stringResource(result.group.label), style = MaterialTheme.typography.labelLarge)
                     if (result.tiles.isEmpty()) Text(stringResource(R.string.contextbar_preview_empty))
@@ -44,8 +55,11 @@ internal fun ContextBarPreview(rules: ContextBarRules, packageName: String) {
                             Icon(tool.icon, contentDescription = null, modifier = Modifier.size(20.dp))
                             val name = stringResource(tool.label)
                             Text(
-                                if (tool in rules.favorites.take(2)) stringResource(R.string.contextbar_already_favorite, name)
-                                else name,
+                                if (tool in rules.favorites.take(2)) {
+                                    stringResource(R.string.contextbar_already_favorite, name)
+                                } else {
+                                    name
+                                },
                             )
                         }
                     }

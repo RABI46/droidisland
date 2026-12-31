@@ -9,28 +9,43 @@ import java.io.File
 import java.io.IOException
 
 /** Only the user's latest successful lookup is retained on this device. */
-internal class WeatherCache(context: Context) {
+internal class WeatherCache(
+    context: Context,
+) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "weather_report_v1"))
 
     @Synchronized
-    fun read(location: String): WeatherInfo? = try {
-        DataInputStream(file.openRead()).use { input ->
-            if (input.readUTF() != location) null else WeatherInfo(
-                temperatureC = input.readInt(),
-                condition = input.readUTF(),
-                cityName = input.readUTF(),
-                observedAtMillis = input.readLong(),
-                cached = true,
-            )
+    fun read(location: String): WeatherInfo? =
+        try {
+            DataInputStream(file.openRead()).use { input ->
+                if (input.readUTF() != location) {
+                    null
+                } else {
+                    WeatherInfo(
+                        temperatureC = input.readInt(),
+                        condition = input.readUTF(),
+                        cityName = input.readUTF(),
+                        observedAtMillis = input.readLong(),
+                        cached = true,
+                    )
+                }
+            }
+        } catch (_: IOException) {
+            null
         }
-    } catch (_: IOException) {
-        null
-    }
 
     @Synchronized
-    fun save(location: String, report: WeatherInfo) {
+    fun save(
+        location: String,
+        report: WeatherInfo,
+    ) {
         val temp = report.temperatureC ?: return
-        val stream = try { file.startWrite() } catch (_: IOException) { return }
+        val stream =
+            try {
+                file.startWrite()
+            } catch (_: IOException) {
+                return
+            }
         try {
             DataOutputStream(stream).apply {
                 writeUTF(location)

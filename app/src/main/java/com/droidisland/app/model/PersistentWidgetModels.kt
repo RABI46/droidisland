@@ -4,7 +4,7 @@ data class FpsInfo(
     val fps: Int = 60,
     val refreshRateHz: Int = 120,
     val frameTimeMs: Float = 16.6f,
-    val isSmooth: Boolean = true
+    val isSmooth: Boolean = true,
 )
 
 data class WeatherInfo(
@@ -12,7 +12,7 @@ data class WeatherInfo(
     val condition: String = "",
     val cityName: String = "",
     val observedAtMillis: Long = 0L,
-    val cached: Boolean = false
+    val cached: Boolean = false,
 )
 
 data class NetworkSpeedInfo(
@@ -22,12 +22,12 @@ data class NetworkSpeedInfo(
     val uploadBytesPerSec: Long = 0L,
     val isWifi: Boolean = false,
     val networkLabel: String = "",
-    val sessionTotalMb: Long = 0L
+    val sessionTotalMb: Long = 0L,
 )
 
 data class RamInfo(
     val usedGb: Float = 0f,
     val totalGb: Float = 0f,
     val usedPercent: Int = 0,
-    val availableGb: Float = 0f
+    val availableGb: Float = 0f,
 )

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_history_purge_pending">Die Verlaufsaufzeichnung ist ausgeschaltet. Das Löschen des zuvor gespeicherten Verlaufs wurde nicht bestätigt.</string>
+    <string name="notifications_history_purge_retry">Löschen erneut versuchen</string>
+</resources>

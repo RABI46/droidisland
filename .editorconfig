@@ -1,0 +1,9 @@
+root = true
+
+[*.{kt,kts}]
+# Jetpack Compose functions that emit UI are intentionally PascalCase.
+# Keep the normal camelCase naming rule for every non-@Composable function.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+# Check explicit imports for dead dependencies after component extraction.
+ktlint_standard_no-unused-imports = enabled

@@ -32,26 +32,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.droidisland.app.service.IslandOverlayService
 import com.droidisland.app.R
+import com.droidisland.app.service.IslandOverlayService
 import com.droidisland.app.theme.CleanSwitch
-import com.droidisland.app.ui.main.CookieIconBox
-import com.droidisland.app.ui.main.GroupPosition
-import com.droidisland.app.ui.main.ProgressiveTopBlurBox
-import com.droidisland.app.ui.main.SectionHeader
-import com.droidisland.app.ui.main.SettingsCardItem
-import com.droidisland.app.ui.main.SliderSettingItem
+import com.droidisland.app.ui.components.CookieIconBox
+import com.droidisland.app.ui.components.GroupPosition
+import com.droidisland.app.ui.components.ProgressiveTopBlurBox
+import com.droidisland.app.ui.components.SectionHeader
+import com.droidisland.app.ui.components.SettingsCardItem
+import com.droidisland.app.ui.components.SliderSettingItem
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FocusPrivacyGesturesPage(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -75,31 +75,32 @@ fun FocusPrivacyGesturesPage(
                 title = {
                     Text(
                         text = stringResource(R.string.nav_gestures),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back)
+                            contentDescription = stringResource(R.string.cd_back),
                         )
                     }
-                }
+                },
             )
-        }
+        },
     ) { innerPadding ->
         ProgressiveTopBlurBox(
             isScrolled = isScrolled,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
                     SectionHeader(stringResource(R.string.nav_gestures))
@@ -108,32 +109,38 @@ fun FocusPrivacyGesturesPage(
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         SettingsCardItem(
                             position = if (shakeConfig.enabled) GroupPosition.TOP else GroupPosition.SINGLE,
-                            isActive = shakeConfig.enabled
+                            isActive = shakeConfig.enabled,
                         ) {
                             ListItem(
-                                modifier = Modifier.clickable {
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    val next = !shakeConfig.enabled
-                                    toolsManager.updateShakeFlashlightConfig { it.copy(enabled = next) }
-                                    if (next) IslandOverlayService.start(context)
-                                },
+                                modifier =
+                                    Modifier.clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        val next = !shakeConfig.enabled
+                                        toolsManager.updateShakeFlashlightConfig { it.copy(enabled = next) }
+                                        if (next) IslandOverlayService.start(context)
+                                    },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = { Text(stringResource(R.string.gestures_shake_flashlight), fontWeight = FontWeight.SemiBold) },
+                                headlineContent = {
+                                    Text(
+                                        stringResource(R.string.gestures_shake_flashlight),
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                },
                                 supportingContent = {
                                     Text(
                                         text = stringResource(R.string.gestures_shake_desc),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = Icons.Default.FlashlightOn,
-                                        isChecked = shakeConfig.enabled
+                                        isChecked = shakeConfig.enabled,
                                     )
                                 },
                                 trailingContent = {
@@ -143,9 +150,9 @@ fun FocusPrivacyGesturesPage(
                                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                             toolsManager.updateShakeFlashlightConfig { it.copy(enabled = enabled) }
                                             if (enabled) IslandOverlayService.start(context)
-                                        }
+                                        },
                                     )
-                                }
+                                },
                             )
                         }
 
@@ -160,27 +167,33 @@ fun FocusPrivacyGesturesPage(
                                         toolsManager.updateShakeFlashlightConfig {
                                             it.copy(sensitivity = v.roundToInt().coerceIn(10, 100))
                                         }
-                                    }
+                                    },
                                 )
                             }
 
                             SettingsCardItem(
                                 position = GroupPosition.BOTTOM,
-                                isActive = shakeConfig.onlyWhenScreenOn
+                                isActive = shakeConfig.onlyWhenScreenOn,
                             ) {
                                 ListItem(
-                                    modifier = Modifier.clickable {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                        toolsManager.updateShakeFlashlightConfig {
-                                            it.copy(onlyWhenScreenOn = !it.onlyWhenScreenOn)
-                                        }
-                                    },
+                                    modifier =
+                                        Modifier.clickable {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            toolsManager.updateShakeFlashlightConfig {
+                                                it.copy(onlyWhenScreenOn = !it.onlyWhenScreenOn)
+                                            }
+                                        },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = { Text(stringResource(R.string.gestures_only_screen_on), fontWeight = FontWeight.SemiBold) },
+                                    headlineContent = {
+                                        Text(
+                                            stringResource(R.string.gestures_only_screen_on),
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    },
                                     leadingContent = {
                                         CookieIconBox(
                                             icon = Icons.Default.PhoneAndroid,
-                                            isChecked = shakeConfig.onlyWhenScreenOn
+                                            isChecked = shakeConfig.onlyWhenScreenOn,
                                         )
                                     },
                                     trailingContent = {
@@ -191,9 +204,9 @@ fun FocusPrivacyGesturesPage(
                                                 toolsManager.updateShakeFlashlightConfig {
                                                     it.copy(onlyWhenScreenOn = checked)
                                                 }
-                                            }
+                                            },
                                         )
-                                    }
+                                    },
                                 )
                             }
                         }

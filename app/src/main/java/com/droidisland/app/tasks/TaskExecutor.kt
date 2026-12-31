@@ -1,60 +1,213 @@
 package com.droidisland.app.tasks
 
-import android.accessibilityservice.AccessibilityService
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import android.view.KeyEvent
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.droidisland.app.R
 import com.droidisland.app.island.IslandStateManager
 import com.droidisland.app.model.NotificationInfo
-import com.droidisland.app.service.IslandAccessibilityService
-import com.droidisland.app.service.NotificationReceiverService
+import com.droidisland.app.permissions.PermissionHelper
+import com.droidisland.app.service.AccessibilityCommand
+import com.droidisland.app.service.AccessibilityDispatchResult
+import com.droidisland.app.service.accessibilityActions
+import com.droidisland.app.service.notificationListenerRequests
+import com.droidisland.app.service.MediaCommand
+import com.droidisland.app.service.MediaDispatchResult
+import com.droidisland.app.service.MediaTransportGateway
+import com.droidisland.app.util.TASK_PROGRESS_PUBLICATION_EXTRA
+import com.droidisland.app.util.ordinaryTaskNotificationIdentity
+import com.droidisland.app.util.taskProgressIdentity
+import com.droidisland.app.util.taskProgressKeyFromNative
+import com.droidisland.app.tools.BrightnessRequestOutcome
+import com.droidisland.app.tools.DirectBrightnessRequest
+import com.droidisland.app.tools.MediaVolumeRequestOutcome
+import com.droidisland.app.tools.SystemToolsManager
+import com.droidisland.app.util.NotificationRemovalScope
+import com.droidisland.app.util.notificationRemovalScope
+import com.droidisland.app.util.openMobileDataPanel
+import com.droidisland.app.util.openWifiPanel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-object TaskExecutor {
+internal enum class TaskActionOutcome {
+    CONFIRMED,
+    UNVERIFIED,
+    MANUAL_REQUIRED,
+    FAILED,
+}
 
+/** A successful Settings launch is a handoff, never confirmation of a state change. */
+internal fun settingsHandoffOutcome(launch: () -> Boolean): TaskActionOutcome =
+    try {
+        if (launch()) TaskActionOutcome.MANUAL_REQUIRED else TaskActionOutcome.FAILED
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        TaskActionOutcome.FAILED
+    }
+
+/** A platform acceptance alone is not evidence that the final setting changed. */
+internal fun controlOutcome(
+    accepted: Boolean,
+    matchesRequestedState: Boolean?,
+): TaskActionOutcome =
+    when {
+        !accepted -> TaskActionOutcome.FAILED
+        matchesRequestedState == true -> TaskActionOutcome.CONFIRMED
+        else -> TaskActionOutcome.UNVERIFIED
+    }
+
+/** A known rejection is a failure, even when accepted commands have no observable read-back. */
+internal fun requestedTaskEffect(attempt: () -> Boolean): TaskActionOutcome =
+    try {
+        controlOutcome(attempt(), matchesRequestedState = null)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: GlobalVariableReadException) {
+        throw failure
+    } catch (_: Exception) {
+        TaskActionOutcome.FAILED
+    }
+
+/** Match every independently tracked progress entry, never just the current front card. */
+internal fun taskProgressRemovalPredicate(
+    scope: NotificationRemovalScope,
+    target: String,
+): (NotificationInfo) -> Boolean {
+    val query = target.trim().lowercase()
+    return { progress ->
+        when (scope) {
+            NotificationRemovalScope.ALL -> true
+            NotificationRemovalScope.INVALID_TARGET -> false
+            NotificationRemovalScope.MATCHING ->
+                query.isNotEmpty() && (
+                    progress.key.lowercase().contains(query) ||
+                        progress.title.lowercase().contains(query) ||
+                        progress.text.lowercase().contains(query) ||
+                        progress.appName.lowercase().contains(query)
+                )
+        }
+    }
+}
+
+private val TaskAction.writesVariable: Boolean
+    get() =
+        when (this) {
+            is TaskAction.SetVariable -> true
+            is TaskAction.AddToVariable -> true
+            is TaskAction.MathOperation -> true
+            else -> false
+        }
+
+/** Retain the most important unresolved action across repeats and nested shortcuts. */
+internal class TaskRunReport {
+    var unresolved: Pair<TaskAction, TaskActionOutcome>? = null
+        private set
+    val canConfirm: Boolean get() = unresolved == null
+
+    /** True when dependent actions cannot safely continue. */
+    fun record(
+        action: TaskAction,
+        outcome: TaskActionOutcome,
+    ): Boolean {
+        val mustStop =
+            outcome == TaskActionOutcome.MANUAL_REQUIRED ||
+                ((action.requiresManualSettings || action.writesVariable) && outcome == TaskActionOutcome.FAILED)
+        val previous = unresolved?.second
+        if (mustStop || (
+                outcome != TaskActionOutcome.CONFIRMED &&
+                    (previous == null || (previous == TaskActionOutcome.UNVERIFIED && outcome == TaskActionOutcome.FAILED))
+            )
+        ) {
+            unresolved = action to outcome
+        }
+        return mustStop
+    }
+}
+
+object TaskExecutor {
     private class StopShortcutSignal : Exception()
 
-    internal data class Simulation(val actions: List<TaskAction>, val truncated: Boolean)
+    // Unlike an explicit StopShortcut, these failures stop the entire invocation.
+    private class AbortInvocationSignal : Exception()
 
-    private class SimulationLimit : Exception()
+    internal data class Simulation(
+        val actions: List<TaskAction>,
+        val truncated: Boolean,
+        val malformedRepeat: Boolean = false,
+        val failedAction: TaskAction? = null,
+        val globalReadFailed: Boolean = false,
+    )
+
+    private class TraversalLimit : Exception()
 
     private class RunState(
-        val getGlobalVariable: (String) -> String,
-        val setGlobalVariable: (String, String) -> Unit,
+        private val readGlobalVariable: (String) -> String,
+        private val writeGlobalVariable: (String, () -> String) -> Boolean,
         val shortcuts: () -> List<TaskShortcut>,
         val preview: MutableList<TaskAction>? = null,
     ) {
-        private var blocks = 0
+        private var traversalSteps = 0
+        val report = TaskRunReport()
+        var malformedRepeat = false
+            private set
+        var globalReadFailed = false
+            private set
 
-        fun enterBlock() {
-            if (preview != null && ++blocks > 512) throw SimulationLimit()
+        fun getGlobalVariable(name: String): String =
+            try {
+                readGlobalVariable(name)
+            } catch (failure: GlobalVariableReadException) {
+                globalReadFailed = true
+                throw failure
+            }
+
+        fun mutateGlobalVariable(name: String, resolve: () -> String): Boolean =
+            try {
+                writeGlobalVariable(name, resolve)
+            } catch (failure: GlobalVariableReadException) {
+                globalReadFailed = true
+                throw failure
+            }
+
+        fun invalidRepeatBoundary(action: TaskAction) {
+            malformedRepeat = true
+            report.record(action, TaskActionOutcome.FAILED)
         }
 
-        fun record(action: TaskAction) {
+        // Count block entries too: even loops with empty bodies consume the shared budget.
+        suspend fun traverse() {
+            currentCoroutineContext().ensureActive()
+            val limit = if (preview != null) 512 else 10_000
+            if (++traversalSteps > limit) throw TraversalLimit()
+        }
+
+        fun recordPreviewAction(action: TaskAction) {
             preview?.let {
-                if (it.size >= 100) throw SimulationLimit()
+                if (it.size >= 100) throw TraversalLimit()
                 it += action
             }
         }
@@ -67,102 +220,208 @@ object TaskExecutor {
         globals: Map<String, String>,
     ): Simulation {
         val variables = globals.toMutableMap()
-        val trace = mutableListOf<TaskAction>()
-        val state = RunState({ variables[it] ?: "0" }, { key, value -> variables[key] = value }, { shortcuts }, trace)
-        try {
-            executeBlockRange(null, state, mutableMapOf(), actions, 0, actions.size)
-        } catch (_: StopShortcutSignal) {
-        } catch (_: SimulationLimit) {
-            return Simulation(trace, true)
-        }
-        return Simulation(trace, false)
+        return simulate(
+            actions,
+            shortcuts,
+            readGlobalVariable = { variables[it] ?: "0" },
+            mutateGlobalVariable = { key, resolve ->
+                variables[key] = resolve()
+                true
+            },
+        )
     }
 
-    fun execute(context: Context, shortcut: TaskShortcut) {
+    /** Preview uses the same interpreter; callers supply an isolated variable backend. */
+    internal suspend fun simulate(
+        actions: List<TaskAction>,
+        shortcuts: List<TaskShortcut>,
+        readGlobalVariable: (String) -> String,
+        mutateGlobalVariable: (String, () -> String) -> Boolean,
+    ): Simulation {
+        val trace = mutableListOf<TaskAction>()
+        val runState = RunState(readGlobalVariable, mutateGlobalVariable, { shortcuts }, trace)
+        var truncated = false
+        try {
+            executeBlockRange(null, runState, mutableMapOf(), actions, 0, actions.size)
+        } catch (_: StopShortcutSignal) {
+        } catch (_: AbortInvocationSignal) {
+        } catch (_: GlobalVariableReadException) {
+        } catch (_: TraversalLimit) {
+            truncated = true
+        }
+        return Simulation(
+            trace,
+            truncated,
+            runState.malformedRepeat,
+            runState.report.unresolved?.takeIf {
+                it.second == TaskActionOutcome.FAILED &&
+                    it.first !is TaskAction.RepeatStart && it.first !is TaskAction.RepeatEnd
+            }?.first,
+            runState.globalReadFailed,
+        )
+    }
+
+    // A direct tap starts an application-owned shortcut, even if its UI is immediately closed.
+    private val manualScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    internal fun execute(
+        context: Context,
+        shortcut: TaskShortcut,
+    ): Deferred<TaskInvocationOutcome> = executeIn(manualScope, context, shortcut)
+
+    /** Lifecycle-bound producers supply their own parent; no detached child scope is created. */
+    internal fun executeIn(
+        owner: CoroutineScope,
+        context: Context,
+        shortcut: TaskShortcut,
+    ): Deferred<TaskInvocationOutcome> {
         val appContext = context.applicationContext
-        val repository = TasksRepository.getInstance(appContext)
+        return launchTaskInvocation(
+            owner,
+            run = { withContext(Dispatchers.Default) { runInvocation(appContext, shortcut) } },
+            publish = { outcome -> withContext(Dispatchers.Main) { presentOutcome(appContext, shortcut, outcome) } },
+        )
+    }
 
-        CoroutineScope(Dispatchers.Default).launch {
-            delay(100L)
-            val localVars = mutableMapOf<String, String>()
-            try {
-                executeBlockRange(
-                    context = appContext,
-                    repository = RunState(repository::getGlobalVariable, repository::setGlobalVariable, { repository.shortcuts.value }),
-                    localVars = localVars,
-                    actions = shortcut.actions,
-                    startIndex = 0,
-                    endIndex = shortcut.actions.size
-                )
-            } catch (_: StopShortcutSignal) {
-            }
+    private suspend fun runInvocation(context: Context, shortcut: TaskShortcut): TaskInvocationOutcome {
+        if (shortcut.invalidSourceJson != null) return TaskInvocationOutcome.InvalidShortcut
+        val repository = TasksRepository.getInstance(context)
+        delay(100L)
+        val runState = RunState(repository::getGlobalVariable, repository::mutateGlobalVariable, { repository.shortcuts.value })
+        var end = TaskInvocationEnd.COMPLETED
+        try {
+            executeBlockRange(
+                context = context,
+                runState = runState,
+                localVars = mutableMapOf(),
+                actions = shortcut.actions,
+                startIndex = 0,
+                endIndex = shortcut.actions.size,
+            )
+        } catch (_: StopShortcutSignal) {
+            end = TaskInvocationEnd.STOP_REQUESTED
+        } catch (_: AbortInvocationSignal) {
+            end = TaskInvocationEnd.ABORTED
+        } catch (_: GlobalVariableReadException) {
+            // Storage read failure: no subsequent action may consume a default value.
+            return TaskInvocationOutcome.GlobalReadFailed
+        } catch (_: TraversalLimit) {
+            return TaskInvocationOutcome.TraversalLimitReached
+        }
+        if (runState.globalReadFailed) return TaskInvocationOutcome.GlobalReadFailed
+        return TaskInvocationOutcome.Finished(end, runState.report.unresolved, runState.malformedRepeat)
+    }
 
-            if (shortcut.showInBubble) {
-                IslandStateManager.triggerTaskConfirmation(shortcut.iconName, shortcut.name)
+    private fun presentOutcome(context: Context, shortcut: TaskShortcut, outcome: TaskInvocationOutcome) {
+        when (outcome) {
+            TaskInvocationOutcome.InvalidShortcut -> Unit
+            TaskInvocationOutcome.GlobalReadFailed ->
+                Toast.makeText(context, R.string.task_global_read_failed, Toast.LENGTH_LONG).show()
+            TaskInvocationOutcome.TraversalLimitReached ->
+                Toast.makeText(context, R.string.task_execution_limit, Toast.LENGTH_LONG).show()
+            TaskInvocationOutcome.UnexpectedFailure ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.task_control_failed, shortcut.name),
+                    Toast.LENGTH_LONG,
+                ).show()
+            is TaskInvocationOutcome.Finished -> {
+                if (outcome.malformedRepeat) {
+                    Toast.makeText(context, R.string.task_repeat_skipped, Toast.LENGTH_LONG).show()
+                }
+                if (outcome.canConfirm) {
+                    if (shortcut.showInBubble) IslandStateManager.triggerTaskConfirmation(shortcut.iconName, shortcut.name)
+                    return
+                }
+                val (action, actionOutcome) = outcome.unresolved ?: return
+                if (action !is TaskAction.RepeatStart && action !is TaskAction.RepeatEnd &&
+                    (shortcut.showInBubble || actionOutcome == TaskActionOutcome.MANUAL_REQUIRED ||
+                        action.requiresManualSettings || action.writesVariable)
+                ) {
+                    val message = when (actionOutcome) {
+                        TaskActionOutcome.MANUAL_REQUIRED -> R.string.task_control_manual_required
+                        TaskActionOutcome.FAILED -> R.string.task_control_failed
+                        TaskActionOutcome.UNVERIFIED -> R.string.task_control_requested
+                        TaskActionOutcome.CONFIRMED -> error("Confirmed action cannot be unresolved")
+                    }
+                    Toast.makeText(
+                        context,
+                        context.getString(message, action.getRequestedDisplayName(context)),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
     }
 
     private suspend fun executeBlockRange(
         context: Context?,
-        repository: RunState,
+        runState: RunState,
         localVars: MutableMap<String, String>,
         actions: List<TaskAction>,
         startIndex: Int,
         endIndex: Int,
-        depth: Int = 0
+        depth: Int = 0,
+        structure: RepeatStructure = RepeatStructure.analyze(actions),
+        nesting: Int = 0,
     ) {
-        repository.enterBlock()
+        if (nesting >= 64) throw TraversalLimit()
+        runState.traverse()
         var i = startIndex
         while (i < endIndex) {
+            runState.traverse()
+            if (runState.globalReadFailed) throw AbortInvocationSignal()
             val action = actions[i]
             when (action) {
                 is TaskAction.RepeatStart -> {
-                    val matchEnd = findMatchingRepeatEnd(actions, i, endIndex)
-                    val repeatCount = resolveNumber(action.countExpression, localVars, repository)
-                        .roundToInt()
-                        .coerceIn(0, 1000)
-
-                    if (matchEnd > i) {
+                    val matchEnd = structure.endForStart(i)?.takeIf { it < endIndex }
+                    if (matchEnd == null) {
+                        runState.invalidRepeatBoundary(action)
+                        i++
+                        continue
+                    }
+                    val repeatCount =
+                        resolveNumber(action.countExpression, localVars, runState)
+                            .roundToInt()
+                            .coerceIn(0, 1000)
+                    // Loop index variables belong to this repeat, not its enclosing block.
+                    val previousIndex = localVars["index"]
+                    val previousIteration = localVars["iteration"]
+                    try {
                         for (iteration in 0 until repeatCount) {
                             localVars["index"] = iteration.toString()
                             localVars["iteration"] = (iteration + 1).toString()
                             executeBlockRange(
                                 context = context,
-                                repository = repository,
+                                runState = runState,
                                 localVars = localVars,
                                 actions = actions,
                                 startIndex = i + 1,
                                 endIndex = matchEnd,
-                                depth = depth
+                                depth = depth,
+                                structure = structure,
+                                nesting = nesting + 1,
                             )
                         }
-                        i = matchEnd + 1
-                    } else {
-                        // Unmatched RepeatStart: execute body to the end of range
-                        for (iteration in 0 until repeatCount) {
-                            localVars["index"] = iteration.toString()
-                            localVars["iteration"] = (iteration + 1).toString()
-                            executeBlockRange(
-                                context = context,
-                                repository = repository,
-                                localVars = localVars,
-                                actions = actions,
-                                startIndex = i + 1,
-                                endIndex = endIndex,
-                                depth = depth
-                            )
-                        }
-                        i = endIndex
+                    } finally {
+                        if (previousIndex == null) localVars.remove("index") else localVars["index"] = previousIndex
+                        if (previousIteration == null) localVars.remove("iteration") else localVars["iteration"] = previousIteration
                     }
+                    i = matchEnd + 1
                 }
+
                 is TaskAction.RepeatEnd -> {
+                    // Matched ends are consumed by their start, not separately executed.
+                    runState.invalidRepeatBoundary(action)
                     i++
                 }
+
                 else -> {
-                    repository.record(action)
-                    executeSingleAction(context, repository, localVars, action, depth)
-                    if (repository.preview == null && action !is TaskAction.WaitBlock &&
+                    runState.recordPreviewAction(action)
+                    executeSingleAction(context, runState, localVars, action, depth)
+                    currentCoroutineContext().ensureActive()
+                    if (runState.globalReadFailed) throw AbortInvocationSignal()
+                    if (runState.preview == null && action !is TaskAction.WaitBlock &&
                         action !is TaskAction.SetVariable &&
                         action !is TaskAction.AddToVariable &&
                         action !is TaskAction.MathOperation
@@ -175,65 +434,95 @@ object TaskExecutor {
         }
     }
 
-    private fun findMatchingRepeatEnd(actions: List<TaskAction>, repeatStartIndex: Int, limitIndex: Int): Int {
-        var depth = 0
-        for (idx in repeatStartIndex until limitIndex) {
-            when (actions[idx]) {
-                is TaskAction.RepeatStart -> depth++
-                is TaskAction.RepeatEnd -> {
-                    depth--
-                    if (depth == 0) return idx
-                }
-                else -> {}
-            }
-        }
-        return -1
-    }
-
-    private fun getVariableValue(name: String, localVars: Map<String, String>, repository: RunState): String {
-        val key = name.trim().removePrefix("{").removeSuffix("}").removePrefix("$").trim()
+    private fun getVariableValue(
+        name: String,
+        localVars: Map<String, String>,
+        runState: RunState,
+    ): String {
+        val key =
+            name
+                .trim()
+                .removePrefix("{")
+                .removeSuffix("}")
+                .removePrefix("$")
+                .trim()
         if (localVars.containsKey(key)) {
             return localVars[key] ?: "0"
         }
-        return repository.getGlobalVariable(key)
+        return runState.getGlobalVariable(key)
     }
 
-    private fun setVariableValue(
+    private fun mutateVariable(
         name: String,
-        value: String,
         scope: VariableScope,
         localVars: MutableMap<String, String>,
-        repository: RunState
-    ) {
-        val key = name.trim().removePrefix("{").removeSuffix("}").removePrefix("$").trim()
-        if (key.isEmpty()) return
-        when (scope) {
-            VariableScope.LOCAL -> localVars[key] = value
-            VariableScope.GLOBAL -> repository.setGlobalVariable(key, value)
+        runState: RunState,
+        resolve: (String) -> String,
+    ): Boolean {
+        val key =
+            name
+                .trim()
+                .removePrefix("{")
+                .removeSuffix("}")
+                .removePrefix("$")
+                .trim()
+        if (key.isEmpty()) return false
+        return try {
+            when (scope) {
+                VariableScope.LOCAL -> {
+                    localVars[key] = resolve(key)
+                    true
+                }
+
+                VariableScope.GLOBAL -> runState.mutateGlobalVariable(key) { resolve(key) }
+            }
+        } catch (_: GlobalVariableReadException) {
+            // RunState records the read failure; the action also records a failed write.
+            false
         }
     }
 
-    private fun interpolateText(text: String, localVars: Map<String, String>, repository: RunState): String {
+    private fun recordVariableWrite(
+        action: TaskAction,
+        runState: RunState,
+        success: Boolean,
+    ) {
+        val outcome = if (success) TaskActionOutcome.CONFIRMED else TaskActionOutcome.FAILED
+        if (runState.report.record(action, outcome)) throw AbortInvocationSignal()
+    }
+
+    private fun interpolateText(
+        text: String,
+        localVars: Map<String, String>,
+        runState: RunState,
+    ): String {
         var result = text
         val braceRegex = Regex("\\{([A-Za-z0-9_]+)\\}")
-        result = braceRegex.replace(result) { match ->
-            val varName = match.groupValues[1]
-            getVariableValue(varName, localVars, repository)
-        }
+        result =
+            braceRegex.replace(result) { match ->
+                val varName = match.groupValues[1]
+                getVariableValue(varName, localVars, runState)
+            }
         val dollarRegex = Regex("\\$([A-Za-z0-9_]+)")
-        result = dollarRegex.replace(result) { match ->
-            val varName = match.groupValues[1]
-            getVariableValue(varName, localVars, repository)
-        }
+        result =
+            dollarRegex.replace(result) { match ->
+                val varName = match.groupValues[1]
+                getVariableValue(varName, localVars, runState)
+            }
         return result
     }
 
-    private fun resolveNumber(expr: String, localVars: Map<String, String>, repository: RunState): Double {
+    private fun resolveNumber(
+        expr: String,
+        localVars: Map<String, String>,
+        runState: RunState,
+    ): Double {
         val trimmed = expr.trim()
         if (trimmed.isEmpty()) return 0.0
-        val number = trimmed.toDoubleOrNull()
-            ?: interpolateText(trimmed, localVars, repository).trim().toDoubleOrNull()
-            ?: getVariableValue(trimmed, localVars, repository).toDoubleOrNull()
+        val number =
+            trimmed.toDoubleOrNull()
+                ?: interpolateText(trimmed, localVars, runState).trim().toDoubleOrNull()
+                ?: getVariableValue(trimmed, localVars, runState).toDoubleOrNull()
         return number?.takeIf { it.isFinite() } ?: 0.0
     }
 
@@ -249,510 +538,515 @@ object TaskExecutor {
 
     private suspend fun executeSingleAction(
         context: Context?,
-        repository: RunState,
+        runState: RunState,
         localVars: MutableMap<String, String>,
         action: TaskAction,
-        depth: Int = 0
+        depth: Int = 0,
     ) {
         when (action) {
             is TaskAction.SetVariable -> {
-                val resolved = if (action.value.trim().toDoubleOrNull() != null) {
-                    action.value.trim()
-                } else {
-                    val interp = interpolateText(action.value, localVars, repository)
-                    interp
-                }
-                setVariableValue(action.name, resolved, action.scope, localVars, repository)
+                val success =
+                    mutateVariable(action.name, action.scope, localVars, runState) {
+                        if (action.value.trim().toDoubleOrNull() != null) {
+                            action.value.trim()
+                        } else {
+                            interpolateText(action.value, localVars, runState)
+                        }
+                    }
+                recordVariableWrite(action, runState, success)
             }
+
             is TaskAction.AddToVariable -> {
-                val key = action.name.trim().removePrefix("{").removeSuffix("}").removePrefix("$").trim()
-                val currentNum = when (action.scope) {
-                    VariableScope.LOCAL -> (localVars[key] ?: repository.getGlobalVariable(key)).toDoubleOrNull() ?: 0.0
-                    VariableScope.GLOBAL -> repository.getGlobalVariable(key).toDoubleOrNull() ?: 0.0
-                }
-                val delta = resolveNumber(action.amount, localVars, repository)
-                val updated = formatNumber(currentNum + delta)
-                setVariableValue(key, updated, action.scope, localVars, repository)
+                val success =
+                    mutateVariable(action.name, action.scope, localVars, runState) { key ->
+                        val currentValue =
+                            when (action.scope) {
+                                VariableScope.LOCAL -> localVars[key] ?: runState.getGlobalVariable(key)
+                                VariableScope.GLOBAL -> runState.getGlobalVariable(key)
+                            }
+                        val currentNum = currentValue.toDoubleOrNull() ?: 0.0
+                        val delta = resolveNumber(action.amount, localVars, runState)
+                        formatNumber(currentNum + delta)
+                    }
+                recordVariableWrite(action, runState, success)
             }
+
             is TaskAction.MathOperation -> {
-                val left = resolveNumber(action.leftOperand, localVars, repository)
-                val right = resolveNumber(action.rightOperand, localVars, repository)
-                val result = when (action.operator) {
-                    MathOperator.ADD -> left + right
-                    MathOperator.SUBTRACT -> left - right
-                    MathOperator.MULTIPLY -> left * right
-                    MathOperator.DIVIDE -> if (abs(right) < 1e-9) 0.0 else left / right
-                    MathOperator.MODULO -> if (abs(right) < 1e-9) 0.0 else left % right
-                }
-                setVariableValue(
-                    name = action.targetVar,
-                    value = formatNumber(result),
-                    scope = action.targetScope,
-                    localVars = localVars,
-                    repository = repository
-                )
+                val success =
+                    mutateVariable(action.targetVar, action.targetScope, localVars, runState) {
+                        val left = resolveNumber(action.leftOperand, localVars, runState)
+                        val right = resolveNumber(action.rightOperand, localVars, runState)
+                        val result =
+                            when (action.operator) {
+                                MathOperator.ADD -> left + right
+                                MathOperator.SUBTRACT -> left - right
+                                MathOperator.MULTIPLY -> left * right
+                                MathOperator.DIVIDE -> if (abs(right) < 1e-9) 0.0 else left / right
+                                MathOperator.MODULO -> if (abs(right) < 1e-9) 0.0 else left % right
+                            }
+                        formatNumber(result)
+                    }
+                recordVariableWrite(action, runState, success)
             }
+
             is TaskAction.RunShortcut -> {
                 if (depth < 8) {
-                    val target = repository.shortcuts().firstOrNull {
-                        if (action.shortcutId.isNotBlank()) it.id == action.shortcutId
-                        else action.shortcutName.isNotBlank() && it.name == action.shortcutName
-                    }
-                    if (target != null) {
+                    val target =
+                        runState.shortcuts().firstOrNull {
+                            if (action.shortcutId.isNotBlank()) {
+                                it.id == action.shortcutId
+                            } else {
+                                action.shortcutName.isNotBlank() && it.name == action.shortcutName
+                            }
+                        }
+                    if (target != null && target.invalidSourceJson == null) {
                         try {
                             executeBlockRange(
                                 context = context,
-                                repository = repository,
+                                runState = runState,
                                 localVars = mutableMapOf(),
                                 actions = target.actions,
                                 startIndex = 0,
                                 endIndex = target.actions.size,
-                                depth = depth + 1
+                                depth = depth + 1,
                             )
                         } catch (_: StopShortcutSignal) {
                         }
+                    } else if (context != null) {
+                        runState.report.record(action, TaskActionOutcome.FAILED)
                     }
+                } else if (context != null) {
+                    runState.report.record(action, TaskActionOutcome.FAILED)
                 }
             }
+
             is TaskAction.StopShortcut -> {
                 throw StopShortcutSignal()
             }
-            else -> if (context != null) executeDeviceAction(context, repository, localVars, action)
+
+            else -> {
+                if (context != null) {
+                    val outcome = executeDeviceAction(context, runState, localVars, action)
+                    if (runState.report.record(action, outcome)) {
+                        throw AbortInvocationSignal()
+                    }
+                }
+            }
         }
     }
 
     private suspend fun executeDeviceAction(
         context: Context,
-        repository: RunState,
+        runState: RunState,
         localVars: MutableMap<String, String>,
         action: TaskAction,
-    ) {
+    ): TaskActionOutcome {
+        if (action.requiresManualSettings) {
+            return settingsHandoffOutcome {
+                when (action) {
+                    is TaskAction.Wifi -> openWifiPanel(context)
+                    is TaskAction.MobileData -> openMobileDataPanel(context)
+                    is TaskAction.LowPower -> openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                    is TaskAction.AirplaneMode -> openSettings(context, Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+                    else -> false
+                }
+            }
+        }
         when (action) {
             is TaskAction.WaitBlock -> {
-                val rawDuration = resolveNumber(action.durationValue, localVars, repository).coerceAtLeast(0.0)
-                val delayMs = if (action.isMilliseconds) {
-                    rawDuration.roundToLong()
-                } else {
-                    (rawDuration * 1000.0).roundToLong()
-                }
+                val rawDuration = resolveNumber(action.durationValue, localVars, runState).coerceAtLeast(0.0)
+                val delayMs =
+                    if (action.isMilliseconds) {
+                        rawDuration.roundToLong()
+                    } else {
+                        (rawDuration * 1000.0).roundToLong()
+                    }
                 delay(delayMs.coerceIn(0L, 300_000L))
+                return TaskActionOutcome.CONFIRMED
             }
+
             is TaskAction.LiveProgressNotification -> {
-                runCatching {
-                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-                    val channelId = "droidtools_tasks_live_progress"
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        val channel = NotificationChannel(
+                return runCatching {
+                    val nm =
+                        context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return TaskActionOutcome.FAILED
+                    val currentProgress = resolveNumber(action.currentValue, localVars, runState).roundToInt().coerceAtLeast(0)
+                    val maxProgress = resolveNumber(action.maxValue, localVars, runState).roundToInt().coerceAtLeast(1)
+                    val clampedProgress = currentProgress.coerceIn(0, maxProgress)
+
+                    val resolvedTitle = interpolateText(action.title.ifBlank { "Progress" }, localVars, runState)
+                    val resolvedText =
+                        interpolateText(
+                            action.text.ifBlank { "$clampedProgress / $maxProgress" },
+                            localVars,
+                            runState,
+                        )
+
+                    val identity = taskProgressIdentity(action.notificationId)
+                    val notifKey = identity.tag
+
+                    if (action.dismissWhenComplete && clampedProgress >= maxProgress) {
+                        synchronized(IslandStateManager) {
+                            nm.cancel(identity.tag, identity.id)
+                            IslandStateManager.removeNotification(notifKey)
+                        }
+                        return TaskActionOutcome.UNVERIFIED
+                    }
+
+                    val channelId = TASK_LIVE_PROGRESS_CHANNEL
+                    if (!PermissionHelper.canPostNotifications(context, channelId)) return TaskActionOutcome.FAILED
+                    val channel =
+                        NotificationChannel(
                             channelId,
                             "Tasks Live Progress",
-                            NotificationManager.IMPORTANCE_LOW
+                            NotificationManager.IMPORTANCE_LOW,
                         ).apply {
                             description = "Live progress notifications triggered and updated by Tasks"
                             setSound(null, null)
                             enableVibration(false)
                         }
-                        nm.createNotificationChannel(channel)
-                    }
+                    nm.createNotificationChannel(channel)
 
-                    val currentProgress = resolveNumber(action.currentValue, localVars, repository).roundToInt().coerceAtLeast(0)
-                    val maxProgress = resolveNumber(action.maxValue, localVars, repository).roundToInt().coerceAtLeast(1)
-                    val clampedProgress = currentProgress.coerceIn(0, maxProgress)
-
-                    val resolvedTitle = interpolateText(action.title.ifBlank { "Progress" }, localVars, repository)
-                    val resolvedText = interpolateText(
-                        action.text.ifBlank { "$clampedProgress / $maxProgress" },
-                        localVars,
-                        repository
-                    )
-
-                    val notifKey = "task_live_progress_${action.notificationId.ifBlank { "default" }}"
-                    val notifId = 80000 + (abs(notifKey.hashCode()) % 10000)
-
-                    if (action.dismissWhenComplete && clampedProgress >= maxProgress) {
-                        nm.cancel(notifId)
-                        IslandStateManager.removeNotification(notifKey)
-                        return
-                    }
-
+                    if (!PermissionHelper.canPostNotifications(context, channelId)) return TaskActionOutcome.FAILED
                     val isOngoing = clampedProgress < maxProgress
-                    val notif = NotificationCompat.Builder(context, channelId)
-                        .setSmallIcon(R.drawable.ic_notification_island)
-                        .setContentTitle(resolvedTitle)
-                        .setContentText(resolvedText)
-                        .setProgress(maxProgress, clampedProgress, false)
-                        .setOngoing(isOngoing)
-                        .setOnlyAlertOnce(true)
-                        .setPriority(NotificationCompat.PRIORITY_LOW)
-                        .setAutoCancel(!isOngoing)
-                        .build()
+                    val publication = java.util.UUID.randomUUID().toString()
+                    val notif =
+                        NotificationCompat
+                            .Builder(context, channelId)
+                            .setSmallIcon(R.drawable.ic_notification_island)
+                            .setContentTitle(resolvedTitle)
+                            .setContentText(resolvedText)
+                            .setProgress(maxProgress, clampedProgress, false)
+                            .addExtras(android.os.Bundle().apply { putString(TASK_PROGRESS_PUBLICATION_EXTRA, publication) })
+                            .setOngoing(isOngoing)
+                            .setOnlyAlertOnce(true)
+                            .setPriority(NotificationCompat.PRIORITY_LOW)
+                            .setAutoCancel(!isOngoing)
+                            .build()
 
-                    nm.notify(notifId, notif)
-
-                    // Also update Droidisland Island live progress directly so it shows smoothly in the island!
-                    IslandStateManager.updateProgress(
-                        NotificationInfo(
-                            key = notifKey,
-                            packageName = context.packageName,
-                            appName = "Droidisland",
-                            title = resolvedTitle,
-                            text = resolvedText,
-                            progress = clampedProgress,
-                            maxProgress = maxProgress,
-                            isIndeterminate = false,
-                            isOngoing = isOngoing
+                    // Serialize native publication and its in-memory mirror against a removal callback.
+                    synchronized(IslandStateManager) {
+                        nm.notify(identity.tag, identity.id, notif)
+                        IslandStateManager.updateProgress(
+                            NotificationInfo(
+                                key = notifKey,
+                                packageName = context.packageName,
+                                appName = "Droidisland",
+                                title = resolvedTitle,
+                                text = resolvedText,
+                                progress = clampedProgress,
+                                maxProgress = maxProgress,
+                                isIndeterminate = false,
+                                isOngoing = isOngoing,
+                                taskProgressPublication = publication,
+                            ),
                         )
-                    )
-                }
+                    }
+                    TaskActionOutcome.UNVERIFIED
+                }.getOrDefault(TaskActionOutcome.FAILED)
             }
+
             is TaskAction.OpenApp -> {
-                runCatching {
-                    val intent = context.packageManager.getLaunchIntentForPackage(action.packageName)?.apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    if (intent != null) {
-                        context.startActivity(intent)
-                    }
-                }
-            }
-            is TaskAction.Wifi -> {
-                val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                val currentOn = wm?.isWifiEnabled == true
-                val targetOn = when (action.type) {
-                    ToggleActionType.TOGGLE -> !currentOn
-                    ToggleActionType.TURN_ON -> true
-                    ToggleActionType.TURN_OFF -> false
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    runCatching {
-                        val panelIntent = Intent(Settings.Panel.ACTION_WIFI).apply {
+                return requestedTaskEffect {
+                    val intent =
+                        context.packageManager.getLaunchIntentForPackage(action.packageName)?.apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(panelIntent)
-                    }.onFailure {
-                        runCatching {
-                            val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        }
-                    }
-                } else {
-                    @Suppress("DEPRECATION")
-                    runCatching { wm?.isWifiEnabled = targetOn }
-                }
-            }
-            is TaskAction.MobileData -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    runCatching {
-                        val panelIntent = Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(panelIntent)
-                        return
-                    }
-                }
-                runCatching {
-                    val intent = Intent(Settings.ACTION_DATA_ROAMING_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
+                        } ?: return@requestedTaskEffect false
                     context.startActivity(intent)
-                }.onFailure {
-                    runCatching {
-                        val intent = Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
-                    }
+                    true
                 }
             }
+
             is TaskAction.Flashlight -> {
-                val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
-                runCatching {
-                    val id = cm.cameraIdList.firstOrNull { camId ->
-                        cm.getCameraCharacteristics(camId).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-                    } ?: return
+                return try {
+                    val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return TaskActionOutcome.FAILED
+                    val id =
+                        cm.cameraIdList.firstOrNull { camId ->
+                            cm.getCameraCharacteristics(camId).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                        } ?: return TaskActionOutcome.FAILED
                     val currentOn = IslandStateManager.isFlashlightOn.value
-                    val targetOn = when (action.type) {
-                        ToggleActionType.TOGGLE -> !currentOn
+                    val targetOn =
+                        when (action.type) {
+                            ToggleActionType.TOGGLE -> !currentOn
+                            ToggleActionType.TURN_ON -> true
+                            ToggleActionType.TURN_OFF -> false
+                        }
+                    cm.setTorchMode(id, targetOn)
+                    // Camera callbacks report the eventual state asynchronously.
+                    controlOutcome(accepted = true, matchesRequestedState = null)
+                } catch (_: Exception) {
+                    TaskActionOutcome.FAILED
+                }
+            }
+
+            is TaskAction.Bluetooth -> {
+                val target =
+                    when (action.type) {
+                        ToggleActionType.TOGGLE -> null
                         ToggleActionType.TURN_ON -> true
                         ToggleActionType.TURN_OFF -> false
                     }
-                    cm.setTorchMode(id, targetOn)
+                val requested =
+                    com.droidisland.app.util.BluetoothControl
+                        .trySet(context, target)
+                // The platform may accept a request before the adapter has actually changed state.
+                return if (requested != null) {
+                    controlOutcome(accepted = true, matchesRequestedState = null)
+                } else {
+                    settingsHandoffOutcome { openSettings(context, Settings.ACTION_BLUETOOTH_SETTINGS) }
                 }
             }
-            is TaskAction.LowPower -> {
-                runCatching {
-                    val intent = Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
-                }
-            }
-            is TaskAction.AirplaneMode -> {
-                runCatching {
-                    val intent = Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
-                }
-            }
-            is TaskAction.Bluetooth -> {
-                val target = when (action.type) {
-                    ToggleActionType.TOGGLE -> null
-                    ToggleActionType.TURN_ON -> true
-                    ToggleActionType.TURN_OFF -> false
-                }
-                if (com.droidisland.app.util.BluetoothControl.trySet(context, target) == null) {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        })
-                    }
-                }
-            }
+
             is TaskAction.RingerMode -> {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-                runCatching {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return TaskActionOutcome.FAILED
+                return try {
                     val current = am.ringerMode
-                    val target = when (action.type) {
-                        RingerActionType.SET_RING -> AudioManager.RINGER_MODE_NORMAL
-                        RingerActionType.SET_VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
-                        RingerActionType.TOGGLE -> if (current == AudioManager.RINGER_MODE_VIBRATE) AudioManager.RINGER_MODE_NORMAL else AudioManager.RINGER_MODE_VIBRATE
-                    }
-                    am.ringerMode = target
-                }.onFailure {
-                    runCatching {
-                        val intent = Intent(Settings.ACTION_SOUND_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val target =
+                        when (action.type) {
+                            RingerActionType.SET_RING -> {
+                                AudioManager.RINGER_MODE_NORMAL
+                            }
+
+                            RingerActionType.SET_VIBRATE -> {
+                                AudioManager.RINGER_MODE_VIBRATE
+                            }
+
+                            RingerActionType.TOGGLE -> {
+                                if (current == AudioManager.RINGER_MODE_VIBRATE) {
+                                    AudioManager.RINGER_MODE_NORMAL
+                                } else {
+                                    AudioManager.RINGER_MODE_VIBRATE
+                                }
+                            }
                         }
-                        context.startActivity(intent)
-                    }
+                    am.ringerMode = target
+                    controlOutcome(accepted = true, matchesRequestedState = am.ringerMode == target)
+                } catch (_: Exception) {
+                    settingsHandoffOutcome { openSettings(context, Settings.ACTION_SOUND_SETTINGS) }
                 }
             }
+
             is TaskAction.SetBrightness -> {
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        if (Settings.System.canWrite(context)) {
-                            val brightness = (action.level * 255 / 100).coerceIn(0, 255)
-                            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-                            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, brightness)
-                        } else {
-                            val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
+                return try {
+                    if (!Settings.System.canWrite(context)) {
+                        settingsHandoffOutcome {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                    Uri.parse("package:${context.packageName}"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                            true
                         }
                     } else {
-                        val brightness = (action.level * 255 / 100).coerceIn(0, 255)
-                        Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-                        Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, brightness)
-                    }
-                }
-            }
-            is TaskAction.SetVolume -> {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-                runCatching {
-                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                    val target = (action.level * maxVol / 100).coerceIn(0, maxVol)
-                    am.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI)
-                }
-            }
-            is TaskAction.TakeScreenshot -> {
-                runCatching {
-                    val accessibility = IslandAccessibilityService.instance
-                    if (accessibility != null) {
-                        accessibility.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
-                    }
-                }
-            }
-            is TaskAction.GoHome -> {
-                runCatching {
-                    val accessibility = IslandAccessibilityService.instance
-                    val handled = accessibility?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) ?: false
-                    if (!handled) {
-                        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                            addCategory(Intent.CATEGORY_HOME)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val outcome = withContext(Dispatchers.Main) {
+                            SystemToolsManager.getInstance(context).requestDirectBrightness(DirectBrightnessRequest.TaskPercent(action.level))
                         }
+                        when (outcome) {
+                            BrightnessRequestOutcome.CONFIRMED -> TaskActionOutcome.CONFIRMED
+                            BrightnessRequestOutcome.UNVERIFIED -> TaskActionOutcome.UNVERIFIED
+                            BrightnessRequestOutcome.REJECTED -> TaskActionOutcome.FAILED
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    TaskActionOutcome.FAILED
+                }
+            }
+
+            is TaskAction.SetVolume -> {
+                return try {
+                    when (SystemToolsManager.getInstance(context).requestMediaVolumePercent(action.level)) {
+                        MediaVolumeRequestOutcome.CONFIRMED -> TaskActionOutcome.CONFIRMED
+                        MediaVolumeRequestOutcome.UNVERIFIED -> TaskActionOutcome.UNVERIFIED
+                        MediaVolumeRequestOutcome.REJECTED -> TaskActionOutcome.FAILED
+                    }
+                } catch (_: Exception) {
+                    TaskActionOutcome.FAILED
+                }
+            }
+
+            is TaskAction.TakeScreenshot -> {
+                return requestedTaskEffect {
+                    accessibilityActions.request(AccessibilityCommand.SCREENSHOT) == AccessibilityDispatchResult.REQUESTED
+                }
+            }
+
+            is TaskAction.GoHome -> {
+                return requestedTaskEffect {
+                    val handled = accessibilityActions.request(AccessibilityCommand.HOME) == AccessibilityDispatchResult.REQUESTED
+                    if (!handled) {
+                        val homeIntent =
+                            Intent(Intent.ACTION_MAIN).apply {
+                                addCategory(Intent.CATEGORY_HOME)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
                         context.startActivity(homeIntent)
                     }
+                    true
                 }
             }
+
             is TaskAction.MediaControls -> {
-                runCatching {
-                    val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                    when (action.type) {
-                        MediaActionType.PLAY -> {
-                            if (IslandStateManager.onPlayPause != null) {
-                                IslandStateManager.onPlayPause?.invoke()
-                            } else {
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
-                            }
+                return withContext(Dispatchers.Main) {
+                    requestedTaskEffect {
+                        val command = when (action.type) {
+                            MediaActionType.PLAY -> MediaCommand.PLAY
+                            MediaActionType.PAUSE -> MediaCommand.PAUSE
+                            MediaActionType.TOGGLE_PLAYBACK -> MediaCommand.PLAY_PAUSE
+                            MediaActionType.SKIP -> MediaCommand.NEXT
                         }
-                        MediaActionType.PAUSE -> {
-                            if (IslandStateManager.onPauseMedia != null) {
-                                IslandStateManager.onPauseMedia?.invoke()
-                            } else {
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE))
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE))
-                            }
-                        }
-                        MediaActionType.TOGGLE_PLAYBACK -> {
-                            if (IslandStateManager.onPlayPause != null) {
-                                IslandStateManager.onPlayPause?.invoke()
-                            } else {
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
-                            }
-                        }
-                        MediaActionType.SKIP -> {
-                            if (IslandStateManager.onSkipNext != null) {
-                                IslandStateManager.onSkipNext?.invoke()
-                            } else {
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT))
-                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT))
-                            }
-                        }
+                        MediaTransportGateway.request(context, command) == MediaDispatchResult.REQUESTED
                     }
                 }
             }
+
             is TaskAction.SendNotification -> {
-                runCatching {
-                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-                    val channelId = "droidtools_tasks_notifications"
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        val channel = NotificationChannel(
+                return runCatching {
+                    val nm =
+                        context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return TaskActionOutcome.FAILED
+                    val channelId = TASK_NOTIFICATION_CHANNEL
+                    if (!PermissionHelper.canPostNotifications(context, channelId)) return TaskActionOutcome.FAILED
+                    val channel =
+                        NotificationChannel(
                             channelId,
                             "Tasks Notifications",
-                            NotificationManager.IMPORTANCE_HIGH
+                            NotificationManager.IMPORTANCE_HIGH,
                         ).apply {
                             description = "Notifications triggered by Tasks"
                         }
-                        nm.createNotificationChannel(channel)
-                    }
-                    val resolvedTitle = interpolateText(action.title.ifBlank { "Task Notification" }, localVars, repository)
-                    val resolvedText = interpolateText(action.text.ifBlank { "Task executed" }, localVars, repository)
-                    val notif = NotificationCompat.Builder(context, channelId)
-                        .setSmallIcon(R.drawable.ic_notification_island)
-                        .setContentTitle(resolvedTitle)
-                        .setContentText(resolvedText)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH)
-                        .setAutoCancel(true)
-                        .build()
-                    nm.notify((System.currentTimeMillis() % 100000).toInt(), notif)
-                }
+                    nm.createNotificationChannel(channel)
+                    if (!PermissionHelper.canPostNotifications(context, channelId)) return TaskActionOutcome.FAILED
+                    val resolvedTitle = interpolateText(action.title.ifBlank { "Task Notification" }, localVars, runState)
+                    val resolvedText = interpolateText(action.text.ifBlank { "Task executed" }, localVars, runState)
+                    val notif =
+                        NotificationCompat
+                            .Builder(context, channelId)
+                            .setSmallIcon(R.drawable.ic_notification_island)
+                            .setContentTitle(resolvedTitle)
+                            .setContentText(resolvedText)
+                            .setPriority(NotificationCompat.PRIORITY_HIGH)
+                            .setAutoCancel(true)
+                            .build()
+                    val identity = ordinaryTaskNotificationIdentity(java.util.UUID.randomUUID().toString())
+                    nm.notify(identity.tag, identity.id, notif)
+                    TaskActionOutcome.UNVERIFIED
+                }.getOrDefault(TaskActionOutcome.FAILED)
             }
+
             is TaskAction.RemoveNotification -> {
-                runCatching {
+                return requestedTaskEffect {
                     val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                    val resolvedTarget = interpolateText(action.targetTagOrTitle, localVars, repository).trim()
+                    val resolvedTarget = interpolateText(action.targetTagOrTitle, localVars, runState).trim()
                     val queryLower = resolvedTarget.lowercase()
 
-                    if (action.removeAll || resolvedTarget.isBlank()) {
-                        // Cancel all active notifications posted by this app (excluding the persistent FGS notification id=1001)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null) {
-                            nm.activeNotifications?.forEach { sbn ->
-                                if (sbn.id != 1001) {
-                                    nm.cancel(sbn.tag, sbn.id)
+                    val scope = notificationRemovalScope(resolvedTarget, action.removeAll)
+                    if (scope == NotificationRemovalScope.INVALID_TARGET) return@requestedTaskEffect false
+                    synchronized(IslandStateManager) {
+                        if (scope == NotificationRemovalScope.ALL) {
+                            if (nm != null) {
+                                nm.activeNotifications?.forEach { sbn ->
+                                    if (sbn.id != 1001) nm.cancel(sbn.tag, sbn.id)
                                 }
                             }
-                        }
-                        IslandStateManager.activeProgress.value?.let { prog ->
-                            IslandStateManager.removeNotification(prog.key)
-                        }
-                        IslandStateManager.dismissCurrentNotification()
-                        NotificationReceiverService.instance?.cancelMatchingNotifications("", true)
-                    } else {
-                        // 1. Cancel matching LiveProgressNotification by exact tag ID
-                        val notifKey = "task_live_progress_$resolvedTarget"
-                        val notifId = 80000 + (abs(notifKey.hashCode()) % 10000)
-                        nm?.cancel(notifId)
-                        IslandStateManager.removeNotification(notifKey)
+                            IslandStateManager.removeProgressItems(taskProgressRemovalPredicate(scope, resolvedTarget))
+                            IslandStateManager.dismissCurrentNotification()
+                        } else {
+                            val identity = taskProgressIdentity(resolvedTarget)
+                            nm?.cancel(identity.tag, identity.id)
+                            IslandStateManager.removeNotification(identity.tag)
 
-                        // Also check if user passed "default" or if any active app notification matches
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null) {
-                            nm.activeNotifications?.forEach { sbn ->
-                                if (sbn.id != 1001) {
-                                    val extras = sbn.notification?.extras
-                                    val title = extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.lowercase() ?: ""
-                                    val text = extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()?.lowercase() ?: ""
-                                    if (title.contains(queryLower) || text.contains(queryLower) || sbn.id == notifId) {
-                                        nm.cancel(sbn.tag, sbn.id)
+                            // Match explicit title/text searches as before, and the full new task tag.
+                            // Old untagged progress notices cannot safely be mapped from a hash.
+                            if (nm != null) {
+                                nm.activeNotifications?.forEach { sbn ->
+                                    if (sbn.id != 1001) {
+                                        val extras = sbn.notification?.extras
+                                        val title = extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.lowercase() ?: ""
+                                        val text = extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()?.lowercase() ?: ""
+                                        val progressKey = taskProgressKeyFromNative(
+                                            sbn.tag, sbn.id, sbn.notification?.channelId, true, TASK_LIVE_PROGRESS_CHANNEL,
+                                        )
+                                        if (title.contains(queryLower) || text.contains(queryLower) ||
+                                            progressKey?.lowercase()?.contains(queryLower) == true
+                                        ) {
+                                            nm.cancel(sbn.tag, sbn.id)
+                                        }
                                     }
                                 }
                             }
-                        }
-
-                        // 2. Remove from IslandStateManager if activeProgress or activeNotification matches
-                        IslandStateManager.activeProgress.value?.let { prog ->
-                            if (prog.key.lowercase().contains(queryLower) ||
-                                prog.title.lowercase().contains(queryLower) ||
-                                prog.text.lowercase().contains(queryLower) ||
-                                prog.appName.lowercase().contains(queryLower)
-                            ) {
-                                IslandStateManager.removeNotification(prog.key)
+                            IslandStateManager.removeProgressItems(taskProgressRemovalPredicate(scope, resolvedTarget))
+                            IslandStateManager.activeNotification.value?.let { notif ->
+                                if (notif.key.lowercase().contains(queryLower) ||
+                                    notif.title.lowercase().contains(queryLower) ||
+                                    notif.text.lowercase().contains(queryLower) ||
+                                    notif.appName.lowercase().contains(queryLower)
+                                ) {
+                                    IslandStateManager.removeNotification(notif.key)
+                                }
                             }
                         }
-                        IslandStateManager.activeNotification.value?.let { notif ->
-                            if (notif.key.lowercase().contains(queryLower) ||
-                                notif.title.lowercase().contains(queryLower) ||
-                                notif.text.lowercase().contains(queryLower) ||
-                                notif.appName.lowercase().contains(queryLower)
-                            ) {
-                                IslandStateManager.removeNotification(notif.key)
-                            }
-                        }
-
-                        // 3. Cancel matching system notifications via NotificationReceiverService
-                        NotificationReceiverService.instance?.cancelMatchingNotifications(resolvedTarget, false)
                     }
+                    notificationListenerRequests.remove(resolvedTarget, scope)
+                    // Removal is idempotent; acceptance does not prove that the platform removed a notification.
+                    true
                 }
             }
+
             is TaskAction.Vibrate -> {
-                runCatching {
-                    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                        vm?.defaultVibrator
-                    } else {
-                        @Suppress("DEPRECATION")
-                        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                    }
-                    if (vibrator != null && vibrator.hasVibrator()) {
-                        val dur = action.durationMs.toLong().coerceIn(10L, 5000L)
-                        val amp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
+                return requestedTaskEffect {
+                    val vibrator =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                            vm?.defaultVibrator
+                        } else {
+                            @Suppress("DEPRECATION")
+                            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                        }
+                    if (vibrator == null || !vibrator.hasVibrator()) return@requestedTaskEffect false
+                    val dur = action.durationMs.toLong().coerceIn(10L, 5000L)
+                    val amp =
+                        if (vibrator.hasAmplitudeControl()) {
                             action.intensity.coerceIn(1, 255)
                         } else {
                             VibrationEffect.DEFAULT_AMPLITUDE
                         }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            vibrator.vibrate(VibrationEffect.createOneShot(dur, amp))
-                        } else {
-                            @Suppress("DEPRECATION")
-                            vibrator.vibrate(dur)
-                        }
-                    }
+                    vibrator.vibrate(VibrationEffect.createOneShot(dur, amp))
+                    true
                 }
             }
+
             is TaskAction.OpenLink -> {
-                runCatching {
-                    val raw = interpolateText(action.url, localVars, repository).trim()
-                    if (raw.isNotBlank()) {
-                        val finalUrl = if (raw.contains("://")) raw else "https://$raw"
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(finalUrl)).apply {
+                return requestedTaskEffect {
+                    val raw = interpolateText(action.url, localVars, runState).trim()
+                    if (raw.isBlank()) return@requestedTaskEffect false
+                    val finalUrl = if (raw.contains("://")) raw else "https://$raw"
+                    val intent =
+                        Intent(Intent.ACTION_VIEW, Uri.parse(finalUrl)).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                        context.startActivity(intent)
-                    }
+                    context.startActivity(intent)
+                    true
                 }
             }
+
             is TaskAction.LockDevice -> {
-                runCatching {
-                    IslandAccessibilityService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+                return requestedTaskEffect {
+                    accessibilityActions.request(AccessibilityCommand.LOCK_SCREEN) == AccessibilityDispatchResult.REQUESTED
                 }
             }
-            else -> error("Interpreter action reached the device executor")
+
+            else -> {
+                error("Interpreter action reached the device executor")
+            }
         }
     }
+
+    private fun openSettings(
+        context: Context,
+        vararg actions: String,
+    ): Boolean =
+        actions.any { action ->
+            runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
 }

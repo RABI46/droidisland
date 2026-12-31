@@ -26,58 +26,55 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
+import com.droidisland.app.tools.BrightnessRequestOutcome
+import com.droidisland.app.tools.DirectBrightnessRequest
+import com.droidisland.app.tools.MediaVolumeRequestOutcome
+import com.droidisland.app.tools.SystemToolsManager
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 
 private data class DeviceSlidersSnapshot(
     val volume: DeviceLevel?,
     val brightness: DeviceLevel?,
     val canWriteBrightness: Boolean,
-    val automaticBrightness: Boolean?
+    val automaticBrightness: Boolean?,
 )
 
-private fun Context.audioSnapshot(): DeviceLevel? = runCatching {
-    val audio = getSystemService(AudioManager::class.java) ?: return@runCatching null
-    if (audio.isVolumeFixed) return@runCatching null
-    DeviceLevel.from(
-        audio.getStreamVolume(AudioManager.STREAM_MUSIC),
-        audio.getStreamMinVolume(AudioManager.STREAM_MUSIC),
-        audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-    )
-}.getOrNull()
+private fun Context.audioSnapshot(): DeviceLevel? =
+    runCatching {
+        val audio = getSystemService(AudioManager::class.java) ?: return@runCatching null
+        if (audio.isVolumeFixed) return@runCatching null
+        DeviceLevel.from(
+            audio.getStreamVolume(AudioManager.STREAM_MUSIC),
+            audio.getStreamMinVolume(AudioManager.STREAM_MUSIC),
+            audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+        )
+    }.getOrNull()
 
 private fun readDeviceSliders(context: Context): DeviceSlidersSnapshot {
     val resolver = context.contentResolver
-    val brightness = runCatching {
-        DeviceLevel.from(Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS), 0, 255)
-    }.getOrNull()
-    val automatic = runCatching {
-        Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE) ==
-            Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
-    }.getOrNull()
-    return DeviceSlidersSnapshot(context.audioSnapshot(), brightness,
-        runCatching { Settings.System.canWrite(context) }.getOrDefault(false), automatic)
+    val brightness =
+        runCatching {
+            DeviceLevel.from(Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS), 0, 255)
+        }.getOrNull()
+    val automatic =
+        runCatching {
+            Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE) ==
+                Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        }.getOrNull()
+    return DeviceSlidersSnapshot(
+        context.audioSnapshot(),
+        brightness,
+        runCatching { Settings.System.canWrite(context) }.getOrDefault(false),
+        automatic,
+    )
 }
 
 /** A write is successful only when the system's read-back matches the requested step. */
-private fun setMediaVolume(context: Context, requested: Int): Boolean = runCatching {
-    val audio = context.getSystemService(AudioManager::class.java) ?: return@runCatching false
-    val current = context.audioSnapshot() ?: return@runCatching false
-    val value = requested.coerceIn(current.min, current.max)
-    if (current.value != value) audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-    context.audioSnapshot()?.value == value
-}.getOrDefault(false)
-
-private fun setManualBrightness(context: Context, requested: Int): Boolean = runCatching {
-    if (!Settings.System.canWrite(context)) return@runCatching false
-    val snapshot = readDeviceSliders(context)
-    if (snapshot.automaticBrightness != false) return@runCatching false
-    val current = snapshot.brightness ?: return@runCatching false
-    // Do not write a value of zero (which could leave some displays too dim to see).
-    val value = requested.coerceIn(maxOf(1, current.min), current.max)
-    if (current.value == value) return@runCatching true
-    if (!Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, value)) return@runCatching false
-    readDeviceSliders(context).brightness?.value == value
-}.getOrDefault(false)
+private fun setMediaVolume(context: Context, requested: Int): Boolean =
+    runCatching {
+        SystemToolsManager.getInstance(context).requestMediaVolumeStep(requested) == MediaVolumeRequestOutcome.CONFIRMED
+    }.getOrDefault(false)
 
 @Composable
 internal fun QuickDeviceSlidersCard() {
@@ -85,6 +82,16 @@ internal fun QuickDeviceSlidersCard() {
     var snapshot by remember(context) { mutableStateOf(readDeviceSliders(context)) }
     var volumeFailed by remember { mutableStateOf(false) }
     var brightnessFailed by remember { mutableStateOf(false) }
+    var brightnessUnverified by remember { mutableStateOf(false) }
+    val brightnessRequests = remember(context) { Channel<Int>(Channel.CONFLATED) }
+    LaunchedEffect(context, brightnessRequests) {
+        for (requested in brightnessRequests) {
+            val result = SystemToolsManager.getInstance(context).requestDirectBrightness(DirectBrightnessRequest.QuickSliderRaw(requested))
+            brightnessFailed = result == BrightnessRequestOutcome.REJECTED
+            brightnessUnverified = result == BrightnessRequestOutcome.UNVERIFIED
+            snapshot = readDeviceSliders(context)
+        }
+    }
     val volumeLabel = stringResource(R.string.quick_sliders_media_volume)
     val brightnessLabel = stringResource(R.string.quick_sliders_brightness)
 
@@ -102,29 +109,41 @@ internal fun QuickDeviceSlidersCard() {
         val volume = snapshot.volume
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(volumeLabel, style = MaterialTheme.typography.titleMedium)
-            Text(volume?.let { stringResource(R.string.quick_sliders_percent, it.percentage) }
-                ?: stringResource(R.string.quick_sliders_unavailable))
+            Text(
+                volume?.let { stringResource(R.string.quick_sliders_percent, it.percentage) }
+                    ?: stringResource(R.string.quick_sliders_unavailable),
+            )
         }
         if (volume != null) {
-            Slider(value = volume.fraction, onValueChange = { fraction ->
-                volumeFailed = !setMediaVolume(context, volume.valueAt(fraction))
-                snapshot = readDeviceSliders(context)
-            }, steps = (volume.max - volume.min - 1).coerceIn(0, 100),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = volumeLabel })
+            Slider(
+                value = volume.fraction,
+                onValueChange = { fraction ->
+                    volumeFailed = !setMediaVolume(context, volume.valueAt(fraction))
+                    snapshot = readDeviceSliders(context)
+                },
+                steps = (volume.max - volume.min - 1).coerceIn(0, 100),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = volumeLabel },
+            )
         }
         if (volumeFailed) Text(stringResource(R.string.quick_sliders_system_limit), color = MaterialTheme.colorScheme.error)
         val brightness = snapshot.brightness
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(brightnessLabel, style = MaterialTheme.typography.titleMedium)
-            Text(brightness?.let { stringResource(R.string.quick_sliders_percent, it.percentage) }
-                ?: stringResource(R.string.quick_sliders_unavailable))
+            Text(
+                brightness?.let { stringResource(R.string.quick_sliders_percent, it.percentage) }
+                    ?: stringResource(R.string.quick_sliders_unavailable),
+            )
         }
         if (brightness != null) {
-            Slider(value = brightness.fraction, onValueChange = { fraction ->
-                brightnessFailed = !setManualBrightness(context, brightness.valueAt(fraction))
-                snapshot = readDeviceSliders(context)
-            }, enabled = snapshot.canWriteBrightness && snapshot.automaticBrightness == false,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = brightnessLabel })
+            Slider(
+                value = brightness.fraction,
+                onValueChange = { fraction ->
+                    // Coalesce drag updates while the previous verified write is in flight.
+                    brightnessRequests.trySend(brightness.valueAt(fraction))
+                },
+                enabled = snapshot.canWriteBrightness && snapshot.automaticBrightness == false,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = brightnessLabel },
+            )
         }
         if (snapshot.automaticBrightness == true) {
             Text(stringResource(R.string.quick_sliders_auto_brightness))
@@ -139,14 +158,20 @@ internal fun QuickDeviceSlidersCard() {
         if (!snapshot.canWriteBrightness) {
             Text(stringResource(R.string.quick_sliders_permission_help))
             OutlinedButton(onClick = {
-                brightnessFailed = !runCatching {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                        Uri.parse("package:${context.packageName}")))
-                }.isSuccess
+                brightnessFailed =
+                    !runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            ),
+                        )
+                    }.isSuccess
             }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.quick_sliders_permission))
             }
         }
         if (brightnessFailed) Text(stringResource(R.string.quick_sliders_system_limit), color = MaterialTheme.colorScheme.error)
+        if (brightnessUnverified) Text(stringResource(R.string.task_control_requested, brightnessLabel), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

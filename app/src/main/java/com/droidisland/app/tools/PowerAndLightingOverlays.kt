@@ -3,9 +3,6 @@ package com.droidisland.app.tools
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
-import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Color as AndroidColor
-import android.graphics.Paint as AndroidPaint
 import android.graphics.Shader
 import android.view.View
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -46,18 +43,23 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint as AndroidPaint
 
 /**
  * Hardware-accelerated View that renders a strict 1-physical-pixel (1px) black grid across the screen
  * using a repeating BitmapShader so subpixels on OLED/AMOLED screens turn completely off to save power.
  */
-class PixelGridOverlayView(context: Context) : View(context) {
-
-    private val gridPaint = AndroidPaint().apply {
-        isAntiAlias = false
-        isFilterBitmap = false
-        isDither = false
-    }
+class PixelGridOverlayView(
+    context: Context,
+) : View(context) {
+    private val gridPaint =
+        AndroidPaint().apply {
+            isAntiAlias = false
+            isFilterBitmap = false
+            isDither = false
+        }
 
     private var currentSpacing: Int = 0
 
@@ -71,24 +73,33 @@ class PixelGridOverlayView(context: Context) : View(context) {
         if (currentSpacing == clamped && gridPaint.shader != null) return
         currentSpacing = clamped
 
-        val bitmap: Bitmap = when (clamped) {
-            // Mode 2: 2x2 tile with 1 single physical black pixel (25% pixels off)
-            2 -> Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(AndroidColor.TRANSPARENT)
-                setPixel(0, 0, AndroidColor.BLACK)
+        val bitmap: Bitmap =
+            when (clamped) {
+                // Mode 2: 2x2 tile with 1 single physical black pixel (25% pixels off)
+                2 -> {
+                    Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply {
+                        eraseColor(AndroidColor.TRANSPARENT)
+                        setPixel(0, 0, AndroidColor.BLACK)
+                    }
+                }
+
+                // Mode 3: 3x3 tile with 1 single physical black pixel (~11% pixels off, ultra subtle)
+                3 -> {
+                    Bitmap.createBitmap(3, 3, Bitmap.Config.ARGB_8888).apply {
+                        eraseColor(AndroidColor.TRANSPARENT)
+                        setPixel(0, 0, AndroidColor.BLACK)
+                    }
+                }
+
+                // Mode 4: 2x2 checkerboard of 1-physical-pixel black dots (50% pixels off, max saving)
+                else -> {
+                    Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply {
+                        eraseColor(AndroidColor.TRANSPARENT)
+                        setPixel(0, 0, AndroidColor.BLACK)
+                        setPixel(1, 1, AndroidColor.BLACK)
+                    }
+                }
             }
-            // Mode 3: 3x3 tile with 1 single physical black pixel (~11% pixels off, ultra subtle)
-            3 -> Bitmap.createBitmap(3, 3, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(AndroidColor.TRANSPARENT)
-                setPixel(0, 0, AndroidColor.BLACK)
-            }
-            // Mode 4: 2x2 checkerboard of 1-physical-pixel black dots (50% pixels off, max saving)
-            else -> Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(AndroidColor.TRANSPARENT)
-                setPixel(0, 0, AndroidColor.BLACK)
-                setPixel(1, 1, AndroidColor.BLACK)
-            }
-        }
 
         gridPaint.shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         invalidate()
@@ -112,48 +123,52 @@ fun NotificationLightingEffectCanvas(
     thicknessDp: Float,
     animationSpeed: Float,
     modifier: Modifier = Modifier.fillMaxSize(),
-    masterAlpha: Float = 1f
+    masterAlpha: Float = 1f,
 ) {
     val speedMs = (2400f / animationSpeed.coerceIn(0.4f, 2.5f)).toInt().coerceAtLeast(500)
     val infiniteTransition = rememberInfiniteTransition(label = "notifLighting")
     val phase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = speedMs, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "lightingPhase"
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = speedMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+        label = "lightingPhase",
     )
 
     // Smooth harmonic sine breathing instead of linear sawtooth
-    val pulse = remember(phase) {
-        val wave = (0.5f - 0.5f * cos(phase * 2.0 * PI).toFloat())
-        // Apply smoothstep for organic dwell at peaks and troughs
-        val smooth = wave * wave * (3f - 2f * wave)
-        0.32f + 0.68f * smooth
-    }
+    val pulse =
+        remember(phase) {
+            val wave = (0.5f - 0.5f * cos(phase * 2.0 * PI).toFloat())
+            // Apply smoothstep for organic dwell at peaks and troughs
+            val smooth = wave * wave * (3f - 2f * wave)
+            0.32f + 0.68f * smooth
+        }
 
-    val baseColor = remember(colorArgb, isRainbow, phase) {
-        if (isRainbow) {
-            hsvToColor((phase * 360f) % 360f, 0.82f, 1f)
-        } else {
-            Color(colorArgb.toInt())
+    val baseColor =
+        remember(colorArgb, isRainbow, phase) {
+            if (isRainbow) {
+                hsvToColor((phase * 360f) % 360f, 0.82f, 1f)
+            } else {
+                Color(colorArgb.toInt())
+            }
         }
-    }
-    val secondaryColor = remember(colorArgb, isRainbow, phase) {
-        if (isRainbow) {
-            hsvToColor(((phase * 360f) + 72f) % 360f, 0.80f, 1f)
-        } else {
-            // Analogous luminous shift towards cyan/violet highlight for natural optical bloom
-            Color(
-                red = (baseColor.red * 0.68f + 0.32f).coerceIn(0f, 1f),
-                green = (baseColor.green * 0.78f + 0.22f).coerceIn(0f, 1f),
-                blue = (baseColor.blue * 0.85f + 0.15f).coerceIn(0f, 1f),
-                alpha = 1f
-            )
+    val secondaryColor =
+        remember(colorArgb, isRainbow, phase) {
+            if (isRainbow) {
+                hsvToColor(((phase * 360f) + 72f) % 360f, 0.80f, 1f)
+            } else {
+                // Analogous luminous shift towards cyan/violet highlight for natural optical bloom
+                Color(
+                    red = (baseColor.red * 0.68f + 0.32f).coerceIn(0f, 1f),
+                    green = (baseColor.green * 0.78f + 0.22f).coerceIn(0f, 1f),
+                    blue = (baseColor.blue * 0.85f + 0.15f).coerceIn(0f, 1f),
+                    alpha = 1f,
+                )
+            }
         }
-    }
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -163,44 +178,54 @@ fun NotificationLightingEffectCanvas(
         val cornerPx = cornerRadiusDp.dp.toPx().coerceAtMost(min(w, h) / 2f)
         val strokePx = thicknessDp.dp.toPx().coerceAtLeast(2.dp.toPx())
 
-        val clipRoundedPath = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    rect = Rect(0f, 0f, w, h),
-                    cornerRadius = CornerRadius(cornerPx, cornerPx)
+        val clipRoundedPath =
+            Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        rect = Rect(0f, 0f, w, h),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    ),
                 )
-            )
-        }
+            }
 
         clipPath(clipRoundedPath) {
             when (style) {
                 NotificationLightingStyle.SIMPLE_EDGE_GLOW -> {
                     drawSimpleEdgeGlow(w, h, cornerPx, strokePx, baseColor, secondaryColor, phase, pulse * masterAlpha)
                 }
+
                 NotificationLightingStyle.OUTLINE -> {
                     drawCrispOutline(w, h, cornerPx, strokePx, baseColor, secondaryColor, phase, pulse * masterAlpha)
                 }
+
                 NotificationLightingStyle.TOP_FULL_PULSE -> {
                     drawTopFullPulse(w, h, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.DROPLET -> {
                     drawDropletEffect(w, h, cornerPx, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.CORNER_BEAMS -> {
                     drawCornerBeams(w, h, cornerPx, strokePx, baseColor, secondaryColor, pulse, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.NEON_CHASE -> {
                     drawNeonChase(w, h, cornerPx, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.DUAL_SIDE_WAVE -> {
                     drawDualSideWave(w, h, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.STARBURST_PARTICLES -> {
                     drawStarburstParticles(w, h, cornerPx, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.HORIZON_RIPPLE -> {
                     drawHorizonRipple(w, h, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
+
                 NotificationLightingStyle.LASER_SCAN -> {
                     drawLaserScan(w, h, cornerPx, strokePx, baseColor, secondaryColor, phase, masterAlpha)
                 }
@@ -210,9 +235,7 @@ fun NotificationLightingEffectCanvas(
 }
 
 @Composable
-fun ActiveNotificationLightingOverlay(
-    event: ActiveLightingEvent?
-) {
+fun ActiveNotificationLightingOverlay(event: ActiveLightingEvent?) {
     var visible by remember { mutableStateOf(false) }
     var lastEvent by remember { mutableStateOf<ActiveLightingEvent?>(null) }
 
@@ -230,7 +253,7 @@ fun ActiveNotificationLightingOverlay(
     val fadeAlpha by animateFloatAsState(
         targetValue = if (visible && event != null) 1f else 0f,
         animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-        label = "lightingOverlayFade"
+        label = "lightingOverlayFade",
     )
 
     val active = event ?: lastEvent
@@ -242,7 +265,7 @@ fun ActiveNotificationLightingOverlay(
             cornerRadiusDp = active.cornerRadiusDp,
             thicknessDp = active.thicknessDp,
             animationSpeed = active.animationSpeed,
-            masterAlpha = fadeAlpha
+            masterAlpha = fadeAlpha,
         )
     }
 }
@@ -259,7 +282,7 @@ private fun DrawScope.drawOrganicPerimeterBloom(
     brush: Brush,
     alpha: Float,
     coreColor: Color,
-    layers: Int = 6
+    layers: Int = 6,
 ) {
     for (i in layers downTo 1) {
         val ratio = i.toFloat() / layers.toFloat()
@@ -274,7 +297,7 @@ private fun DrawScope.drawOrganicPerimeterBloom(
             size = Size((w - inset * 2f).coerceAtLeast(1f), (h - inset * 2f).coerceAtLeast(1f)),
             cornerRadius = CornerRadius(r, r),
             alpha = layerAlpha,
-            style = Stroke(width = spread)
+            style = Stroke(width = spread),
         )
     }
 
@@ -287,14 +310,14 @@ private fun DrawScope.drawOrganicPerimeterBloom(
         size = Size((w - coreInset * 2f).coerceAtLeast(1f), (h - coreInset * 2f).coerceAtLeast(1f)),
         cornerRadius = CornerRadius(coreCorner, coreCorner),
         alpha = (0.92f * alpha).coerceIn(0f, 1f),
-        style = Stroke(width = baseThickness * 0.85f)
+        style = Stroke(width = baseThickness * 0.85f),
     )
     drawRoundRect(
         color = Color.White.copy(alpha = (0.55f * alpha).coerceIn(0f, 1f)),
         topLeft = Offset(coreInset, coreInset),
         size = Size((w - coreInset * 2f).coerceAtLeast(1f), (h - coreInset * 2f).coerceAtLeast(1f)),
         cornerRadius = CornerRadius(coreCorner, coreCorner),
-        style = Stroke(width = (baseThickness * 0.28f).coerceAtLeast(1.5f))
+        style = Stroke(width = (baseThickness * 0.28f).coerceAtLeast(1.5f)),
     )
 }
 
@@ -306,7 +329,7 @@ private fun DrawScope.drawSimpleEdgeGlow(
     color: Color,
     secondary: Color,
     phase: Float,
-    alpha: Float
+    alpha: Float,
 ) {
     val angle = phase * 2f * PI.toFloat()
     val cx = w / 2f + cos(angle) * (w * 0.28f)
@@ -314,11 +337,12 @@ private fun DrawScope.drawSimpleEdgeGlow(
     val ox = w - cx
     val oy = h - cy
 
-    val mainBrush = Brush.linearGradient(
-        colors = listOf(color, secondary, color),
-        start = Offset(cx, cy),
-        end = Offset(ox, oy)
-    )
+    val mainBrush =
+        Brush.linearGradient(
+            colors = listOf(color, secondary, color),
+            start = Offset(cx, cy),
+            end = Offset(ox, oy),
+        )
 
     // Soft ambient edge wash that curves around the corners
     drawOrganicPerimeterBloom(
@@ -329,7 +353,7 @@ private fun DrawScope.drawSimpleEdgeGlow(
         brush = mainBrush,
         alpha = alpha,
         coreColor = color,
-        layers = 7
+        layers = 7,
     )
 }
 
@@ -341,17 +365,18 @@ private fun DrawScope.drawCrispOutline(
     color: Color,
     secondary: Color,
     phase: Float,
-    alpha: Float
+    alpha: Float,
 ) {
     val angle = phase * 2f * PI.toFloat()
     val gx = w / 2f + cos(angle) * (w * 0.45f)
     val gy = h / 2f + sin(angle) * (h * 0.45f)
 
-    val gradientBrush = Brush.linearGradient(
-        colors = listOf(color, secondary, Color.White.copy(alpha = 0.9f), secondary, color),
-        start = Offset(gx, gy),
-        end = Offset(w - gx, h - gy)
-    )
+    val gradientBrush =
+        Brush.linearGradient(
+            colors = listOf(color, secondary, Color.White.copy(alpha = 0.9f), secondary, color),
+            start = Offset(gx, gy),
+            end = Offset(w - gx, h - gy),
+        )
 
     drawOrganicPerimeterBloom(
         w = w,
@@ -361,7 +386,7 @@ private fun DrawScope.drawCrispOutline(
         brush = gradientBrush,
         alpha = alpha,
         coreColor = color,
-        layers = 4
+        layers = 4,
     )
 }
 
@@ -372,7 +397,7 @@ private fun DrawScope.drawTopFullPulse(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     // Smooth cubic ease-out expansion from top
     val easeOut = 1f - (1f - phase).pow(2.6f)
@@ -383,70 +408,81 @@ private fun DrawScope.drawTopFullPulse(
     // 1. Ambient radial crown light at the top camera cutout
     val crownRadius = min(w * 0.85f, h * 0.55f) * (0.45f + 0.55f * easeOut)
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color.White.copy(alpha = (0.55f * fadeEnvelope).coerceIn(0f, 1f)),
-                color.copy(alpha = (0.65f * fadeEnvelope).coerceIn(0f, 1f)),
-                secondary.copy(alpha = (0.28f * fadeEnvelope).coerceIn(0f, 1f)),
-                Color.Transparent
+        brush =
+            Brush.radialGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = (0.55f * fadeEnvelope).coerceIn(0f, 1f)),
+                        color.copy(alpha = (0.65f * fadeEnvelope).coerceIn(0f, 1f)),
+                        secondary.copy(alpha = (0.28f * fadeEnvelope).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+                center = Offset(w / 2f, 0f),
+                radius = crownRadius.coerceAtLeast(10f),
             ),
-            center = Offset(w / 2f, 0f),
-            radius = crownRadius.coerceAtLeast(10f)
-        ),
         radius = crownRadius.coerceAtLeast(10f),
-        center = Offset(w / 2f, 0f)
+        center = Offset(w / 2f, 0f),
     )
 
     // 2. Smooth multi-stop aurora curtain washing down
     val endWashY = (waveY + crestDepth).coerceAtMost(h)
     drawRect(
-        brush = Brush.verticalGradient(
-            0.0f to color.copy(alpha = (0.52f * fadeEnvelope).coerceIn(0f, 1f)),
-            0.45f to secondary.copy(alpha = (0.32f * fadeEnvelope).coerceIn(0f, 1f)),
-            0.78f to color.copy(alpha = (0.68f * fadeEnvelope).coerceIn(0f, 1f)),
-            1.0f to Color.Transparent,
-            startY = 0f,
-            endY = endWashY
-        ),
+        brush =
+            Brush.verticalGradient(
+                0.0f to color.copy(alpha = (0.52f * fadeEnvelope).coerceIn(0f, 1f)),
+                0.45f to secondary.copy(alpha = (0.32f * fadeEnvelope).coerceIn(0f, 1f)),
+                0.78f to color.copy(alpha = (0.68f * fadeEnvelope).coerceIn(0f, 1f)),
+                1.0f to Color.Transparent,
+                startY = 0f,
+                endY = endWashY,
+            ),
         topLeft = Offset(0f, 0f),
-        size = Size(w, endWashY)
+        size = Size(w, endWashY),
     )
 
     // 3. Softly curved organic wavefront with outer halo and bright core
     val arcDrop = crestDepth * 0.38f * (0.6f + 0.4f * easeOut)
-    val wavePath = Path().apply {
-        moveTo(0f, waveY * 0.72f)
-        cubicTo(
-            w * 0.25f, waveY + arcDrop,
-            w * 0.75f, waveY + arcDrop,
-            w, waveY * 0.72f
-        )
-    }
+    val wavePath =
+        Path().apply {
+            moveTo(0f, waveY * 0.72f)
+            cubicTo(
+                w * 0.25f,
+                waveY + arcDrop,
+                w * 0.75f,
+                waveY + arcDrop,
+                w,
+                waveY * 0.72f,
+            )
+        }
     drawPath(
         path = wavePath,
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                secondary.copy(alpha = (0.42f * fadeEnvelope).coerceIn(0f, 1f)),
-                color.copy(alpha = (0.65f * fadeEnvelope).coerceIn(0f, 1f)),
-                secondary.copy(alpha = (0.42f * fadeEnvelope).coerceIn(0f, 1f)),
-                Color.Transparent
-            )
-        ),
-        style = Stroke(width = strokePx * 3.2f, cap = StrokeCap.Round)
+        brush =
+            Brush.horizontalGradient(
+                colors =
+                    listOf(
+                        Color.Transparent,
+                        secondary.copy(alpha = (0.42f * fadeEnvelope).coerceIn(0f, 1f)),
+                        color.copy(alpha = (0.65f * fadeEnvelope).coerceIn(0f, 1f)),
+                        secondary.copy(alpha = (0.42f * fadeEnvelope).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+            ),
+        style = Stroke(width = strokePx * 3.2f, cap = StrokeCap.Round),
     )
     drawPath(
         path = wavePath,
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                color.copy(alpha = (0.85f * fadeEnvelope).coerceIn(0f, 1f)),
-                Color.White.copy(alpha = (0.92f * fadeEnvelope).coerceIn(0f, 1f)),
-                color.copy(alpha = (0.85f * fadeEnvelope).coerceIn(0f, 1f)),
-                Color.Transparent
-            )
-        ),
-        style = Stroke(width = (strokePx * 0.75f).coerceAtLeast(2f), cap = StrokeCap.Round)
+        brush =
+            Brush.horizontalGradient(
+                colors =
+                    listOf(
+                        Color.Transparent,
+                        color.copy(alpha = (0.85f * fadeEnvelope).coerceIn(0f, 1f)),
+                        Color.White.copy(alpha = (0.92f * fadeEnvelope).coerceIn(0f, 1f)),
+                        color.copy(alpha = (0.85f * fadeEnvelope).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+            ),
+        style = Stroke(width = (strokePx * 0.75f).coerceAtLeast(2f), cap = StrokeCap.Round),
     )
 }
 
@@ -458,7 +494,7 @@ private fun DrawScope.drawDropletEffect(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     val centerX = w / 2f
     val impactY = h * 0.14f
@@ -483,24 +519,26 @@ private fun DrawScope.drawDropletEffect(
                 start = Offset(centerX, y1),
                 end = Offset(centerX, y2),
                 strokeWidth = strokePx * (0.2f + 0.85f * f2),
-                cap = StrokeCap.Round
+                cap = StrokeCap.Round,
             )
         }
 
         // Outer halo + glowing white droplet head
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = (0.98f * masterAlpha).coerceIn(0f, 1f)),
-                    color.copy(alpha = (0.88f * masterAlpha).coerceIn(0f, 1f)),
-                    secondary.copy(alpha = (0.35f * masterAlpha).coerceIn(0f, 1f)),
-                    Color.Transparent
+            brush =
+                Brush.radialGradient(
+                    colors =
+                        listOf(
+                            Color.White.copy(alpha = (0.98f * masterAlpha).coerceIn(0f, 1f)),
+                            color.copy(alpha = (0.88f * masterAlpha).coerceIn(0f, 1f)),
+                            secondary.copy(alpha = (0.35f * masterAlpha).coerceIn(0f, 1f)),
+                            Color.Transparent,
+                        ),
+                    center = Offset(centerX, curY),
+                    radius = dropRadius * 2.8f,
                 ),
-                center = Offset(centerX, curY),
-                radius = dropRadius * 2.8f
-            ),
             radius = dropRadius * 2.8f,
-            center = Offset(centerX, curY)
+            center = Offset(centerX, curY),
         )
     } else {
         // Phase 2: Decelerating concentric water ripples + perimeter energy wave
@@ -512,17 +550,19 @@ private fun DrawScope.drawDropletEffect(
             val flashAlpha = (1f - rawRipple / 0.35f).pow(2f) * masterAlpha
             val flashRad = (strokePx * 5f).coerceAtLeast(28.dp.toPx()) * (0.6f + rawRipple)
             drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = (0.85f * flashAlpha).coerceIn(0f, 1f)),
-                        color.copy(alpha = (0.55f * flashAlpha).coerceIn(0f, 1f)),
-                        Color.Transparent
+                brush =
+                    Brush.radialGradient(
+                        colors =
+                            listOf(
+                                Color.White.copy(alpha = (0.85f * flashAlpha).coerceIn(0f, 1f)),
+                                color.copy(alpha = (0.55f * flashAlpha).coerceIn(0f, 1f)),
+                                Color.Transparent,
+                            ),
+                        center = Offset(centerX, impactY),
+                        radius = flashRad,
                     ),
-                    center = Offset(centerX, impactY),
-                    radius = flashRad
-                ),
                 radius = flashRad,
-                center = Offset(centerX, impactY)
+                center = Offset(centerX, impactY),
             )
         }
 
@@ -541,14 +581,14 @@ private fun DrawScope.drawDropletEffect(
                     color = c.copy(alpha = (0.28f * ringAlpha).coerceIn(0f, 1f)),
                     radius = r,
                     center = Offset(centerX, impactY),
-                    style = Stroke(width = ringStroke * 3.0f)
+                    style = Stroke(width = ringStroke * 3.0f),
                 )
                 // Crisp inner ripple crest
                 drawCircle(
                     color = c.copy(alpha = (0.88f * ringAlpha).coerceIn(0f, 1f)),
                     radius = r,
                     center = Offset(centerX, impactY),
-                    style = Stroke(width = ringStroke)
+                    style = Stroke(width = ringStroke),
                 )
             }
         }
@@ -564,17 +604,18 @@ private fun DrawScope.drawCornerBeams(
     secondary: Color,
     pulse: Float,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     val inset = strokePx / 2f
-    val perimPath = Path().apply {
-        addRoundRect(
-            RoundRect(
-                rect = Rect(inset, inset, w - inset, h - inset),
-                cornerRadius = CornerRadius(cornerPx, cornerPx)
+    val perimPath =
+        Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = Rect(inset, inset, w - inset, h - inset),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                ),
             )
-        )
-    }
+        }
     val measure = PathMeasure()
     measure.setPath(perimPath, true)
     val totalLen = measure.length
@@ -583,29 +624,32 @@ private fun DrawScope.drawCornerBeams(
     val alpha = (0.48f + 0.52f * pulse) * masterAlpha
     val cornerGlowRadius = min(w, h) * (0.26f + 0.10f * pulse)
 
-    val corners = listOf(
-        Offset(0f, 0f),
-        Offset(w, 0f),
-        Offset(w, h),
-        Offset(0f, h)
-    )
+    val corners =
+        listOf(
+            Offset(0f, 0f),
+            Offset(w, 0f),
+            Offset(w, h),
+            Offset(0f, h),
+        )
     corners.forEachIndexed { idx, corner ->
         val harmonic = 0.5f + 0.5f * sin((phase * 2f * PI + idx * PI * 0.5)).toFloat()
         val c = if (idx % 2 == 0) color else secondary
         val rad = cornerGlowRadius * (0.85f + 0.25f * harmonic)
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = (0.55f * alpha).coerceIn(0f, 1f)),
-                    c.copy(alpha = (0.72f * alpha).coerceIn(0f, 1f)),
-                    c.copy(alpha = (0.22f * alpha).coerceIn(0f, 1f)),
-                    Color.Transparent
+            brush =
+                Brush.radialGradient(
+                    colors =
+                        listOf(
+                            Color.White.copy(alpha = (0.55f * alpha).coerceIn(0f, 1f)),
+                            c.copy(alpha = (0.72f * alpha).coerceIn(0f, 1f)),
+                            c.copy(alpha = (0.22f * alpha).coerceIn(0f, 1f)),
+                            Color.Transparent,
+                        ),
+                    center = corner,
+                    radius = rad.coerceAtLeast(10f),
                 ),
-                center = corner,
-                radius = rad.coerceAtLeast(10f)
-            ),
             radius = rad.coerceAtLeast(10f),
-            center = corner
+            center = corner,
         )
 
         // Draw smooth tapered corner arcs along the exact RoundRect path
@@ -626,13 +670,13 @@ private fun DrawScope.drawCornerBeams(
             drawPath(
                 path = seg,
                 color = c.copy(alpha = (0.88f * segFalloff * alpha).coerceIn(0f, 1f)),
-                style = Stroke(width = strokePx * (0.4f + 1.1f * segFalloff), cap = StrokeCap.Round)
+                style = Stroke(width = strokePx * (0.4f + 1.1f * segFalloff), cap = StrokeCap.Round),
             )
             if (segFalloff > 0.65f) {
                 drawPath(
                     path = seg,
                     color = Color.White.copy(alpha = (0.75f * segFalloff * alpha).coerceIn(0f, 1f)),
-                    style = Stroke(width = strokePx * 0.4f, cap = StrokeCap.Round)
+                    style = Stroke(width = strokePx * 0.4f, cap = StrokeCap.Round),
                 )
             }
         }
@@ -647,17 +691,18 @@ private fun DrawScope.drawNeonChase(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     val inset = strokePx / 2f
-    val perimPath = Path().apply {
-        addRoundRect(
-            RoundRect(
-                rect = Rect(inset, inset, w - inset, h - inset),
-                cornerRadius = CornerRadius(cornerPx, cornerPx)
+    val perimPath =
+        Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = Rect(inset, inset, w - inset, h - inset),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                ),
             )
-        )
-    }
+        }
     val measure = PathMeasure()
     measure.setPath(perimPath, true)
     val totalLen = measure.length
@@ -667,7 +712,7 @@ private fun DrawScope.drawNeonChase(
     drawPath(
         path = perimPath,
         color = color.copy(alpha = (0.12f * masterAlpha).coerceIn(0f, 1f)),
-        style = Stroke(width = strokePx * 0.6f)
+        style = Stroke(width = strokePx * 0.6f),
     )
 
     // Two opposing neon comets with smooth multi-segment tapered tails & glowing heads
@@ -699,13 +744,13 @@ private fun DrawScope.drawNeonChase(
             drawPath(
                 path = segPath,
                 color = cometColor.copy(alpha = (0.34f * easedT * masterAlpha).coerceIn(0f, 1f)),
-                style = Stroke(width = strokePx * (0.8f + 2.1f * easedT), cap = StrokeCap.Round)
+                style = Stroke(width = strokePx * (0.8f + 2.1f * easedT), cap = StrokeCap.Round),
             )
             // Core neon body
             drawPath(
                 path = segPath,
                 color = cometColor.copy(alpha = (0.95f * easedT * masterAlpha).coerceIn(0f, 1f)),
-                style = Stroke(width = strokePx * (0.25f + 0.85f * easedT), cap = StrokeCap.Round)
+                style = Stroke(width = strokePx * (0.25f + 0.85f * easedT), cap = StrokeCap.Round),
             )
             // Hot white core near head
             if (t > 0.72f) {
@@ -713,7 +758,7 @@ private fun DrawScope.drawNeonChase(
                 drawPath(
                     path = segPath,
                     color = Color.White.copy(alpha = (0.85f * headHot * masterAlpha).coerceIn(0f, 1f)),
-                    style = Stroke(width = strokePx * 0.42f * headHot, cap = StrokeCap.Round)
+                    style = Stroke(width = strokePx * 0.42f * headHot, cap = StrokeCap.Round),
                 )
             }
         }
@@ -722,17 +767,19 @@ private fun DrawScope.drawNeonChase(
         val headPos = measure.getPosition(headDist)
         val orbRadius = (strokePx * 2.6f).coerceAtLeast(12.dp.toPx())
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = (0.95f * masterAlpha).coerceIn(0f, 1f)),
-                    cometColor.copy(alpha = (0.75f * masterAlpha).coerceIn(0f, 1f)),
-                    Color.Transparent
+            brush =
+                Brush.radialGradient(
+                    colors =
+                        listOf(
+                            Color.White.copy(alpha = (0.95f * masterAlpha).coerceIn(0f, 1f)),
+                            cometColor.copy(alpha = (0.75f * masterAlpha).coerceIn(0f, 1f)),
+                            Color.Transparent,
+                        ),
+                    center = headPos,
+                    radius = orbRadius,
                 ),
-                center = headPos,
-                radius = orbRadius
-            ),
             radius = orbRadius,
-            center = headPos
+            center = headPos,
         )
     }
 }
@@ -744,7 +791,7 @@ private fun DrawScope.drawDualSideWave(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     val steps = 64
     val amp = (strokePx * 2.2f).coerceAtLeast(14.dp.toPx())
@@ -755,26 +802,28 @@ private fun DrawScope.drawDualSideWave(
     val focusSpan = h * 0.55f
 
     drawRect(
-        brush = Brush.horizontalGradient(
-            0.0f to color.copy(alpha = (0.58f * masterAlpha).coerceIn(0f, 1f)),
-            0.4f to secondary.copy(alpha = (0.24f * masterAlpha).coerceIn(0f, 1f)),
-            1.0f to Color.Transparent,
-            startX = 0f,
-            endX = glowWidth
-        ),
+        brush =
+            Brush.horizontalGradient(
+                0.0f to color.copy(alpha = (0.58f * masterAlpha).coerceIn(0f, 1f)),
+                0.4f to secondary.copy(alpha = (0.24f * masterAlpha).coerceIn(0f, 1f)),
+                1.0f to Color.Transparent,
+                startX = 0f,
+                endX = glowWidth,
+            ),
         topLeft = Offset(0f, 0f),
-        size = Size(glowWidth, h)
+        size = Size(glowWidth, h),
     )
     drawRect(
-        brush = Brush.horizontalGradient(
-            0.0f to Color.Transparent,
-            0.6f to secondary.copy(alpha = (0.24f * masterAlpha).coerceIn(0f, 1f)),
-            1.0f to color.copy(alpha = (0.58f * masterAlpha).coerceIn(0f, 1f)),
-            startX = w - glowWidth,
-            endX = w
-        ),
+        brush =
+            Brush.horizontalGradient(
+                0.0f to Color.Transparent,
+                0.6f to secondary.copy(alpha = (0.24f * masterAlpha).coerceIn(0f, 1f)),
+                1.0f to color.copy(alpha = (0.58f * masterAlpha).coerceIn(0f, 1f)),
+                startX = w - glowWidth,
+                endX = w,
+            ),
         topLeft = Offset(w - glowWidth, 0f),
-        size = Size(glowWidth, h)
+        size = Size(glowWidth, h),
     )
 
     // Render 2 harmonic ribbons per side for fluid silk motion
@@ -805,40 +854,42 @@ private fun DrawScope.drawDualSideWave(
 
         val rColor = if (ribbon == 0) color else secondary
         val rAlpha = (if (ribbon == 0) 0.92f else 0.58f) * masterAlpha
-        val vBrush = Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                rColor.copy(alpha = (rAlpha * 0.7f).coerceIn(0f, 1f)),
-                Color.White.copy(alpha = (rAlpha * 0.9f).coerceIn(0f, 1f)),
-                rColor.copy(alpha = (rAlpha * 0.7f).coerceIn(0f, 1f)),
-                Color.Transparent
-            ),
-            startY = (waveFocusY - focusSpan).coerceAtLeast(0f),
-            endY = (waveFocusY + focusSpan).coerceAtMost(h)
-        )
+        val vBrush =
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.Transparent,
+                        rColor.copy(alpha = (rAlpha * 0.7f).coerceIn(0f, 1f)),
+                        Color.White.copy(alpha = (rAlpha * 0.9f).coerceIn(0f, 1f)),
+                        rColor.copy(alpha = (rAlpha * 0.7f).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+                startY = (waveFocusY - focusSpan).coerceAtLeast(0f),
+                endY = (waveFocusY + focusSpan).coerceAtMost(h),
+            )
 
         // Outer ribbon bloom
         drawPath(
             path = leftPath,
             color = rColor.copy(alpha = (0.30f * rAlpha).coerceIn(0f, 1f)),
-            style = Stroke(width = strokePx * 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = strokePx * 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         drawPath(
             path = rightPath,
             color = rColor.copy(alpha = (0.30f * rAlpha).coerceIn(0f, 1f)),
-            style = Stroke(width = strokePx * 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = strokePx * 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
         // Core ribbon
         drawPath(
             path = leftPath,
             brush = vBrush,
-            style = Stroke(width = strokePx * (if (ribbon == 0) 0.95f else 0.6f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = strokePx * (if (ribbon == 0) 0.95f else 0.6f), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         drawPath(
             path = rightPath,
             brush = vBrush,
-            style = Stroke(width = strokePx * (if (ribbon == 0) 0.95f else 0.6f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = strokePx * (if (ribbon == 0) 0.95f else 0.6f), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }
@@ -851,17 +902,18 @@ private fun DrawScope.drawStarburstParticles(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     val inset = strokePx
-    val perimPath = Path().apply {
-        addRoundRect(
-            RoundRect(
-                rect = Rect(inset, inset, w - inset, h - inset),
-                cornerRadius = CornerRadius(cornerPx, cornerPx)
+    val perimPath =
+        Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = Rect(inset, inset, w - inset, h - inset),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                ),
             )
-        )
-    }
+        }
     val measure = PathMeasure()
     measure.setPath(perimPath, true)
     val totalLen = measure.length
@@ -871,7 +923,7 @@ private fun DrawScope.drawStarburstParticles(
     drawPath(
         path = perimPath,
         color = color.copy(alpha = (0.16f * masterAlpha).coerceIn(0f, 1f)),
-        style = Stroke(width = strokePx * 1.4f)
+        style = Stroke(width = strokePx * 1.4f),
     )
 
     val particleCount = 32
@@ -889,18 +941,20 @@ private fun DrawScope.drawStarburstParticles(
 
         // Soft outer bokeh halo
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = (0.95f * twinkle * masterAlpha).coerceIn(0f, 1f)),
-                    pColor.copy(alpha = (0.72f * twinkle * masterAlpha).coerceIn(0f, 1f)),
-                    pColor.copy(alpha = (0.18f * twinkle * masterAlpha).coerceIn(0f, 1f)),
-                    Color.Transparent
+            brush =
+                Brush.radialGradient(
+                    colors =
+                        listOf(
+                            Color.White.copy(alpha = (0.95f * twinkle * masterAlpha).coerceIn(0f, 1f)),
+                            pColor.copy(alpha = (0.72f * twinkle * masterAlpha).coerceIn(0f, 1f)),
+                            pColor.copy(alpha = (0.18f * twinkle * masterAlpha).coerceIn(0f, 1f)),
+                            Color.Transparent,
+                        ),
+                    center = pos,
+                    radius = (pRadius * 2.8f).coerceAtLeast(4f),
                 ),
-                center = pos,
-                radius = (pRadius * 2.8f).coerceAtLeast(4f)
-            ),
             radius = (pRadius * 2.8f).coerceAtLeast(4f),
-            center = pos
+            center = pos,
         )
 
         // Subtle 4-point star flare on brightest sparkles
@@ -912,14 +966,14 @@ private fun DrawScope.drawStarburstParticles(
                 start = Offset(pos.x - flareLen, pos.y),
                 end = Offset(pos.x + flareLen, pos.y),
                 strokeWidth = (strokePx * 0.22f).coerceAtLeast(1.2f),
-                cap = StrokeCap.Round
+                cap = StrokeCap.Round,
             )
             drawLine(
                 color = Color.White.copy(alpha = flareAlpha),
                 start = Offset(pos.x, pos.y - flareLen),
                 end = Offset(pos.x, pos.y + flareLen),
                 strokeWidth = (strokePx * 0.22f).coerceAtLeast(1.2f),
-                cap = StrokeCap.Round
+                cap = StrokeCap.Round,
             )
         }
     }
@@ -932,29 +986,31 @@ private fun DrawScope.drawHorizonRipple(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     val maxReach = h * 0.26f
 
     // Ambient horizon glow at top and bottom edges
     val ambientReach = maxReach * 0.65f
     drawRect(
-        brush = Brush.verticalGradient(
-            listOf(color.copy(alpha = (0.38f * masterAlpha).coerceIn(0f, 1f)), Color.Transparent),
-            startY = 0f,
-            endY = ambientReach
-        ),
+        brush =
+            Brush.verticalGradient(
+                listOf(color.copy(alpha = (0.38f * masterAlpha).coerceIn(0f, 1f)), Color.Transparent),
+                startY = 0f,
+                endY = ambientReach,
+            ),
         topLeft = Offset(0f, 0f),
-        size = Size(w, ambientReach)
+        size = Size(w, ambientReach),
     )
     drawRect(
-        brush = Brush.verticalGradient(
-            listOf(Color.Transparent, secondary.copy(alpha = (0.38f * masterAlpha).coerceIn(0f, 1f))),
-            startY = h - ambientReach,
-            endY = h
-        ),
+        brush =
+            Brush.verticalGradient(
+                listOf(Color.Transparent, secondary.copy(alpha = (0.38f * masterAlpha).coerceIn(0f, 1f))),
+                startY = h - ambientReach,
+                endY = h,
+            ),
         topLeft = Offset(0f, h - ambientReach),
-        size = Size(w, ambientReach)
+        size = Size(w, ambientReach),
     )
 
     for (i in 0..2) {
@@ -968,46 +1024,58 @@ private fun DrawScope.drawHorizonRipple(
         val c = if (i % 2 == 0) color else secondary
         val strokeW = (strokePx * (1.3f - easedP * 0.65f)).coerceAtLeast(1.5f)
 
-        val hBrush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                c.copy(alpha = (0.85f * alpha).coerceIn(0f, 1f)),
-                Color.White.copy(alpha = (0.92f * alpha).coerceIn(0f, 1f)),
-                c.copy(alpha = (0.85f * alpha).coerceIn(0f, 1f)),
-                Color.Transparent
+        val hBrush =
+            Brush.horizontalGradient(
+                colors =
+                    listOf(
+                        Color.Transparent,
+                        c.copy(alpha = (0.85f * alpha).coerceIn(0f, 1f)),
+                        Color.White.copy(alpha = (0.92f * alpha).coerceIn(0f, 1f)),
+                        c.copy(alpha = (0.85f * alpha).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
             )
-        )
-        val glowBrush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                c.copy(alpha = (0.32f * alpha).coerceIn(0f, 1f)),
-                c.copy(alpha = (0.48f * alpha).coerceIn(0f, 1f)),
-                c.copy(alpha = (0.32f * alpha).coerceIn(0f, 1f)),
-                Color.Transparent
+        val glowBrush =
+            Brush.horizontalGradient(
+                colors =
+                    listOf(
+                        Color.Transparent,
+                        c.copy(alpha = (0.32f * alpha).coerceIn(0f, 1f)),
+                        c.copy(alpha = (0.48f * alpha).coerceIn(0f, 1f)),
+                        c.copy(alpha = (0.32f * alpha).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
             )
-        )
 
         // Top horizon ripple arc
-        val topPath = Path().apply {
-            moveTo(0f, offset * 0.25f)
-            cubicTo(
-                w * 0.28f, offset * 1.25f,
-                w * 0.72f, offset * 1.25f,
-                w, offset * 0.25f
-            )
-        }
+        val topPath =
+            Path().apply {
+                moveTo(0f, offset * 0.25f)
+                cubicTo(
+                    w * 0.28f,
+                    offset * 1.25f,
+                    w * 0.72f,
+                    offset * 1.25f,
+                    w,
+                    offset * 0.25f,
+                )
+            }
         drawPath(path = topPath, brush = glowBrush, style = Stroke(width = strokeW * 2.8f, cap = StrokeCap.Round))
         drawPath(path = topPath, brush = hBrush, style = Stroke(width = strokeW, cap = StrokeCap.Round))
 
         // Bottom horizon ripple arc
-        val botPath = Path().apply {
-            moveTo(0f, h - offset * 0.25f)
-            cubicTo(
-                w * 0.28f, h - offset * 1.25f,
-                w * 0.72f, h - offset * 1.25f,
-                w, h - offset * 0.25f
-            )
-        }
+        val botPath =
+            Path().apply {
+                moveTo(0f, h - offset * 0.25f)
+                cubicTo(
+                    w * 0.28f,
+                    h - offset * 1.25f,
+                    w * 0.72f,
+                    h - offset * 1.25f,
+                    w,
+                    h - offset * 0.25f,
+                )
+            }
         drawPath(path = botPath, brush = glowBrush, style = Stroke(width = strokeW * 2.8f, cap = StrokeCap.Round))
         drawPath(path = botPath, brush = hBrush, style = Stroke(width = strokeW, cap = StrokeCap.Round))
     }
@@ -1021,7 +1089,7 @@ private fun DrawScope.drawLaserScan(
     color: Color,
     secondary: Color,
     phase: Float,
-    masterAlpha: Float
+    masterAlpha: Float,
 ) {
     // Smooth cosine harmonic ping-pong instead of robotic linear bounce
     val smoothPingPong = (0.5f - 0.5f * cos(phase * 2.0 * PI).toFloat())
@@ -1029,97 +1097,115 @@ private fun DrawScope.drawLaserScan(
     val beamHalfHeight = (strokePx * 5.2f).coerceAtLeast(36.dp.toPx())
 
     // Subtle perimeter frame that intensifies near the current scanY
-    val rimBrush = Brush.verticalGradient(
-        colors = listOf(
-            color.copy(alpha = (0.18f * masterAlpha).coerceIn(0f, 1f)),
-            secondary.copy(alpha = (0.75f * masterAlpha).coerceIn(0f, 1f)),
-            Color.White.copy(alpha = (0.92f * masterAlpha).coerceIn(0f, 1f)),
-            secondary.copy(alpha = (0.75f * masterAlpha).coerceIn(0f, 1f)),
-            color.copy(alpha = (0.18f * masterAlpha).coerceIn(0f, 1f))
-        ),
-        startY = (scanY - h * 0.35f).coerceAtLeast(0f),
-        endY = (scanY + h * 0.35f).coerceAtMost(h)
-    )
+    val rimBrush =
+        Brush.verticalGradient(
+            colors =
+                listOf(
+                    color.copy(alpha = (0.18f * masterAlpha).coerceIn(0f, 1f)),
+                    secondary.copy(alpha = (0.75f * masterAlpha).coerceIn(0f, 1f)),
+                    Color.White.copy(alpha = (0.92f * masterAlpha).coerceIn(0f, 1f)),
+                    secondary.copy(alpha = (0.75f * masterAlpha).coerceIn(0f, 1f)),
+                    color.copy(alpha = (0.18f * masterAlpha).coerceIn(0f, 1f)),
+                ),
+            startY = (scanY - h * 0.35f).coerceAtLeast(0f),
+            endY = (scanY + h * 0.35f).coerceAtMost(h),
+        )
     drawRoundRect(
         brush = rimBrush,
         topLeft = Offset(strokePx / 2f, strokePx / 2f),
         size = Size(w - strokePx, h - strokePx),
         cornerRadius = CornerRadius(cornerPx, cornerPx),
-        style = Stroke(width = strokePx * 0.75f)
+        style = Stroke(width = strokePx * 0.75f),
     )
 
     // Soft atmospheric laser wash
     drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                secondary.copy(alpha = (0.28f * masterAlpha).coerceIn(0f, 1f)),
-                color.copy(alpha = (0.72f * masterAlpha).coerceIn(0f, 1f)),
-                secondary.copy(alpha = (0.28f * masterAlpha).coerceIn(0f, 1f)),
-                Color.Transparent
+        brush =
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.Transparent,
+                        secondary.copy(alpha = (0.28f * masterAlpha).coerceIn(0f, 1f)),
+                        color.copy(alpha = (0.72f * masterAlpha).coerceIn(0f, 1f)),
+                        secondary.copy(alpha = (0.28f * masterAlpha).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+                startY = scanY - beamHalfHeight,
+                endY = scanY + beamHalfHeight,
             ),
-            startY = scanY - beamHalfHeight,
-            endY = scanY + beamHalfHeight
-        ),
         topLeft = Offset(0f, (scanY - beamHalfHeight).coerceAtLeast(0f)),
-        size = Size(w, beamHalfHeight * 2f)
+        size = Size(w, beamHalfHeight * 2f),
     )
 
     // Tapered horizontal laser core line
     drawLine(
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                color.copy(alpha = (0.65f * masterAlpha).coerceIn(0f, 1f)),
-                Color.White.copy(alpha = (0.96f * masterAlpha).coerceIn(0f, 1f)),
-                color.copy(alpha = (0.65f * masterAlpha).coerceIn(0f, 1f))
-            )
-        ),
+        brush =
+            Brush.horizontalGradient(
+                colors =
+                    listOf(
+                        color.copy(alpha = (0.65f * masterAlpha).coerceIn(0f, 1f)),
+                        Color.White.copy(alpha = (0.96f * masterAlpha).coerceIn(0f, 1f)),
+                        color.copy(alpha = (0.65f * masterAlpha).coerceIn(0f, 1f)),
+                    ),
+            ),
         start = Offset(0f, scanY),
         end = Offset(w, scanY),
         strokeWidth = (strokePx * 0.55f).coerceAtLeast(2f),
-        cap = StrokeCap.Round
+        cap = StrokeCap.Round,
     )
 
     // Bright edge contact nodes where the laser meets the left & right screen edges
     val nodeRadius = (strokePx * 3.0f).coerceAtLeast(14.dp.toPx())
     listOf(Offset(0f, scanY), Offset(w, scanY)).forEach { edgePos ->
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = (0.95f * masterAlpha).coerceIn(0f, 1f)),
-                    color.copy(alpha = (0.70f * masterAlpha).coerceIn(0f, 1f)),
-                    Color.Transparent
+            brush =
+                Brush.radialGradient(
+                    colors =
+                        listOf(
+                            Color.White.copy(alpha = (0.95f * masterAlpha).coerceIn(0f, 1f)),
+                            color.copy(alpha = (0.70f * masterAlpha).coerceIn(0f, 1f)),
+                            Color.Transparent,
+                        ),
+                    center = edgePos,
+                    radius = nodeRadius,
                 ),
-                center = edgePos,
-                radius = nodeRadius
-            ),
             radius = nodeRadius,
-            center = edgePos
+            center = edgePos,
         )
     }
 }
 
-private fun hsvToColor(hue: Float, saturation: Float, value: Float): Color {
+private fun hsvToColor(
+    hue: Float,
+    saturation: Float,
+    value: Float,
+): Color {
     val h = ((hue % 360f) + 360f) % 360f
     val c = value * saturation
     val x = c * (1f - kotlin.math.abs(((h / 60f) % 2f) - 1f))
     val m = value - c
-    val (r1, g1, b1) = when {
-        h < 60f -> Triple(c, x, 0f)
-        h < 120f -> Triple(x, c, 0f)
-        h < 180f -> Triple(0f, c, x)
-        h < 240f -> Triple(0f, x, c)
-        h < 300f -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
+    val (r1, g1, b1) =
+        when {
+            h < 60f -> Triple(c, x, 0f)
+            h < 120f -> Triple(x, c, 0f)
+            h < 180f -> Triple(0f, c, x)
+            h < 240f -> Triple(0f, x, c)
+            h < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
     return Color(red = r1 + m, green = g1 + m, blue = b1 + m, alpha = 1f)
 }
 
 /**
  * Full-screen hardware-accelerated color tint / reading mode filter overlay.
  */
-class ScreenTintOverlayView(context: Context) : View(context) {
-    fun updateTint(colorArgb: Long, intensityPercent: Int) {
+class ScreenTintOverlayView(
+    context: Context,
+) : View(context) {
+    fun updateTint(
+        colorArgb: Long,
+        intensityPercent: Int,
+    ) {
         val alpha = ((intensityPercent.coerceIn(5, 75) / 100f) * 255f).toInt().coerceIn(10, 200)
         val c = colorArgb.toInt()
         val r = AndroidColor.red(c)
@@ -1128,4 +1214,3 @@ class ScreenTintOverlayView(context: Context) : View(context) {
         setBackgroundColor(AndroidColor.argb(alpha, r, g, b))
     }
 }
-

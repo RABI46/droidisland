@@ -1,0 +1,7 @@
+<resources>
+    <string name="battery_setting_pending">Wird angewendet…</string>
+    <string name="battery_setting_observed_on">Aktiv bestätigt</string>
+    <string name="battery_setting_observed_off">Inaktiv bestätigt</string>
+    <string name="battery_setting_unknown">Status nicht bestätigt</string>
+    <string name="battery_setting_retry">Erneut versuchen</string>
+</resources>

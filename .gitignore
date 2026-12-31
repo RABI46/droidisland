@@ -25,3 +25,6 @@ release/
 # Local build logs
 build.log
 test.log
+
+# Local Desloppify audit state
+.desloppify/

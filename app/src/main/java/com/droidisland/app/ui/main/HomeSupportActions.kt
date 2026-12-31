@@ -16,7 +16,10 @@ import androidx.compose.ui.unit.dp
 import com.droidisland.app.R
 
 @Composable
-internal fun HomeSupportActions(onDonate: () -> Unit, onOpenPlus: () -> Unit) {
+internal fun HomeSupportActions(
+    onDonate: () -> Unit,
+    onOpenPlus: () -> Unit,
+) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

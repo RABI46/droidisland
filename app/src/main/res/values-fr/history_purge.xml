@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_history_purge_pending">L’enregistrement de l’historique est désactivé. La suppression de l’historique précédemment enregistré n’a pas été confirmée.</string>
+    <string name="notifications_history_purge_retry">Réessayer la suppression</string>
+</resources>

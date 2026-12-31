@@ -6,18 +6,16 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.view.Choreographer
-import android.view.WindowManager
-import com.droidisland.app.island.IslandStateManager
-import com.droidisland.app.model.FpsInfo
-import com.droidisland.app.model.RamInfo
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.Choreographer
+import android.view.WindowManager
 import com.droidisland.app.R
+import com.droidisland.app.island.IslandStateManager
+import com.droidisland.app.model.FpsInfo
 import com.droidisland.app.model.IslandSettings
 import com.droidisland.app.model.NetworkSpeedInfo
+import com.droidisland.app.model.RamInfo
 import com.droidisland.app.model.WeatherInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,8 +33,9 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
-class PersistentWidgetTelemetryManager(private val context: Context) {
-
+class PersistentWidgetTelemetryManager(
+    private val context: Context,
+) {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var networkJob: Job? = null
     private var weatherJob: Job? = null
@@ -55,65 +54,74 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
     private var alarmRefreshJob: Job? = null
     private var isAlarmMonitoring = false
 
-    private val alarmReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: android.content.Intent?) {
-            checkNextAlarm()
+    private val alarmReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(
+                context: Context?,
+                intent: android.content.Intent?,
+            ) {
+                checkNextAlarm()
+            }
         }
-    }
 
     // FPS Tracking via Choreographer
     private var frameCount = 0
     private var lastFpsTimestampNs = 0L
     private var maxDisplayHz = 60
 
-    private val frameCallback = object : Choreographer.FrameCallback {
-        override fun doFrame(frameTimeNanos: Long) {
-            if (!isFpsRunning) return
-            frameCount++
-            if (lastFpsTimestampNs == 0L) {
-                lastFpsTimestampNs = frameTimeNanos
-            } else {
-                val deltaNs = frameTimeNanos - lastFpsTimestampNs
-                if (deltaNs >= 1_000_000_000L) { // 1 second interval
-                    val elapsedSeconds = deltaNs.toDouble() / 1_000_000_000.0
-                    val measuredFps = (frameCount / elapsedSeconds).roundToInt().coerceIn(10, 240)
-                    val frameTime = if (measuredFps > 0) (1000f / measuredFps) else 16.6f
-                    val isSmooth = measuredFps >= (maxDisplayHz * 0.85f).roundToInt()
-
-                    IslandStateManager.updateFps(
-                        FpsInfo(
-                            fps = measuredFps,
-                            refreshRateHz = maxDisplayHz,
-                            frameTimeMs = frameTime,
-                            isSmooth = isSmooth
-                        )
-                    )
-                    frameCount = 0
+    private val frameCallback =
+        object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (!isFpsRunning) return
+                frameCount++
+                if (lastFpsTimestampNs == 0L) {
                     lastFpsTimestampNs = frameTimeNanos
+                } else {
+                    val deltaNs = frameTimeNanos - lastFpsTimestampNs
+                    if (deltaNs >= 1_000_000_000L) { // 1 second interval
+                        val elapsedSeconds = deltaNs.toDouble() / 1_000_000_000.0
+                        val measuredFps = (frameCount / elapsedSeconds).roundToInt().coerceIn(10, 240)
+                        val frameTime = if (measuredFps > 0) (1000f / measuredFps) else 16.6f
+                        val isSmooth = measuredFps >= (maxDisplayHz * 0.85f).roundToInt()
+
+                        IslandStateManager.updateFps(
+                            FpsInfo(
+                                fps = measuredFps,
+                                refreshRateHz = maxDisplayHz,
+                                frameTimeMs = frameTime,
+                                isSmooth = isSmooth,
+                            ),
+                        )
+                        frameCount = 0
+                        lastFpsTimestampNs = frameTimeNanos
+                    }
+                }
+                if (isFpsRunning) {
+                    Choreographer.getInstance().postFrameCallback(this)
                 }
             }
-            if (isFpsRunning) {
-                Choreographer.getInstance().postFrameCallback(this)
-            }
         }
-    }
+
+    private var ownedRefreshWeather: (() -> Unit)? = null
+    private var ownedResetNetworkSession: (() -> Unit)? = null
+    private var ownedRecalibrateFps: (() -> Unit)? = null
 
     fun start(settings: IslandSettings? = null) {
-        IslandStateManager.onRefreshWeather = {
+        val refreshWeather: () -> Unit = {
             weatherLocation?.let { startWeatherMonitoring(it) }
         }
-        IslandStateManager.onResetNetworkSession = {
+        val resetNetworkSession: () -> Unit = {
             totalSessionBytes = 0L
             prevRxBytes = TrafficStats.getTotalRxBytes()
             prevTxBytes = TrafficStats.getTotalTxBytes()
             val cur = IslandStateManager.networkSpeedInfo.value
             IslandStateManager.updateNetworkSpeed(
                 cur.copy(
-                    sessionTotalMb = 0L
-                )
+                    sessionTotalMb = 0L,
+                ),
             )
         }
-        IslandStateManager.onRecalibrateFps = {
+        val recalibrateFps: () -> Unit = {
             resolveDisplayHz()
             frameCount = 0
             lastFpsTimestampNs = 0L
@@ -122,10 +130,16 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
                     fps = maxDisplayHz,
                     refreshRateHz = maxDisplayHz,
                     frameTimeMs = 1000f / maxDisplayHz.coerceAtLeast(60),
-                    isSmooth = true
-                )
+                    isSmooth = true,
+                ),
             )
         }
+        ownedRefreshWeather = refreshWeather
+        ownedResetNetworkSession = resetNetworkSession
+        ownedRecalibrateFps = recalibrateFps
+        IslandStateManager.onRefreshWeather = refreshWeather
+        IslandStateManager.onResetNetworkSession = resetNetworkSession
+        IslandStateManager.onRecalibrateFps = recalibrateFps
         if (settings != null) {
             updateSettings(settings)
         }
@@ -169,10 +183,16 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             IslandStateManager.updateNetworkSpeed(NetworkSpeedInfo(sessionTotalMb = totalSessionBytes / (1024 * 1024)))
         }
 
-        val location = if (settings.showWeather && settings.isEnabled) {
-            settings.weatherCity.trim().takeIf { it.isNotEmpty() }?.let { "city:$it" }
-                ?: "zone:${TimeZone.getDefault().id}"
-        } else null
+        val location =
+            if (settings.showWeather && settings.isEnabled) {
+                settings.weatherCity
+                    .trim()
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { "city:$it" }
+                    ?: "zone:${TimeZone.getDefault().id}"
+            } else {
+                null
+            }
         if (location != weatherLocation) {
             weatherLocation = location
             weatherJob?.cancel()
@@ -193,52 +213,61 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
         networkJob?.cancel()
         weatherJob?.cancel()
         ramJob?.cancel()
-        IslandStateManager.onRefreshWeather = null
-        IslandStateManager.onResetNetworkSession = null
-        IslandStateManager.onRecalibrateFps = null
+        if (IslandStateManager.onRefreshWeather === ownedRefreshWeather) IslandStateManager.onRefreshWeather = null
+        if (IslandStateManager.onResetNetworkSession === ownedResetNetworkSession) IslandStateManager.onResetNetworkSession = null
+        if (IslandStateManager.onRecalibrateFps === ownedRecalibrateFps) IslandStateManager.onRecalibrateFps = null
+        ownedRefreshWeather = null
+        ownedResetNetworkSession = null
+        ownedRecalibrateFps = null
         scope.cancel()
     }
 
     private fun startRamMonitoring() {
         ramJob?.cancel()
-        ramJob = scope.launch(Dispatchers.IO) {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            val memInfo = ActivityManager.MemoryInfo()
-            while (isActive) {
-                if (am != null) {
-                    am.getMemoryInfo(memInfo)
-                    val totalGb = (memInfo.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
-                    val availGb = (memInfo.availMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
-                    val usedGb = (totalGb - availGb).coerceAtLeast(0f)
-                    val usedPct = if (memInfo.totalMem > 0L) {
-                        (((memInfo.totalMem - memInfo.availMem).toDouble() / memInfo.totalMem.toDouble()) * 100.0)
-                            .roundToInt()
-                            .coerceIn(0, 100)
-                    } else 0
-                    val info = RamInfo(
-                        usedGb = usedGb,
-                        totalGb = totalGb,
-                        usedPercent = usedPct,
-                        availableGb = availGb
-                    )
-                    withContext(Dispatchers.Main) {
-                        IslandStateManager.updateRam(info)
+        ramJob =
+            scope.launch(Dispatchers.IO) {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                val memInfo = ActivityManager.MemoryInfo()
+                while (isActive) {
+                    if (am != null) {
+                        am.getMemoryInfo(memInfo)
+                        val totalGb = (memInfo.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
+                        val availGb = (memInfo.availMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
+                        val usedGb = (totalGb - availGb).coerceAtLeast(0f)
+                        val usedPct =
+                            if (memInfo.totalMem > 0L) {
+                                (((memInfo.totalMem - memInfo.availMem).toDouble() / memInfo.totalMem.toDouble()) * 100.0)
+                                    .roundToInt()
+                                    .coerceIn(0, 100)
+                            } else {
+                                0
+                            }
+                        val info =
+                            RamInfo(
+                                usedGb = usedGb,
+                                totalGb = totalGb,
+                                usedPercent = usedPct,
+                                availableGb = availGb,
+                            )
+                        withContext(Dispatchers.Main) {
+                            IslandStateManager.updateRam(info)
+                        }
                     }
+                    delay(2000L)
                 }
-                delay(2000L)
             }
-        }
     }
 
     private fun resolveDisplayHz() {
         runCatching {
             val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            val rate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.display?.refreshRate ?: 60f
-            } else {
-                @Suppress("DEPRECATION")
-                wm?.defaultDisplay?.refreshRate ?: 60f
-            }
+            val rate =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    context.display?.refreshRate ?: 60f
+                } else {
+                    @Suppress("DEPRECATION")
+                    wm?.defaultDisplay?.refreshRate ?: 60f
+                }
             maxDisplayHz = rate.roundToInt().coerceIn(60, 240)
         }.onFailure {
             maxDisplayHz = 60
@@ -260,95 +289,99 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
 
     private fun startNetworkSpeedMonitoring() {
         networkJob?.cancel()
-        networkJob = scope.launch(Dispatchers.IO) {
-            prevRxBytes = TrafficStats.getTotalRxBytes()
-            prevTxBytes = TrafficStats.getTotalTxBytes()
+        networkJob =
+            scope.launch(Dispatchers.IO) {
+                prevRxBytes = TrafficStats.getTotalRxBytes()
+                prevTxBytes = TrafficStats.getTotalTxBytes()
 
-            var lastSample = SystemClock.elapsedRealtime()
-            while (isActive) {
-                delay(1000L)
-                val now = SystemClock.elapsedRealtime()
-                val elapsed = (now - lastSample).coerceAtLeast(1L)
-                lastSample = now
+                var lastSample = SystemClock.elapsedRealtime()
+                while (isActive) {
+                    delay(1000L)
+                    val now = SystemClock.elapsedRealtime()
+                    val elapsed = (now - lastSample).coerceAtLeast(1L)
+                    lastSample = now
 
-                val currentRx = TrafficStats.getTotalRxBytes()
-                val currentTx = TrafficStats.getTotalTxBytes()
+                    val currentRx = TrafficStats.getTotalRxBytes()
+                    val currentTx = TrafficStats.getTotalTxBytes()
 
-                if (prevRxBytes >= 0 && prevTxBytes >= 0 && currentRx >= prevRxBytes && currentTx >= prevTxBytes) {
-                    val deltaRx = currentRx - prevRxBytes
-                    val deltaTx = currentTx - prevTxBytes
-                    totalSessionBytes += deltaRx + deltaTx
+                    if (prevRxBytes >= 0 && prevTxBytes >= 0 && currentRx >= prevRxBytes && currentTx >= prevTxBytes) {
+                        val deltaRx = currentRx - prevRxBytes
+                        val deltaTx = currentTx - prevTxBytes
+                        totalSessionBytes += deltaRx + deltaTx
 
-                    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                    val activeNet = cm?.activeNetwork
-                    val caps = cm?.getNetworkCapabilities(activeNet)
-                    val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-                    val isCellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+                        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                        val activeNet = cm?.activeNetwork
+                        val caps = cm?.getNetworkCapabilities(activeNet)
+                        val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                        val isCellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
 
-                    val rxPerSecond = deltaRx * 1000 / elapsed
-                    val txPerSecond = deltaTx * 1000 / elapsed
-                    val networkLabel = when {
-                        isWifi -> "Wi-Fi"
-                        isCellular -> context.getString(R.string.network_mobile)
-                        else -> context.getString(R.string.network_generic)
+                        val rxPerSecond = deltaRx * 1000 / elapsed
+                        val txPerSecond = deltaTx * 1000 / elapsed
+                        val networkLabel =
+                            when {
+                                isWifi -> "Wi-Fi"
+                                isCellular -> context.getString(R.string.network_mobile)
+                                else -> context.getString(R.string.network_generic)
+                            }
+
+                        val info =
+                            NetworkSpeedInfo(
+                                downloadSpeedFormatted = formatBytesPerSec(rxPerSecond),
+                                uploadSpeedFormatted = formatBytesPerSec(txPerSecond),
+                                downloadBytesPerSec = rxPerSecond,
+                                uploadBytesPerSec = txPerSecond,
+                                isWifi = isWifi,
+                                networkLabel = networkLabel,
+                                sessionTotalMb = totalSessionBytes / (1024 * 1024),
+                            )
+
+                        withContext(Dispatchers.Main) {
+                            IslandStateManager.updateNetworkSpeed(info)
+                        }
                     }
 
-                    val info = NetworkSpeedInfo(
-                        downloadSpeedFormatted = formatBytesPerSec(rxPerSecond),
-                        uploadSpeedFormatted = formatBytesPerSec(txPerSecond),
-                        downloadBytesPerSec = rxPerSecond,
-                        uploadBytesPerSec = txPerSecond,
-                        isWifi = isWifi,
-                        networkLabel = networkLabel,
-                        sessionTotalMb = totalSessionBytes / (1024 * 1024)
-                    )
-
-                    withContext(Dispatchers.Main) {
-                        IslandStateManager.updateNetworkSpeed(info)
-                    }
+                    prevRxBytes = currentRx
+                    prevTxBytes = currentTx
                 }
-
-                prevRxBytes = currentRx
-                prevTxBytes = currentTx
             }
-        }
     }
 
-    private fun formatBytesPerSec(bytes: Long): String {
-        return when {
+    private fun formatBytesPerSec(bytes: Long): String =
+        when {
             bytes >= 1024 * 1024 * 10 -> String.format(Locale.US, "%.1f MB/s", bytes.toDouble() / (1024 * 1024))
             bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB/s", bytes.toDouble() / (1024 * 1024))
             bytes >= 1024 -> "${bytes / 1024} KB/s"
             else -> "$bytes B/s"
         }
-    }
 
     private fun startWeatherMonitoring(location: String) {
         weatherJob?.cancel()
-        weatherJob = scope.launch {
-            val cached = withContext(Dispatchers.IO) { weatherCache.read(location) }
-            if (cached != null && IslandStateManager.weatherInfo.value.temperatureC == null) {
-                IslandStateManager.updateWeather(cached)
-            }
-            while (isActive) {
-                val fresh = withContext(Dispatchers.IO) {
-                    try {
-                        fetchWeather(location)
-                    } catch (_: java.io.IOException) {
-                        null
-                    } catch (_: org.json.JSONException) {
-                        null
+        weatherJob =
+            scope.launch {
+                val cached = withContext(Dispatchers.IO) { weatherCache.read(location) }
+                if (cached != null && IslandStateManager.weatherInfo.value.temperatureC == null) {
+                    IslandStateManager.updateWeather(cached)
+                }
+                while (isActive) {
+                    val fresh =
+                        withContext(Dispatchers.IO) {
+                            try {
+                                fetchWeather(location)
+                            } catch (_: java.io.IOException) {
+                                null
+                            } catch (_: org.json.JSONException) {
+                                null
+                            }
+                        }
+                    if (fresh == null) {
+                        IslandStateManager.updateWeather(IslandStateManager.weatherInfo.value.copy(cached = true))
+                    } else {
+                        IslandStateManager.updateWeather(fresh)
+                        withContext(Dispatchers.IO) { weatherCache.save(location, fresh) }
                     }
+                    delay(20 * 60 * 1000L)
                 }
-                if (fresh == null) {
-                    IslandStateManager.updateWeather(IslandStateManager.weatherInfo.value.copy(cached = true))
-                } else {
-                    IslandStateManager.updateWeather(fresh)
-                    withContext(Dispatchers.IO) { weatherCache.save(location, fresh) }
-                }
-                delay(20 * 60 * 1000L)
             }
-        }
     }
 
     private fun requestJson(endpoint: String): JSONObject {
@@ -363,25 +396,30 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
     }
 
     private fun fetchWeather(location: String): WeatherInfo? {
-        val (lat, lon, city) = if (location.startsWith("city:")) {
-            val name = java.net.URLEncoder.encode(location.removePrefix("city:"), "UTF-8")
-            val result = requestJson("https://geocoding-api.open-meteo.com/v1/search?name=$name&count=1&format=json")
-                .optJSONArray("results")?.optJSONObject(0) ?: return null
-            val label = listOf(result.getString("name"), result.optString("country_code")).filter(String::isNotBlank)
-            Triple(result.getDouble("latitude"), result.getDouble("longitude"), label.joinToString(", "))
-        } else {
-            approximateCoordsForTimeZone(location.removePrefix("zone:")) ?: return null
-        }
-        val report = requestJson("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timeformat=unixtime")
-            .getJSONObject("current")
+        val (lat, lon, city) =
+            if (location.startsWith("city:")) {
+                val name = java.net.URLEncoder.encode(location.removePrefix("city:"), "UTF-8")
+                val result =
+                    requestJson("https://geocoding-api.open-meteo.com/v1/search?name=$name&count=1&format=json")
+                        .optJSONArray("results")
+                        ?.optJSONObject(0) ?: return null
+                val label = listOf(result.getString("name"), result.optString("country_code")).filter(String::isNotBlank)
+                Triple(result.getDouble("latitude"), result.getDouble("longitude"), label.joinToString(", "))
+            } else {
+                approximateCoordsForTimeZone(location.removePrefix("zone:")) ?: return null
+            }
+        val report =
+            requestJson(
+                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timeformat=unixtime",
+            ).getJSONObject("current")
         val temperature = report.getDouble("temperature_2m")
         val time = report.getLong("time")
         if (!temperature.isFinite() || time <= 0L) return null
         return WeatherInfo(temperature.roundToInt(), mapWeatherCodeToCondition(report.optInt("weather_code", -1)), city, time * 1000)
     }
 
-    private fun mapWeatherCodeToCondition(code: Int): String {
-        return when (code) {
+    private fun mapWeatherCodeToCondition(code: Int): String =
+        when (code) {
             0 -> "Clear"
             1 -> "Mainly Clear"
             2 -> "Partly Cloudy"
@@ -394,7 +432,6 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             95, 96, 99 -> "Thunderstorm"
             else -> ""
         }
-    }
 
     private fun startAlarmMonitoring() {
         if (isAlarmMonitoring) return
@@ -429,31 +466,41 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
 
         val showIntent = nextAlarm.showIntent
         val creator = showIntent?.creatorPackage
-        val hasAlarmScreen = creator?.let { pkg ->
-            runCatching {
-                val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
-                    .setPackage(pkg)
-                context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null
-            }.getOrDefault(false)
-        } ?: false
-        if (!com.droidisland.app.island.isClockAlarmSource(creator, hasAlarmScreen)) {
+        val hasAlarmScreen =
+            creator?.let { pkg ->
+                runCatching {
+                    val intent =
+                        android.content
+                            .Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                            .setPackage(pkg)
+                    context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null
+                }.getOrDefault(false)
+            } ?: false
+        if (!com.droidisland.app.island
+                .isClockAlarmSource(creator, hasAlarmScreen)
+        ) {
             IslandStateManager.updateAlarm(null)
             return
         }
 
         val now = System.currentTimeMillis()
         val triggerTime = nextAlarm.triggerTime
-        val minutesLeft = com.droidisland.app.island.alarmCountdownMinutes(triggerTime, now)
+        val minutesLeft =
+            com.droidisland.app.island.clock
+                .alarmCountdownMinutes(triggerTime, now)
         // User requirement: Trigger ONLY when within the next 12 hours
         if (minutesLeft != null) {
-            val formatted = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(triggerTime))
+            val formatted =
+                android.text.format.DateFormat
+                    .getTimeFormat(context)
+                    .format(java.util.Date(triggerTime))
             IslandStateManager.updateAlarm(
                 IslandStateManager.AlarmInfo(
                     triggerTimeMs = triggerTime,
                     formattedTime = formatted,
                     remainingMinutes = minutesLeft,
-                    showIntent = showIntent
-                )
+                    showIntent = showIntent,
+                ),
             )
         } else {
             IslandStateManager.updateAlarm(null)
@@ -462,12 +509,13 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
 
     private fun startAlarmRefreshLoop() {
         alarmRefreshJob?.cancel()
-        alarmRefreshJob = scope.launch(Dispatchers.Main) {
-            while (isActive) {
-                checkNextAlarm()
-                delay(30_000L)
+        alarmRefreshJob =
+            scope.launch(Dispatchers.Main) {
+                while (isActive) {
+                    checkNextAlarm()
+                    delay(30_000L)
+                }
             }
-        }
     }
 }
 
