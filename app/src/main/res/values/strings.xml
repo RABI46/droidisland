@@ -721,7 +721,7 @@
     <string name="home_plus_content">New themes, colors and notification styles. Current features stay free.</string>
     <string name="home_plus_status">Store preview. Purchases are not available yet.</string>
     <string name="home_plus_close">Close</string>
-    <string name="home_donate_unavailable">No browser available to open GitHub Sponsors.</string>
+    <string name="home_donate_unavailable">No browser available to open the donation page.</string>
     <string name="notifications_inherit_global">Global default</string>
     <string name="notifications_profile_seconds">%1$d s</string>
     <string name="notifications_profile_vibration">Extra vibration</string>

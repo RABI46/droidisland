@@ -60,7 +60,6 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lightbulb
@@ -347,6 +346,7 @@ fun MainScreen(
     }
     var showFeedbackSheet by remember { mutableStateOf(false) }
     var showPlusPreview by rememberSaveable { mutableStateOf(false) }
+    var showDonationOptions by rememberSaveable { mutableStateOf(false) }
     var feedbackType by remember { mutableStateOf(FeedbackType.BUG) }
     var feedbackTitle by remember { mutableStateOf("") }
     var feedbackDescription by remember { mutableStateOf("") }
@@ -794,6 +794,7 @@ fun MainScreen(
                                         onPomodoro = { openHarmonyTool(QuickTool.POMODORO) },
                                         onBattery = { openPage(MainScreenPage.TOOLS_ROOT, MainScreenPage.BATTERY_AND_POWER_SAVING) },
                                         onTools = { openHarmonyTool() },
+                                        onDonate = { showDonationOptions = true },
                                         onAppearance = {
                                             navigation = navigation
                                                 .pushPage(MainScreenPage.TOOLS_ROOT, MainScreenPage.DROIDBUBBLE)
@@ -818,18 +819,7 @@ fun MainScreen(
                                         ) {
                                             item {
                                                 HomeSupportActions(
-                                                    onDonate = {
-                                                        try {
-                                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE)))
-                                                        } catch (_: android.content.ActivityNotFoundException) {
-                                                            Toast
-                                                                .makeText(
-                                                                    context,
-                                                                    R.string.home_donate_unavailable,
-                                                                    Toast.LENGTH_SHORT,
-                                                                ).show()
-                                                        }
-                                                    },
+                                                    onDonate = { showDonationOptions = true },
                                                     onOpenPlus = { showPlusPreview = true },
                                                 )
                                             }
@@ -1232,7 +1222,7 @@ fun MainScreen(
         }
     }
 
-    // Update Available Pop-up Shelf / Dialog
+    // Update notes scroll independently; the action remains visible on small screens.
     if (showUpdateSheet) {
         val currentUpdate =
             (updateState as? MainScreenViewModel.UpdateState.Available)?.release
@@ -1242,159 +1232,22 @@ fun MainScreen(
         if (currentUpdate != null) {
             ModalBottomSheet(
                 onDismissRequest = { viewModel.dismissUpdateSheet() },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.update_version_label, currentUpdate.version),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                if (currentUpdate.isBeta) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.badge_beta),
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text =
-                                    currentUpdate.name.takeIf { it != currentUpdate.version && it != currentUpdate.tagName }
-                                        ?: stringResource(R.string.update_new_release),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    if (currentUpdate.changelog.isNotBlank()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                        ) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.update_whats_new),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = currentUpdate.changelog,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-
-                    (updateState as? MainScreenViewModel.UpdateState.Available)?.installMessage?.let { message ->
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    if (downloadingProgress != null) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    stringResource(R.string.update_downloading_apk),
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text("${(downloadingProgress * 100).roundToInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            LinearProgressIndicator(
-                                progress = { downloadingProgress },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { viewModel.dismissUpdateSheet() },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Text(stringResource(R.string.action_later))
-                        }
-
-                        Button(
-                            onClick = {
-                                viewModel.downloadAndInstallUpdate(context, currentUpdate)
-                            },
-                            enabled = downloadingProgress == null,
-                            modifier = Modifier.weight(1.5f),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            if (downloadingProgress != null) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.update_downloading))
-                            } else {
-                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.action_install_update))
-                            }
-                        }
-                    }
-                }
+                UpdateSheetContent(
+                    currentUpdate = currentUpdate,
+                    downloadingProgress = downloadingProgress,
+                    installMessage = (updateState as? MainScreenViewModel.UpdateState.Available)?.installMessage,
+                    onDismiss = { viewModel.dismissUpdateSheet() },
+                    onInstall = { viewModel.downloadAndInstallUpdate(context, currentUpdate) },
+                )
             }
         }
     }
 
+    if (showDonationOptions) DonationOptionsDialog(onDismiss = { showDonationOptions = false })
     if (showSettingsBackup) SettingsBackupDialog(onDismiss = { showSettingsBackup = false })
     if (showPlusPreview) PlusPreviewDialog(onDismiss = { showPlusPreview = false })
 

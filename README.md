@@ -14,9 +14,14 @@ Un îlot flottant pour Android. Garde tes commandes de musique, d’appel et de 
   <a href="https://github.com/RABI46/droidisland/issues"><img alt="Tickets GitHub" src="https://img.shields.io/github/issues/RABI46/droidisland?style=flat-square&label=tickets&color=111111"></a>
 </p>
 
-**[Télécharger l’APK officiel](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk)** · [Notes de version](https://github.com/RABI46/droidisland/releases/latest) · [Signaler un bug](https://github.com/RABI46/droidisland/issues)
+**[Télécharger l’APK officiel](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk)** · [Notes de version](https://github.com/RABI46/droidisland/releases/latest) · [Signaler un bug](https://github.com/RABI46/droidisland/issues) · [Faire un don libre](#soutenir-le-projet)
 
-## DroidIsland 1.7.1
+## DroidIsland 1.7.2
+
+- **Mises à jour** : notes défilables, bouton d’installation accessible sur les petits écrans et vérifications de signature conservées.
+- **Soutien facultatif** : accès aux dons ponctuels GitHub Sponsors, Ko-fi et PayPal.Me depuis l’accueil et les réglages.
+
+## Nouveautés de la 1.7.1
 
 <p align="center"><img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Nouvelle icône monochrome DroidIsland" width="110"></p>
 
@@ -82,8 +87,18 @@ Le paquet Android est `com.droidisland.app`. Les APK destinés à la publication
 
 ## English summary
 
-DroidIsland is an Android overlay with a floating island, a sidebar and optional automations. Version 1.7.1 introduces the Harmony dashboard, a monochrome launcher icon, and two compact visible activities with horizontal paging. It retains configurable system alerts, offline quick tools, and appearance settings. [Download the official APK](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk). Install it over the previous version to keep your settings.
+DroidIsland is an Android overlay with a floating island, a sidebar and optional automations. Version 1.7.2 fixes the update sheet on small screens and adds optional donation choices (GitHub Sponsors, Ko-fi and PayPal.Me). Version 1.7.1 introduced the Harmony dashboard, a monochrome launcher icon, and two compact visible activities with horizontal paging. It retains configurable system alerts, offline quick tools, and appearance settings. [Download the official APK](https://github.com/RABI46/droidisland/releases/latest/download/Droidisland.apk). Install it over the previous version to keep your settings.
 
 ## Licence
 
-[MIT](LICENSE). Pour soutenir le projet : [GitHub Sponsors](https://github.com/sponsors/RABI46).
+[MIT](LICENSE).
+
+## Soutenir le projet
+
+DroidIsland reste gratuit et open source. Vous pouvez soutenir son développement avec un don ponctuel du montant de votre choix :
+
+- [GitHub Sponsors](https://github.com/sponsors/RABI46?frequency=one-time)
+- [Ko-fi](https://ko-fi.com/rabi46)
+- [PayPal.Me](https://paypal.me/kahlaouiM?locale.x=fr_FR&country.x=FR)
+
+Aucun abonnement n’est nécessaire pour un don ponctuel. Le don est facultatif et ne débloque ni ne restreint de fonctionnalités.

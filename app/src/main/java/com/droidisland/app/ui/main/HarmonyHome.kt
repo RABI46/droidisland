@@ -85,6 +85,7 @@ internal fun HarmonyHome(
     onBattery: () -> Unit,
     onTools: () -> Unit,
     onAppearance: () -> Unit,
+    onDonate: () -> Unit,
 ) {
     val stopwatch by IslandClockTools.stopwatch.collectAsState()
     val timer by IslandClockTools.countdown.collectAsState()
@@ -99,6 +100,13 @@ internal fun HarmonyHome(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { HarmonyIslandCard(settings, permissionsPending, onToggle, onIsland) }
+        item {
+            OutlinedButton(onClick = onDonate, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.FavoriteBorder, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.about_support_button))
+            }
+        }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.quick_tools_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

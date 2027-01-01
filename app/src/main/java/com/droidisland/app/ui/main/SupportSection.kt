@@ -30,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -56,6 +59,8 @@ fun SupportSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val version = remember { UpdateManager.getCurrentVersion(context) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var showDonationOptions by rememberSaveable { mutableStateOf(false) }
+    if (showDonationOptions) DonationOptionsDialog(onDismiss = { showDonationOptions = false })
 
     SectionHeader(title = stringResource(R.string.about_section_title))
 
@@ -131,11 +136,7 @@ fun SupportSection(modifier: Modifier = Modifier) {
                 }
                 Spacer(Modifier.height(12.dp))
                 DonateButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATE)))
-                        }
-                    },
+                    onClick = { showDonationOptions = true },
                 )
             }
         }

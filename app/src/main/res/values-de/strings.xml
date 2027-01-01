@@ -722,7 +722,7 @@
     <string name="home_plus_content">Neue Designs, Farben und Benachrichtigungsstile. Bestehende Funktionen bleiben kostenlos.</string>
     <string name="home_plus_status">Shop-Vorschau. Käufe sind noch nicht verfügbar.</string>
     <string name="home_plus_close">Schließen</string>
-    <string name="home_donate_unavailable">Kein Browser für GitHub Sponsors verfügbar.</string>
+    <string name="home_donate_unavailable">Kein Browser verfügbar, um die Spendenseite zu öffnen.</string>
     <string name="notifications_inherit_global">Globale Einstellung</string>
     <string name="notifications_profile_seconds">%1$d s</string>
     <string name="notifications_profile_vibration">Zusätzliche Vibration</string>
